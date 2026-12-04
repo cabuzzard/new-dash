@@ -1,0 +1,152 @@
+# CLAUDE.md — new-dash
+
+This repo is the new home for the identity kit and writer system. It starts from the
+course process (Claude Code Club), applied to a Notion-based schema, with a writer
+that reads the kit and creates content and downstream assets from it.
+
+Read this file first, every session. It is the map: the four identity kits, what
+each one holds, and the rules for changing them.
+
+## The kit — four zones, one schema per zone
+
+A hub's identity is four zones. Each zone is one schema. Every hub gets a blank
+copy of each schema, filled from that hub's research. The four schemas together
+are the kit.
+
+### Soul — what the hub is for (2 fields, v1)
+
+| Key | Type | Holds |
+|---|---|---|
+| `purpose` | string | Why this hub exists. |
+| `stands_for` | string | What this hub stands for. |
+
+### Design — how the hub looks (12 fields, v2)
+
+| Key | Type | Holds |
+|---|---|---|
+| `palette` | object | Palette in hex, one value per token: bg, surface, ink, ink-head, ink-soft, line, sea, deep, deep-ink, accent, paper, primary, highlight, hero_tint, image_bg, contrast, ratio, dark_sections, gradients. |
+| `typography` | object | Typefaces by slot: display, body, mono. Plus a type scale: body_leading, body_size, display_case, display_leading, display_tracking, display_weight, emphasis, h1_size, h2_size, h3_size, label_style, measure, numerals. |
+| `spacing` | string | Spacing scale and rules. |
+| `components` | array | Components and their look. |
+| `image_direction` | object | How generated images should look: accents, background, camera, cast, composition, expressions, fill, framing, light, line, medium, mood, negative_space, palette_use, people, poses, props, representation, settings, shading, texture, wardrobe. |
+| `format_recipes` | object | One short recipe per format: blog_thumb, carousel_slide, hero, offer_bg, signup, social_square, story, youtube_thumb, short_video. |
+| `avoid` | object | What to avoid: colors, stock_ai, subjects, type, visual. |
+| `register` | string | The look and mood the research implies. |
+| `logo` | object | Logo text and logo asset. |
+| `motion` | object | Motion for video: duration, easing, style. |
+| `text_overlay` | object | Text-on-image rule: badge, headline_font, headline_size, highlight, max_words, position. |
+| `risk` | string | The one aesthetic risk for this hub. |
+
+### Voice — how the hub sounds (5 fields, v2)
+
+| Key | Type | Holds |
+|---|---|---|
+| `tone` | string | How the hub talks. |
+| `word_rules` | object | Words to use and words never to use (`use`, `never`). |
+| `sentence_patterns` | array | Sentence patterns the hub writes in. |
+| `structure` | string | How a piece is structured. |
+| `writing_guide` | object | Writing guide: stated tone, point of view, words to use and words to avoid (`tone`, `pov`, `use`, `avoid`). |
+
+### Audience — who the hub serves (7 fields, v1)
+
+| Key | Type | Holds |
+|---|---|---|
+| `person` | string | Who the hub serves. |
+| `wants` | array | What they want. |
+| `pains` | array | What hurts. |
+| `day` | string | A typical day for them. |
+| `tried` | array | What they have already tried. |
+| `yes_trigger` | string | What makes them say yes. |
+| `never_say` | array | What never to say to them. |
+
+26 fields in total across the four zones.
+
+## Where the values live
+
+The schema above is the shape. The values live in two places, and they must agree:
+
+- **Notion is the database of record.** Filled values live on the hub's Research
+  record. Each schema key maps to one Notion property (for example
+  `image_direction` → "Photography Direction", `typography` → "Fonts",
+  `avoid` → "Visual Avoid"). The full key→property mapping is the kit build's
+  mapping table; consult it before writing any value.
+- **The kit is 4 files per hub.** Once a hub's kit is populated and approved in
+  Notion, its four zone files are generated from the record:
+  `docs/kits/<hub-slug>/soul.md`, `design.md`, `voice.md`, `audience.md`.
+  These are the working files the writer reads. They are generated from Notion,
+  never hand-edited: if a value changes in Notion, the files are regenerated.
+
+The live site is the master for design values. Where the kit and the live site
+disagree, live wins; the losing value is preserved as a noted alternative, never
+deleted.
+
+## The schema is extensible — based on research
+
+Schemas are additive: **new fields are appended with new keys; existing keys
+are never renamed or repurposed.** That is the whole extensibility rule, and it
+is what makes the schema safe to grow.
+
+A field is added only when research justifies it. The sequence:
+
+1. **Research reveals a gap.** The kit build or the writer needs a value the
+   schema has no field for. The gap is named, with the research behind it.
+2. **Propose the extension.** New key, type, description, which zone it belongs
+   to, and the research that justifies it. One field at a time.
+3. **Evan approves.** Explicit yes, per extension. No approval, no new field.
+4. **Add the property.** The new property goes onto the Notion Research record,
+   the schema outline in this file gains the field, and the schema version
+   bumps. The kit files gain the field.
+5. **Blank stays blank.** A new field starts blank until research fills it.
+   The writer never invents a value for a new field, and a blank field is an
+   unfinished field, not a done one.
+6. **Record it.** Extensions are numbered, dated, and operator-approved, the
+   way the Dec 3 extensions were (E1–E11: writing_guide, the extra palette
+   tokens, image_direction, format_recipes, avoid, register, logo, motion,
+   text_overlay, risk). The record is the history; the schema itself carries
+   no history, only the current fields.
+
+Research is the only justification for a new field. A field exists because
+research showed the writer needs it — never because someone guessed a field
+might be useful.
+
+## How the system works
+
+The flow, in order:
+
+1. **The course process builds the kit.** The identity process, as taught, fills
+   the four zones from the hub's research. Prompts are verbatim from the course;
+   do not adapt, shorten, or reinterpret them.
+2. **The kit lives in Notion and in the 4 files.** Populated, approved,
+   verified by read-back. A value is not done until the read-back matches.
+3. **The writer reads the kit and creates content from it** — plus all its
+   downstream assets: posts, carousels, captions, threads, videos, thumbnails.
+   The writer adheres to all four zones. A draft that violates a zone fails
+   and is rewritten, not shipped. The pre-flight safety check runs before
+   anything goes out.
+4. **The kit updates by addition.** A new idea or a new keyword routes to the
+   fields it touches, the relevant prompts re-run, the updates stage as drafts,
+   Evan approves, the worker writes them, and the 4 files regenerate. Addition
+   grows the identity; it never overwrites approved values without a fresh
+   approval, and it never replaces the kit wholesale.
+
+## Rules — do not break these
+
+- No value is written to Notion until Evan approves that row. A schema
+  extension must be recorded first (step 6 above).
+- Blank stays blank. If a field has no source, it stays blank — never invent
+  a value.
+- Nothing posts, publishes, or sends.
+- Skills execute in Claude Code. The UI never claims to run a skill in the
+  browser. Copy-paste is the flow.
+- The writer reads the hub's 4 kit files, generated from the Notion record.
+  The writer never reads the global MD files or the schema shape files for
+  values.
+- Do not rename or repurpose any Notion property.
+- Build one piece at a time and check each piece as you go.
+
+## Process sources (for now, in the dash repo)
+
+The process this repo runs is written down in the dash repo until it moves
+here: the identity process, the design-system process, and the hub-refresh
+prompt sequence (the writer's process, steps 4.1–4.19). The build plan for
+the console and the writer is the members-console master prompt there.
