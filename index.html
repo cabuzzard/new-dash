@@ -42,6 +42,12 @@
 </head>
 <body>
 <main>
+  <span id="verBar" style="font-size:10px;opacity:.75;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
+    <span id="verText" title="When this version of the page was published">v …</span>
+    <button onclick="verUpdate()" title="Load the newest version (skips the cached copy)" style="font-size:10px;padding:1px 6px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit;cursor:pointer;">↻ Update</button>
+    <button onclick="verLink()" title="See / copy / edit this page's address" style="font-size:10px;padding:1px 6px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit;cursor:pointer;">🔗 Link</button>
+  </span>
+  <div id="verNew" onclick="verUpdate()" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#f6ad55;color:#1a1a1a;font-size:12px;cursor:pointer;">⬆ A newer version of this page is out — tap to update</div>
   <div class="kicker">new-dash</div>
   <h1>The identity kit <span>&amp; the writer</span></h1>
   <p class="lede">The course process, applied to a Notion-based schema. A writer that reads the
@@ -87,5 +93,36 @@
     The console and the writer are the build ahead.
   </footer>
 </main>
+<script>
+// Version bar: version = when GitHub Pages published this file (Last-Modified). See docs/page-versioning.md.
+(function () {
+  const fmt = d => d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const mine = new Date(document.lastModified);
+  const vt = document.getElementById('verText'); if (vt) vt.textContent = 'v ' + (isNaN(mine) ? '?' : fmt(mine));
+  async function check() {
+    try {
+      const r = await fetch(location.pathname + '?vcheck=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+      const lm = new Date(r.headers.get('last-modified'));
+      if (!isNaN(lm) && !isNaN(mine) && lm - mine > 1000) {
+        const b = document.getElementById('verNew');
+        if (b) { b.style.display = 'block'; b.textContent = '⬆ A newer version (' + fmt(lm) + ') is out — tap to update'; }
+      }
+    } catch (e) {}
+  }
+  setTimeout(check, 4000); setInterval(check, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', check);
+})();
+function verUpdate() {
+  const u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36)); u.searchParams.delete('vcheck');
+  location.replace(u.toString());
+}
+async function verLink() {
+  const cur = location.href;
+  try { await navigator.clipboard.writeText(cur); } catch (e) {}
+  const next = prompt("This page's address (already copied). Edit it and press OK to open it:", cur);
+  if (next && next.trim() && next.trim() !== cur) location.href = next.trim();
+}
+</script>
 </body>
 </html>
