@@ -38,6 +38,28 @@
   a { color: #2fae5f; }
   footer { margin-top: 48px; font-size: 14px; color: #8a978d; }
   footer a { color: #7fb98a; }
+  .tabs { display: flex; gap: 8px; margin: 18px 0 8px; }
+  .tabs button {
+    font-family: inherit; font-size: 15px; padding: 8px 18px;
+    border: 1px solid #2a332d; border-radius: 999px;
+    background: transparent; color: #b9c4bb; cursor: pointer;
+  }
+  .tabs button.active { background: #0f7a3a; border-color: #0f7a3a; color: #fff; }
+  .tabpane { display: none; }
+  .tabpane.active { display: block; }
+  table.hubs { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+  table.hubs th, table.hubs td {
+    text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
+  }
+  table.hubs th { color: #7fb98a; font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  table.hubs td.missing { color: #8a978d; }
+  .addhub {
+    display: inline-block; margin: 8px 0 4px; padding: 10px 18px;
+    background: #0f7a3a; color: #fff; border-radius: 8px;
+    text-decoration: none; font-size: 15px;
+  }
+  .srcnote { font-size: 14px; color: #8a978d; margin-top: 16px; }
+  .srcnote a { color: #7fb98a; }
 </style>
 </head>
 <body>
@@ -48,51 +70,97 @@
     <button onclick="verLink()" title="See / copy / edit this page's address" style="font-size:10px;padding:1px 6px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit;cursor:pointer;">🔗 Link</button>
   </span>
   <div id="verNew" onclick="verUpdate()" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#f6ad55;color:#1a1a1a;font-size:12px;cursor:pointer;">⬆ A newer version of this page is out — tap to update</div>
-  <div class="kicker">new-dash</div>
-  <h1>The identity kit <span>&amp; the writer</span></h1>
-  <p class="lede">The course process, applied to a Notion-based schema. A writer that reads the
-  kit and creates content — and every downstream asset — from it.</p>
 
-  <h2>The kit — four zones, one schema per zone</h2>
+  <nav class="tabs">
+    <button id="tabbtn-md" class="active" onclick="showTab('md')">md</button>
+    <button id="tabbtn-hubs" onclick="showTab('hubs')">hubs</button>
+  </nav>
 
-  <div class="zone">
-    <h3>Soul <span class="count">2 fields</span></h3>
-    <p>What the hub is for. Purpose, and what it stands for.</p>
-  </div>
-  <div class="zone">
-    <h3>Design <span class="count">12 fields</span></h3>
-    <p>How the hub looks. Palette, typography, spacing, components, image direction,
-    format recipes, avoid, register, logo, motion, text overlay, risk.</p>
-  </div>
-  <div class="zone">
-    <h3>Voice <span class="count">5 fields</span></h3>
-    <p>How the hub sounds. Tone, word rules, sentence patterns, structure, writing guide.</p>
-  </div>
-  <div class="zone">
-    <h3>Audience <span class="count">7 fields</span></h3>
-    <p>Who the hub serves. Person, wants, pains, a typical day, what they tried,
-    the yes trigger, what never to say.</p>
-  </div>
+  <section id="tab-md" class="tabpane active">
+    <div class="kicker">new-dash</div>
+    <h1>The identity kit <span>&amp; the writer</span></h1>
+    <p class="lede">The course process, applied to a Notion-based schema. A writer that reads the
+    kit and creates content — and every downstream asset — from it.</p>
 
-  <h2>One schema, many hubs</h2>
-  <p>Each zone is one schema. Every hub gets a blank copy of each, filled from that
-  hub&rsquo;s own research. The schema is the shape; the values are per hub. The writer
-  is the same for every hub — it just reads a different hub&rsquo;s four files.</p>
+    <h2>The kit — four zones, one schema per zone</h2>
 
-  <h2>Extensible, based on research</h2>
-  <div class="rule">
-    <strong>Schemas are additive.</strong> New fields are appended with new keys;
-    existing keys are never renamed or repurposed.
-  </div>
-  <p>When research reveals a gap — the writer needs a value the schema has no field
-  for — the field is proposed, approved, added, and starts blank. Research is the
-  only justification for a new field.</p>
+    <div class="zone">
+      <h3>Soul <span class="count">2 fields</span></h3>
+      <p>What the hub is for. Purpose, and what it stands for.</p>
+    </div>
+    <div class="zone">
+      <h3>Design <span class="count">12 fields</span></h3>
+      <p>How the hub looks. Palette, typography, spacing, components, image direction,
+      format recipes, avoid, register, logo, motion, text overlay, risk.</p>
+    </div>
+    <div class="zone">
+      <h3>Voice <span class="count">5 fields</span></h3>
+      <p>How the hub sounds. Tone, word rules, sentence patterns, structure, writing guide.</p>
+    </div>
+    <div class="zone">
+      <h3>Audience <span class="count">7 fields</span></h3>
+      <p>Who the hub serves. Person, wants, pains, a typical day, what they tried,
+      the yes trigger, what never to say.</p>
+    </div>
 
-  <footer>
-    The map for this repo is <a href="https://github.com/cabuzzard/new-dash/blob/main/CLAUDE.md">CLAUDE.md</a>.
-    The console and the writer are the build ahead.
-  </footer>
+    <h2>One schema, many hubs</h2>
+    <p>Each zone is one schema. Every hub gets a blank copy of each, filled from that
+    hub&rsquo;s own research. The schema is the shape; the values are per hub. The writer
+    is the same for every hub — it just reads a different hub&rsquo;s four files.</p>
+
+    <h2>Extensible, based on research</h2>
+    <div class="rule">
+      <strong>Schemas are additive.</strong> New fields are appended with new keys;
+      existing keys are never renamed or repurposed.
+    </div>
+    <p>When research reveals a gap — the writer needs a value the schema has no field
+    for — the field is proposed, approved, added, and starts blank. Research is the
+    only justification for a new field.</p>
+
+    <footer>
+      The map for this repo is <a href="https://github.com/cabuzzard/new-dash/blob/main/CLAUDE.md">CLAUDE.md</a>.
+      The console and the writer are the build ahead.
+    </footer>
+  </section>
+
+  <section id="tab-hubs" class="tabpane">
+    <h2>Hubs</h2>
+    <table class="hubs">
+      <thead><tr><th>Hub</th><th>Domain</th></tr></thead>
+      <tbody>
+        <tr><td>Surf Vacations</td><td><a href="https://outsidesessions.com">outsidesessions.com</a></td></tr>
+        <tr><td>Sunflower Acres</td><td><a href="https://accessiblefarms.com">accessiblefarms.com</a></td></tr>
+        <tr><td>Build Watcher</td><td><a href="https://homestructionconsulting.com">homestructionconsulting.com</a></td></tr>
+        <tr><td>Home Services</td><td><a href="https://generalservices2020.com">generalservices2020.com</a></td></tr>
+        <tr><td>Creative Flow Guitar</td><td><a href="https://creativeflowguitar.com">creativeflowguitar.com</a></td></tr>
+        <tr><td>AI Implementation</td><td><a href="https://aisystemimplementation.com">aisystemimplementation.com</a></td></tr>
+        <tr><td>Mountainwize</td><td><a href="https://mountainwize.com">mountainwize.com</a></td></tr>
+        <tr><td>The Care Gap</td><td><a href="https://stablehomefoundation.com">stablehomefoundation.com</a></td></tr>
+        <tr><td>Sustainable Aquarium</td><td><a href="https://sustainableaquarium.com">sustainableaquarium.com</a></td></tr>
+        <tr><td>Multifamily Acquisitions</td><td class="missing">—</td></tr>
+        <tr><td>Construction Project Management</td><td class="missing">—</td></tr>
+        <tr><td>Medicare Services Consulting</td><td class="missing">—</td></tr>
+      </tbody>
+    </table>
+    <a class="addhub" href="https://app.notion.com/p/42c1f7d3a4bb81c89de9c2fa28c94ddc" target="_blank" rel="noopener">+ Add new hub</a>
+    <p class="srcnote">Source: the <a href="https://app.notion.com/p/42c1f7d3a4bb81c89de9c2fa28c94ddc" target="_blank" rel="noopener">Hubs database</a> in Notion. Add new hub opens that database — add the hub there. Each hub has its own row in the identity schema (Research), linked back to its hub.</p>
+  </section>
 </main>
+<script>
+function showTab(name) {
+  document.querySelectorAll('.tabpane').forEach(function (el) { el.classList.remove('active'); });
+  document.querySelectorAll('.tabs button').forEach(function (el) { el.classList.remove('active'); });
+  var pane = document.getElementById('tab-' + name);
+  var btn = document.getElementById('tabbtn-' + name);
+  if (pane) pane.classList.add('active');
+  if (btn) btn.classList.add('active');
+  try { history.replaceState(null, '', '#' + name); } catch (e) {}
+}
+(function () {
+  var h = (location.hash || '').replace('#', '');
+  if (h === 'hubs' || h === 'md') showTab(h);
+})();
+</script>
 <script>
 // Version bar: version = when GitHub Pages published this file (Last-Modified). See docs/page-versioning.md.
 (function () {
