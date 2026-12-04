@@ -97,7 +97,16 @@
 </style>
 </head>
 <body>
-<main>
+<div id="pinOverlay" style="position:fixed;inset:0;z-index:60;background:#141a15;display:flex;align-items:center;justify-content:center;padding:20px;">
+  <div style="max-width:320px;width:100%;text-align:center;">
+    <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#7fb98a;margin-bottom:12px;">new-dash</div>
+    <h2 style="font-size:22px;margin-bottom:16px;">Enter PIN</h2>
+    <input id="pinInput" type="password" autocomplete="off" placeholder="PIN" onkeydown="if(event.key==='Enter') tryUnlock(this.value)" style="width:100%;font-family:inherit;font-size:18px;text-align:center;padding:10px;background:#1a211c;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;">
+    <button onclick="tryUnlock(document.getElementById('pinInput').value)" style="margin-top:12px;width:100%;padding:10px 18px;background:#0f7a3a;color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:15px;cursor:pointer;">Unlock</button>
+    <div id="pinMsg" style="font-size:14px;color:#f6ad55;margin-top:12px;min-height:20px;"></div>
+  </div>
+</div>
+<main id="mainContent" style="display:none">
   <span id="verBar" style="font-size:10px;opacity:.75;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
     <span id="verText" title="When this version of the page was published">v …</span>
     <button onclick="verUpdate()" title="Load the newest version (skips the cached copy)" style="font-size:10px;padding:1px 6px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit;cursor:pointer;">↻ Update</button>
@@ -189,6 +198,43 @@
 <script>
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
 var hubsCache = [];
+// Whole-page PIN: the page stays locked until the PIN checks out against the
+// worker, then the PIN is held for the tab session and sent with every save.
+// No PIN field in any modal.
+var pagePin = null;
+try { pagePin = sessionStorage.getItem('newDashPin'); } catch (e) {}
+function currentPin() { return pagePin || ''; }
+function setPagePin(pin) {
+  pagePin = pin;
+  try { sessionStorage.setItem('newDashPin', pin); } catch (e) {}
+}
+function lockPage() {
+  pagePin = null;
+  try { sessionStorage.removeItem('newDashPin'); } catch (e) {}
+  document.getElementById('pinOverlay').style.display = 'flex';
+  document.getElementById('mainContent').style.display = 'none';
+}
+function unlockPage() {
+  document.getElementById('pinOverlay').style.display = 'none';
+  document.getElementById('mainContent').style.display = 'block';
+  loadHubs();
+}
+function pinError(e) {
+  if (/wrong pin/i.test(e.message || '')) lockPage();
+  modalMsg(e.message, "err");
+}
+async function tryUnlock(pin) {
+  var msg = document.getElementById('pinMsg');
+  if (msg) msg.textContent = 'Checking…';
+  try {
+    await workerCall("checkPin", {}, pin);
+    setPagePin(pin);
+    if (msg) msg.textContent = '';
+    unlockPage();
+  } catch (e) {
+    if (msg) msg.textContent = e.message;
+  }
+}
 
 function showTab(name) {
   document.querySelectorAll('.tabpane').forEach(function (el) { el.classList.remove('active'); });
@@ -256,15 +302,10 @@ function modalMsg(text, kind) {
   var m = document.getElementById('modalMsg');
   if (m) { m.textContent = text; m.className = "msg " + (kind || ""); }
 }
-function pinField() {
-  return '<label>PIN (needed to save)</label><input id="fPin" type="password" autocomplete="off" placeholder="PIN">';
-}
-
 function openAddHub() {
   openModal('<h3>Add new hub</h3>' +
     '<label>Name</label><input id="fName" type="text" placeholder="Hub name">' +
     '<label>Domain (optional)</label><input id="fDomain" type="text" placeholder="example.com">' +
-    pinField() +
     '<div class="actions"><button class="save" onclick="saveAddHub()">Save hub</button>' +
     '<button class="cancel" onclick="closeModal()">Cancel</button></div>' +
     '<div id="modalMsg" class="msg"></div>');
@@ -272,7 +313,7 @@ function openAddHub() {
 async function saveAddHub() {
   var name = document.getElementById('fName').value.trim();
   var domain = document.getElementById('fDomain').value.trim();
-  var pin = document.getElementById('fPin').value;
+  var pin = currentPin();
   if (!name) { modalMsg("A hub needs a name.", "err"); return; }
   modalMsg("Saving…");
   try {
@@ -280,7 +321,7 @@ async function saveAddHub() {
     modalMsg("Saved — hub and its blank Research row are linked.", "ok");
     closeModal();
     loadHubs();
-  } catch (e) { modalMsg(e.message, "err"); }
+  } catch (e) { pinError(e); }
 }
 
 function openEditHub(hubId) {
@@ -289,7 +330,6 @@ function openEditHub(hubId) {
   openModal('<h3>Edit hub</h3>' +
     '<label>Name</label><input id="fName" type="text" value="' + esc(h.name) + '">' +
     '<label>Domain</label><input id="fDomain" type="text" value="' + esc(h.domain) + '">' +
-    pinField() +
     '<div class="actions"><button class="save" onclick="saveEditHub(\'' + h.id + '\')">Save</button>' +
     '<button class="cancel" onclick="closeModal()">Cancel</button></div>' +
     '<div id="modalMsg" class="msg"></div>');
@@ -297,7 +337,7 @@ function openEditHub(hubId) {
 async function saveEditHub(hubId) {
   var name = document.getElementById('fName').value.trim();
   var domain = document.getElementById('fDomain').value.trim();
-  var pin = document.getElementById('fPin').value;
+  var pin = currentPin();
   if (!name) { modalMsg("A hub needs a name.", "err"); return; }
   modalMsg("Saving…");
   try {
@@ -305,7 +345,7 @@ async function saveEditHub(hubId) {
     modalMsg("Saved.", "ok");
     closeModal();
     loadHubs();
-  } catch (e) { modalMsg(e.message, "err"); }
+  } catch (e) { pinError(e); }
 }
 
 async function openKit(hubId) {
@@ -325,7 +365,7 @@ async function openKit(hubId) {
       }
       return '<label>' + esc(key) + ' (' + esc(p.type) + ')</label><input data-prop="' + esc(key) + '" type="text" value="' + esc(p.value == null ? "" : (Array.isArray(p.value) ? p.value.join(", ") : p.value)) + '">';
     }).join('');
-    openModal('<h3>Kit — ' + esc(data.name || "") + '</h3>' + rows + pinField() +
+    openModal('<h3>Kit — ' + esc(data.name || "") + '</h3>' + rows +
       '<div class="actions"><button class="save" onclick="saveKit(\'' + data.researchId + '\')">Save kit</button>' +
       '<button class="cancel" onclick="closeModal()">Cancel</button></div>' +
       '<div id="modalMsg" class="msg"></div>');
@@ -335,7 +375,7 @@ async function openKit(hubId) {
   }
 }
 async function saveKit(researchId) {
-  var pin = document.getElementById('fPin').value;
+  var pin = currentPin();
   var changes = {};
   document.querySelectorAll('#modalBox [data-prop]').forEach(function (el) {
     var v = el.value;
@@ -348,10 +388,16 @@ async function saveKit(researchId) {
     var data = await workerCall("updateResearch", { researchId: researchId, properties: changes }, pin);
     modalMsg("Saved " + Object.keys(data.written || {}).length + " fields.", "ok");
     closeModal();
-  } catch (e) { modalMsg(e.message, "err"); }
+  } catch (e) { pinError(e); }
 }
 
-loadHubs();
+// The whole page is PIN-gated: on load, a remembered PIN is checked silently;
+// otherwise the PIN screen stays up until it checks out.
+(function () {
+  if (pagePin) {
+    workerCall("checkPin", {}, pagePin).then(unlockPage).catch(lockPage);
+  }
+})();
 </script>
 <script>
 // Version bar: version = when GitHub Pages published this file (Last-Modified). See docs/page-versioning.md.
