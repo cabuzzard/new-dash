@@ -237,7 +237,7 @@
   <section id="tab-kit" class="tabpane">
 <h2>Prompting kit — keywords, identity, design</h2>
 <p class="lede" style="font-size:16px;">The full kit in order. <strong>Keywords first</strong> — measure what is already there, run real searches, set the keywords. <strong>Then identity</strong> — soul, voice, and audience, built on what people actually search for. <strong>Then design</strong> — the look, from the design process as taught. Copy a prompt, run it in Claude Code, paste the result back — nothing here runs a skill in the browser, and nothing writes to Notion until Evan approves it at the reconciliation gate.</p>
-<div class="rule"><strong>How to run it.</strong> Work one hub at a time. Change only the hub variables (name, slug, live site, campaign, Research record) and run the parts in order. A prompt marked <strong>COURSE</strong> is quoted verbatim from the course, with its prompt ID. A prompt marked <strong>AUTHORED</strong> is written for this process in the same style, because the course provides no prompt for that step — each one is labelled as authored, never passed off as course-provided.</div>
+<div class="rule"><strong>How to run it.</strong> Work one hub at a time. Change only the hub variables (name, slug, live site, hub, Research record) and run the parts in order. A prompt marked <strong>COURSE</strong> is quoted verbatim from the course, with its prompt ID. A prompt marked <strong>AUTHORED</strong> is written for this process in the same style, because the course provides no prompt for that step — each one is labelled as authored, never passed off as course-provided.</div>
 <div class="rule"><strong>The honest boundary.</strong> Skills execute in Claude Code (desktop or claude.ai/code). A web page cannot execute a Claude Code skill. This tab is the kit that holds the prompts, the skill names, and the run state. Copy a prompt with the button, invoke the skill as the exact <code>/name</code> shown, paste the result back. Do not build a button that claims to run the skill in the browser — no such button can work. The one exception is keyword research: the Keywords section below runs the real keyword tool (Google Ads data) through the dash worker — that is a live search, not a skill.</div>
 <div class="rule" id="kitHubBar"><strong>Hub for this kit.</strong> <label>Hub <select id="kitHub" onchange="kitSetHub()"></select></label> <span id="kitVars" class="kit-meta"></span></div>
 <div class="kit-subtabs">
@@ -330,10 +330,10 @@ Skool zips, no public URL).</pre>
 <p class="kit-meta"><strong>Outputs:</strong> the kit values on file at ~/workspace/your_files/identity/&lt;HUB_SLUG&gt;/baseline-kit.md. The record&#x27;s page URL as returned by the fetch becomes RESEARCH_RECORD for the rest of the run.</p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
-<pre>Fetch the hub&#x27;s Research record from the Research DB. Query by Campaign =
-the hub&#x27;s campaign page (CAMPAIGN_ID). Return: the record&#x27;s Name, its page URL,
+<pre>Fetch the hub&#x27;s Research record from the Research DB. Query by Hub =
+the hub&#x27;s Hubs row (HUB_ID). Return: the record&#x27;s Name, its page URL,
 and every filled property — all kit properties plus anything else filled.
-Do not write anything. If more than one record links to this campaign, stop
+Do not write anything. If more than one record links to this hub, stop
 and show me both before going further.</pre>
 </div>
 </details>
@@ -1274,7 +1274,7 @@ function kitSetHub() {
     HUB_NAME: hub.name,
     HUB_SLUG: kitSlug(hub.name),
     LIVE_SITE: hub.domain ? 'https://' + hub.domain : '',
-    CAMPAIGN_ID: hub.id, // new system: the hub's page (Hubs row) replaces the old Campaigns DB id
+    HUB_ID: hub.id, // the hub's Hubs row id — new-dash deals completely in hubs
     RESEARCH_DB_ID: NEW_RESEARCH_DB_ID,
     RESEARCH_RECORD: (hub.researchIds && hub.researchIds[0]) || '',
     SCHEMA_DIR: 'docs/schemas/'
