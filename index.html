@@ -121,6 +121,28 @@
   .write-img-btns { display: flex; gap: 8px; margin-top: 8px; }
   .write-img-btns button { padding: 8px 14px; border: 1px solid #2a332d; background: #141a15; color: #e8ece9; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
   .write-img-btns button:disabled { opacity: .5; cursor: default; }
+  /* Write modal tabs: Write (the form) / Post view (read-only preview). */
+  .write-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #2a332d; }
+  .write-tabs button { padding: 8px 14px; border: none; border-bottom: 2px solid transparent; background: none; color: #b9c4bb; cursor: pointer; font-family: inherit; font-size: 14px; }
+  .write-tabs button.active { color: #e8ece9; border-bottom-color: #0f7a3a; font-weight: 600; }
+  /* Post view: main image on top, the fields below. pv-missing = the picked
+     type requires this field and it is not written yet (orange). This orange
+     is Post-view-only — it is NOT a status color. */
+  .pv-img img { width: 100%; max-width: 420px; border-radius: 10px; border: 1px solid #2a332d; display: block; }
+  .pv-img-empty { max-width: 420px; padding: 28px 12px; text-align: center; color: #8a978d; border: 1px dashed #2a332d; border-radius: 10px; font-size: 14px; box-sizing: border-box; }
+  .pv-img.pv-missing .pv-img-empty { border: 1px solid #ed8936; background: rgba(237, 137, 54, .12); color: #f6ad55; }
+  .pv-field { margin-top: 12px; }
+  .pv-field .pv-label { font-size: 13px; color: #b9c4bb; margin-bottom: 3px; }
+  .pv-field .pv-value { font-size: 14px; color: #e8ece9; white-space: pre-wrap; word-break: break-word; }
+  .pv-field.pv-missing { background: rgba(237, 137, 54, .12); border: 1px solid #ed8936; border-radius: 8px; padding: 8px 10px; }
+  .pv-field.pv-missing .pv-value { color: #f6ad55; }
+  .pv-note { font-size: 13px; color: #b9c4bb; margin-top: 12px; }
+  /* Status column tags (main table only): Development orange, Publish
+     yellow, Published green. Idea keeps its plain text rendering. */
+  .status-tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; color: #1a1a1a; white-space: nowrap; }
+  .status-tag.st-development { background: #ed8936; }
+  .status-tag.st-publish { background: #ecc94b; }
+  .status-tag.st-published { background: #48bb78; }
   .modal .field textarea#writePrompt { min-height: 80px; }
   table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
   table.out th, table.out td {
@@ -241,6 +263,11 @@
     <div class="modal" role="dialog" aria-label="Write or repurpose this row">
       <h2 id="writeTitle">Write this row</h2>
       <p class="sub" id="writeSub"></p>
+      <div class="write-tabs">
+        <button id="writeTabBtnWrite" type="button" class="active">Write</button>
+        <button id="writeTabBtnPost" type="button">Post view</button>
+      </div>
+      <div id="writeTabWrite">
       <div class="field">
         <label for="writeType">Post type</label>
         <select id="writeType"></select>
@@ -264,6 +291,10 @@
           <button id="writeRegenImage" type="button" class="ghost" style="display:none">Regenerate</button>
         </div>
         <div id="writeImageNote" class="live-note" style="margin:6px 0 0"></div>
+      </div>
+      </div>
+      <div id="writeTabPost" style="display:none">
+        <div id="postView"></div>
       </div>
       <div id="writeErr" class="err"></div>
       <div class="actions">
@@ -531,6 +562,14 @@ function cellHtml(row, col) {
   var v = displayValue(row, col);
   if (col.key === "name") {
     return v ? '<a href="#" class="name-link" onclick="openWriteModal(\'' + row.id + '\');return false;">' + esc(v) + '</a>' : '<span class="missing">—</span>';
+  }
+  if (col.key === "status") {
+    // Status column only: Development orange, Publish yellow, Published
+    // green. Idea (and anything else) keeps the plain rendering.
+    if (v === "Development") return '<span class="status-tag st-development">Development</span>';
+    if (v === "Publish") return '<span class="status-tag st-publish">Publish</span>';
+    if (v === "Published") return '<span class="status-tag st-published">Published</span>';
+    return v ? esc(v) : '<span class="missing">—</span>';
   }
   if (col.kind === "url") {
     return v ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v) + '</a>' : '<span class="missing">—</span>';
@@ -1302,7 +1341,9 @@ function revealRow(id) {
 // Nothing is written to Notion until Evan clicks Save to Notion. After the
 // draft, Evan can also generate the post image (fal.ai via the worker):
 // the preview shows in the modal, Regenerate swaps in a fresh one, and the
-// image URL goes to saveRow only on Save.
+// image URL goes to saveRow only on Save. A second tab, Post view, shows
+// the post as it stands (image on top, fields below) with the fields the
+// picked type still requires highlighted orange.
 // Write updates the existing row (fields + Type + Status Development).
 // Repurpose creates a new row (Name + Parent Asset + Type + Hub/Run +
 // Status Development + fields) and leaves the original untouched.
@@ -1312,6 +1353,7 @@ var writeTypeId = null; // picked Type row id
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
 var writeImageUrl = null; // R2 URL of the generated post image, or null
+var writeTab = "write"; // "write" | "post" — the modal's active tab
 
 function writeFieldKind(prop) {
   // Input shape for a draft field, from the Add-new modal's field kinds.
@@ -1376,6 +1418,103 @@ function renderWriteImage() {
     regen.style.display = "none";
     gen.textContent = "Generate image";
   }
+}
+// --- Post view tab -----------------------------------------------------------
+// The modal's second tab: a read-only preview of the post as it stands —
+// the main image on top, then the fields below it in the picked type's
+// Content Fields order. A field the picked type requires but that is not
+// written yet is highlighted orange (pv-missing); the image area follows
+// the same rule when the type lists Background / Post Image. Values come
+// from the live draft inputs when a draft exists (unsaved edits show),
+// else from the row itself. Re-rendered on every switch to the tab, so it
+// always reflects the latest edits and the latest generated image.
+function setWriteTab(tab) {
+  writeTab = tab;
+  document.getElementById('writeTabBtnWrite').classList.toggle('active', tab === "write");
+  document.getElementById('writeTabBtnPost').classList.toggle('active', tab === "post");
+  document.getElementById('writeTabWrite').style.display = tab === "write" ? "" : "none";
+  document.getElementById('writeTabPost').style.display = tab === "post" ? "" : "none";
+  if (tab === "post") renderPostView();
+}
+function postViewRow() {
+  for (var i = 0; i < allRows.length; i++) if (allRows[i].id === writeRowId) return allRows[i];
+  return null;
+}
+function postViewType(row) {
+  // The picked type governs; if none is picked, fall back to the row's own.
+  if (writeTypeId && typeRows[writeTypeId]) return typeRows[writeTypeId];
+  var own = row && row.type && row.type[0];
+  return (own && typeRows[own]) ? typeRows[own] : null;
+}
+function postViewValue(row, prop) {
+  // Draft first: the current input value for a drafted field (raw — the
+  // caller decides emptiness), so unsaved edits are what Post view shows.
+  if (writeDraft) {
+    var di = writeEssential.indexOf(prop);
+    if (di >= 0) {
+      var el = document.getElementById('write_f_' + di);
+      if (el) return el.value || "";
+      return writeDraft[prop] == null ? "" : String(writeDraft[prop]);
+    }
+  }
+  var f = null;
+  for (var i = 0; i < MODAL_FIELDS.length; i++) if (MODAL_FIELDS[i].prop === prop) f = MODAL_FIELDS[i];
+  if (!f) return "";
+  if (f.kind === "relation") {
+    var names = f.rel === "hubs" ? hubNames : f.rel === "runs" ? runNames : f.rel === "types" ? typeNames : rowNames;
+    return (row[f.key] || []).map(function (id) { return names[id] || id; }).join(", ");
+  }
+  return row[f.key] == null ? "" : String(row[f.key]);
+}
+function pvFieldHtml(prop, value, missing) {
+  return '<div class="pv-field' + (missing ? ' pv-missing' : '') + '"><div class="pv-label">' + esc(prop) +
+    '</div><div class="pv-value">' + esc(value) + '</div></div>';
+}
+function renderPostView() {
+  var box = document.getElementById('postView');
+  if (!box) return;
+  var row = postViewRow();
+  if (!row) { box.innerHTML = ""; return; }
+  var type = postViewType(row);
+  var imgUrl = writeImageUrl || row.backgroundImage || "";
+  var html = "";
+  // The main image on top. Background / Post Image is always shown here,
+  // never as a text field below. Orange when the type requires an image
+  // and there is none (neither generated nor on the row).
+  var imgRequired = !!(type && (type.contentFields || []).indexOf("Background / Post Image") !== -1);
+  if (imgUrl) {
+    html += '<div class="pv-img"><img src="' + esc(imgUrl) + '" alt="Post image"></div>';
+  } else {
+    html += '<div class="pv-img' + (imgRequired ? ' pv-missing' : '') + '"><div class="pv-img-empty">No image yet</div></div>';
+  }
+  if (!type) {
+    // No type to check against: show every field that has a value, no
+    // orange, and say what picking a type would add.
+    MODAL_FIELDS.forEach(function (f) {
+      if (f.prop === "Background / Post Image") return; // shown as the image above
+      var v = postViewValue(row, f.prop);
+      if (String(v).trim() === "") return;
+      html += pvFieldHtml(f.prop, v, false);
+    });
+    html += '<div class="pv-note">Pick a post type to see which fields it requires.</div>';
+  } else {
+    var inType = {};
+    (type.contentFields || []).forEach(function (prop) {
+      inType[prop] = 1;
+      if (prop === "Background / Post Image") return; // shown as the image above
+      var v = postViewValue(row, prop);
+      var missing = String(v).trim() === "";
+      html += pvFieldHtml(prop, missing ? "not written yet" : v, missing);
+    });
+    // Written fields the type does not list come after, never highlighted.
+    MODAL_FIELDS.forEach(function (f) {
+      if (inType[f.prop] || f.prop === "Background / Post Image") return;
+      var v = postViewValue(row, f.prop);
+      if (String(v).trim() === "") return;
+      html += pvFieldHtml(f.prop, v, false);
+    });
+  }
+  box.innerHTML = html;
 }
 function currentImageDirection() {
   // The CURRENT Image Direction field value (Evan may have edited it). A
@@ -1460,6 +1599,7 @@ function openWriteModal(rowId) {
   document.getElementById('writePrompt').value = "";
   document.getElementById('writeErr').textContent = "";
   setWriteMode("write");
+  setWriteTab("write");
   document.getElementById('writeModal').classList.add('open');
   var p = document.getElementById('writePrompt');
   if (p) p.focus();
@@ -1574,6 +1714,8 @@ document.getElementById('addModal').addEventListener('click', function (e) {
   if (e.target === this) closeAddModal();
 });
 document.getElementById('writeType').addEventListener('change', onWriteTypeChange);
+document.getElementById('writeTabBtnWrite').addEventListener('click', function () { setWriteTab("write"); });
+document.getElementById('writeTabBtnPost').addEventListener('click', function () { setWriteTab("post"); });
 document.getElementById('writeModeWrite').addEventListener('click', function () { setWriteMode("write"); });
 document.getElementById('writeModeRepurpose').addEventListener('click', function () { setWriteMode("repurpose"); });
 document.getElementById('writePrompt').addEventListener('input', updateWriteGenerate);
