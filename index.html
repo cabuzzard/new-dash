@@ -27,6 +27,8 @@
     background: #1a211c; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
   }
   .filters input[type="text"] { flex: 1 1 220px; min-width: 180px; }
+  .filters label { font-size: 14px; color: #b9c4bb; white-space: nowrap; }
+  .filters #fltWhereText { flex: 0 1 200px; min-width: 140px; }
   button {
     font-family: inherit; font-size: 14px; padding: 8px 14px; cursor: pointer;
     background: #0f7a3a; color: #fff; border: none; border-radius: 8px;
@@ -96,6 +98,9 @@
     <input id="fltText" type="text" placeholder="Filter — search all columns…">
     <select id="fltHub"><option value="">All hubs</option></select>
     <select id="fltRun"><option value="">All runs</option></select>
+    <label for="fltField">where</label>
+    <select id="fltField"><option value="">— field —</option></select>
+    <input id="fltWhereText" type="text" placeholder="contains…">
     <button id="fltClear" class="ghost">Clear filters</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
@@ -142,6 +147,7 @@ var PIN_KEY = "newDashPin";
 // opts: which getContent option list supplies a select column.
 var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
+  { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "run", label: "Run", kind: "relation", rel: "runs" },
   { key: "audience", label: "Audience", kind: "text" },
@@ -156,8 +162,7 @@ var COLUMNS = [
   { key: "ctaLink", label: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
-  { key: "deadline", label: "Deadline", kind: "date" },
-  { key: "status", label: "Status", kind: "select", opts: "statusOptions" }
+  { key: "deadline", label: "Deadline", kind: "date" }
 ];
 var PROP_NAME = {
   name: "Name", hub: "Hub", run: "Run", audience: "Audience",
@@ -264,6 +269,14 @@ function buildBulkFieldOptions() {
     }).join('');
 }
 
+// "Where field contains" picker: the same 17 columns as the bulk editor.
+function buildWhereFieldOptions() {
+  document.getElementById('fltField').innerHTML =
+    '<option value="">— field —</option>' + COLUMNS.map(function (col) {
+      return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
+    }).join('');
+}
+
 // --- display / filter / sort -------------------------------------------------
 function displayValue(row, col) {
   if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
@@ -276,9 +289,17 @@ function currentFiltered() {
   var q = (document.getElementById('fltText').value || "").toLowerCase();
   var hub = document.getElementById('fltHub').value;
   var run = document.getElementById('fltRun').value;
+  var whereField = document.getElementById('fltField').value;
+  var whereText = (document.getElementById('fltWhereText').value || "").toLowerCase();
+  var whereCol = whereField ? columnByKey(whereField) : null;
   return allRows.filter(function (row) {
     if (hub && !(row.hub || []).includes(hub)) return false;
     if (run && !(row.run || []).includes(run)) return false;
+    if (whereCol && whereText) {
+      // Case-insensitive substring match on the value as shown in the table
+      // (relations match on resolved names, not raw ids). Empty fields never match.
+      if (String(displayValue(row, whereCol)).toLowerCase().indexOf(whereText) === -1) return false;
+    }
     if (!q) return true;
     return COLUMNS.some(function (col) {
       return String(displayValue(row, col)).toLowerCase().indexOf(q) !== -1;
@@ -576,13 +597,18 @@ async function applyBulk() {
 
 // --- init -----------------------------------------------------------------------
 buildBulkFieldOptions();
+buildWhereFieldOptions();
 document.getElementById('fltText').addEventListener('input', render);
 document.getElementById('fltHub').addEventListener('change', render);
 document.getElementById('fltRun').addEventListener('change', render);
+document.getElementById('fltField').addEventListener('change', render);
+document.getElementById('fltWhereText').addEventListener('input', render);
 document.getElementById('fltClear').addEventListener('click', function () {
   document.getElementById('fltText').value = "";
   document.getElementById('fltHub').value = "";
   document.getElementById('fltRun').value = "";
+  document.getElementById('fltField').value = "";
+  document.getElementById('fltWhereText').value = "";
   render();
 });
 document.getElementById('grpExpand').addEventListener('click', expandAll);
