@@ -125,6 +125,15 @@
   .write-tabs { display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid #2a332d; }
   .write-tabs button { padding: 8px 14px; border: none; border-bottom: 2px solid transparent; background: none; color: #b9c4bb; cursor: pointer; font-family: inherit; font-size: 14px; }
   .write-tabs button.active { color: #e8ece9; border-bottom-color: #0f7a3a; font-weight: 600; }
+  /* Write modal header: the row Name with Copy post ID beside it, so Evan
+     can grab the row's ID and take it to chat. */
+  .write-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .write-head h2 { margin: 0; }
+  #writeCopyIdRow textarea {
+    width: 100%; box-sizing: border-box; font-family: inherit; font-size: 14px;
+    padding: 8px 10px; background: #141a15; color: #e8ece9;
+    border: 1px solid #2a332d; border-radius: 8px; margin-bottom: 8px;
+  }
   /* Post view: main image on top, the fields below. pv-missing = the picked
      type requires this field and it is not written yet (orange). This orange
      is Post-view-only — it is NOT a status color. */
@@ -282,7 +291,14 @@
 
   <div id="writeModal" class="modal-overlay">
     <div class="modal" role="dialog" aria-label="Write or repurpose this row">
-      <h2 id="writeTitle">Write this row</h2>
+      <div class="write-head">
+        <h2 id="writeTitle">Write this row</h2>
+        <button id="writeCopyId" type="button" class="ghost">Copy post ID</button>
+        <span id="writeCopyIdNote" class="live-note"></span>
+      </div>
+      <div id="writeCopyIdRow" style="display:none">
+        <textarea id="writeCopyIdText" rows="2" readonly></textarea>
+      </div>
       <p class="sub" id="writeSub"></p>
       <div class="write-tabs">
         <button id="writeTabBtnWrite" type="button" class="active">Write</button>
@@ -976,15 +992,23 @@ function publishListIds() {
   return out;
 }
 
+// Copy text to the clipboard; resolves true when the clipboard took it,
+// false when it is unavailable or refused — callers then show the text
+// for manual copying instead of losing it. Shared by Copy publish list
+// (bulk bar) and Copy post ID (Write modal).
+async function copyTextToClipboard(text) {
+  if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+  }
+  return false;
+}
+
 async function copyPublishList() {
   var statusEl = document.getElementById('bulkStatus');
   var ids = publishListIds();
   if (!ids.length) { statusEl.textContent = "No rows selected."; statusEl.className = "live-note err"; return; }
   var text = ids.join("\n");
-  var copied = false;
-  if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
-    try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { copied = false; }
-  }
+  var copied = await copyTextToClipboard(text);
   var copyRow = document.getElementById('bulkCopyRow');
   if (copied) {
     copyRow.style.display = "none";
@@ -1001,6 +1025,29 @@ async function copyPublishList() {
     statusEl.className = "live-note";
   }
   liftNotesFab(); // the bar may have grown; keep the Notes button clear of it
+}
+
+// --- copy post ID (Write modal header) ---------------------------------------
+// Evan grabs the open row's own ID and pastes it to Buzz in chat to talk
+// about that post. Just the ID, one line — copying changes nothing in the
+// modal and never calls the worker.
+async function copyPostId() {
+  var note = document.getElementById('writeCopyIdNote');
+  var rowEl = document.getElementById('writeCopyIdRow');
+  if (!writeRowId) { note.textContent = "No row is open."; return; }
+  var copied = await copyTextToClipboard(writeRowId);
+  if (copied) {
+    rowEl.style.display = "none";
+    note.textContent = "Copied post ID — paste it to Buzz";
+  } else {
+    // The clipboard is unavailable or refused: show the ID for manual
+    // copying rather than losing it.
+    var ta = document.getElementById('writeCopyIdText');
+    ta.value = writeRowId;
+    rowEl.style.display = "";
+    if (ta.select) { try { ta.select(); } catch (e) {} }
+    note.textContent = "Clipboard unavailable — copy the ID below and paste it to Buzz";
+  }
 }
 
 // --- top scrollbar ------------------------------------------------------------
@@ -1130,7 +1177,16 @@ function buildAddForm() {
     } else {
       input = '<input id="add_' + f.key + '" type="text">';
     }
-    return '<div class="field"><label for="add_' + f.key + '">' + esc(f.label) + req + badge + '</label>' + input + '</div>';
+    var div = '<div class="field"><label for="add_' + f.key + '">' + esc(f.label) + req + badge + '</label>' + input + '</div>';
+    if (f.key === "name") {
+      // Writer guidance sits right under Name. It is NOT one of the 19
+      // content fields and is never sent to createContent — when filled
+      // (with a Type picked), submitAdd hands it to the Write modal as
+      // the writer's prompt after the row is created.
+      div += '<div class="field"><label for="add_guidance">Writer guidance</label>' +
+        '<textarea id="add_guidance" rows="3" placeholder="Tell the writer the angle, the key points, the offer. It writes the fields for the post type you pick, from your idea, following the writing rules. Leave blank to just create the row."></textarea></div>';
+    }
+    return div;
   }).join('');
   // Wire the autocomplete inputs (input / focus / blur / keys / item picks).
   MODAL_FIELDS.forEach(function (f) {
@@ -1147,6 +1203,8 @@ function buildAddForm() {
       boxEl.addEventListener('touchstart', function (e) { e.preventDefault(); acItemDown(f, e); }, { passive: false });
     }
   });
+  var guidanceEl = document.getElementById('add_guidance');
+  if (guidanceEl) guidanceEl.addEventListener('input', updateAddSubmitLabel);
 }
 
 function addAcField(key) {
@@ -1324,9 +1382,22 @@ function resetAcFlags() {
   });
 }
 
+// Writer guidance (Add New modal): Evan's steering for the writer, typed
+// alongside the new row's fields. It is not a content field — submitAdd
+// either ignores it (blank: a plain create) or, with a Type picked, turns
+// it into the Write modal's prompt after the create (Create & write).
+function addGuidanceText() {
+  var g = document.getElementById('add_guidance');
+  return g ? (g.value || "").trim() : "";
+}
+function updateAddSubmitLabel() {
+  document.getElementById('addSubmit').textContent = addGuidanceText() ? "Create & write" : "Add row";
+}
+
 function openAddModal() {
   resetAcFlags();
   document.getElementById('addErr').textContent = "";
+  updateAddSubmitLabel();
   document.getElementById('addModal').classList.add('open');
   var n = document.getElementById('add_name');
   if (n) n.focus();
@@ -1367,6 +1438,15 @@ async function submitAdd() {
     if (n) n.focus();
     return;
   }
+  var guidance = addGuidanceText();
+  if (guidance && !props.Type) {
+    // The writer writes the fields the TYPE defines — with no Type picked
+    // it has nothing to write to. Block before anything is created.
+    errEl.textContent = "The writer needs a post type — pick a Type below so it knows which fields to write, or clear the Writer guidance to just create the row.";
+    var tEl = document.getElementById('add_type');
+    if (tEl) tEl.focus();
+    return;
+  }
   // No PIN prompt on submit: use the PIN entered at the gate.
   var pin = gatePin();
   if (!pin) {
@@ -1384,11 +1464,41 @@ async function submitAdd() {
       var el = document.getElementById('add_' + f.key);
       if (el) el.value = "";
     });
+    var gEl = document.getElementById('add_guidance');
+    if (gEl) gEl.value = "";
+    updateAddSubmitLabel();
     resetAcFlags();
     await loadAll();
     var createdNote = (res.created && Object.keys(res.created).length)
       ? " — also created: " + Object.keys(res.created).map(function (k) { return k + " “" + res.created[k] + "”"; }).join(", ")
       : "";
+    if (guidance) {
+      // Create & write: hand the new row to the Write modal in Write mode
+      // (openWriteModal pre-picks the row's own Type), with the guidance
+      // as the prompt, and run the writer at once so the draft is waiting.
+      // From here it is the ordinary Write modal — edit, image, Post
+      // view, Save via saveRow (which reveals the row after saving). If
+      // the write itself fails, generateWrite shows the error in the
+      // modal with the prompt intact, so Evan can press Write to retry;
+      // the created row is never lost or duplicated.
+      if (createdNote) {
+        var stg = document.getElementById('outStatus');
+        stg.textContent = "Created “" + (res.name || props.Name) + "”" + createdNote + ".";
+        stg.className = "live-note";
+      }
+      var rowFound = allRows.some(function (r) { return r.id === newRowId; });
+      if (rowFound) {
+        openWriteModal(newRowId);
+        document.getElementById('writePrompt').value = guidance;
+        updateWriteGenerate();
+        await generateWrite();
+      } else if (!revealRow(newRowId)) {
+        var sth = document.getElementById('outStatus');
+        sth.textContent = "Created “" + (res.name || props.Name) + "” — open it from the table to write it.";
+        sth.className = "live-note";
+      }
+      return;
+    }
     if (!revealRow(newRowId)) {
       var st = document.getElementById('outStatus');
       st.textContent = "Created “" + (res.name || props.Name) + "” — it is hidden by the current filters; clear filters to see it." + createdNote;
@@ -1642,7 +1752,8 @@ async function generateWriteImage() {
     var res = await workerCall("generateImage", {
       imageDirection: currentImageDirection(),
       designSpec: t.designSpec || "",
-      hubName: hubName
+      hubName: hubName,
+      rowId: writeRowId
     }, pin);
     writeImageUrl = res.url;
     note.textContent = "Image ready — it saves with the post. Regenerate for another take.";
@@ -1680,6 +1791,8 @@ function openWriteModal(rowId) {
   writeDraft = null;
   writeImageUrl = null;
   document.getElementById('writeImageNote').textContent = "";
+  document.getElementById('writeCopyIdNote').textContent = "";
+  document.getElementById('writeCopyIdRow').style.display = "none";
   document.getElementById('writeTitle').textContent = "Write: " + row.name;
   document.getElementById('writeSub').textContent = "The idea: “" + row.name + "”. Pick a post type, tell the writer what to aim at, review the draft, then save.";
   var sel = document.getElementById('writeType');
@@ -1896,6 +2009,7 @@ document.getElementById('writeGenImage').addEventListener('click', generateWrite
 document.getElementById('writeRegenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeSave').addEventListener('click', saveWrite);
 document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
+document.getElementById('writeCopyId').addEventListener('click', copyPostId);
 document.getElementById('writeModal').addEventListener('click', function (e) {
   if (e.target === this) closeWriteModal();
 });
