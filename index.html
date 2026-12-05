@@ -95,9 +95,14 @@
   .modal .msg.err { color: #f6ad55; }
   .modal .msg.ok { color: #7fb98a; }
 
-  /* prompting kit tab */
-  .kit-step { margin-bottom: 16px; }
-  .kit-step h3 { font-size: 18px; margin-bottom: 8px; }
+  /* prompting kit tab — steps collapse shut; tap the title to open one */
+  details.kit-step {
+    border: 1px solid #2a332d; border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 16px; background: #1a211c;
+  }
+  details.kit-step summary { cursor: pointer; }
+  details.kit-step summary .kit-step-title { font-size: 18px; font-weight: 600; display: block; }
+  details.kit-step summary .kit-step-desc { font-size: 15px; font-weight: 400; color: #b9c4bb; display: block; margin-top: 4px; }
   .kit-skill {
     display: inline-block; font-size: 13px; color: #7fb98a;
     border: 1px solid #2a332d; border-radius: 999px; padding: 2px 10px;
@@ -251,8 +256,8 @@
 <tr><td><code>site-build</code></td><td>Already in the repo (.claude/skills/site-build/) — invocable now.</td><td>Gate 0</td></tr>
 </tbody></table>
 <h2>The process — every prompt, in order</h2>
-<div class="zone kit-step" id="kit-prerequisites-gate-0">
-<h3>Prerequisites — Gate 0</h3>
+<details class="kit-step" id="kit-prerequisites-gate-0">
+<summary><span class="kit-step-title">Prerequisites — Gate 0: install the skills first</span><span class="kit-step-desc">Put the helper tools on your computer before you start.</span></summary>
 <p><span class="kit-skill">Skill: none yet — this is the install step.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -275,9 +280,9 @@ parked and why, what is pending me (mograph-skill, video-editor, bio-writer —
 Skool zips, no public URL).</pre>
 </div>
 <p class="kit-meta"><strong>Outputs:</strong> skills invocable as /name in Claude Code and in code sessions; .mcp.json in the repo (playwright + firecrawl).</p>
-</div>
-<div class="zone kit-step" id="kit-step-0">
-<h3>Step 0</h3>
+</details>
+<details class="kit-step" id="kit-step-0">
+<summary><span class="kit-step-title">Step 0 — Measure the live site and list the drift (design inputs first)</span><span class="kit-step-desc">Look at the real website and write down what is different from the plan.</span></summary>
 <p><span class="kit-skill">Skill: playwright-mcp (with context7 for current usage) for measurement; firecrawl for the live copy; superpowers to plan the comparison and check its own work.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">measure (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -305,9 +310,9 @@ be preserved as a noted alternative. Do not change any value — list only.</pre
 </div>
 <p class="kit-meta"><strong>Gate:</strong> every color and font in the file is a measured computed value, not a copied value from the kit or a design file; every drift has a named winner under live-wins and a preserved loser. If the live site cannot be measured, stop here — do not proceed on a guessed baseline.</p>
 <p class="kit-meta"><strong>Outputs:</strong> live-styles.md (measured colors, fonts, spacing + live copy) and drift.md in design-system/&lt;HUB_SLUG&gt;/. The measurement is the hard evidence the Dec 3 build lacked (a text fetch strips &lt;style&gt;).</p>
-</div>
-<div class="zone kit-step" id="kit-step-1">
-<h3>Step 1</h3>
+</details>
+<details class="kit-step" id="kit-step-1">
+<summary><span class="kit-step-title">Step 1 — Vet the design-skill repos before using them</span><span class="kit-step-desc">Check that the helper tools are safe and real before you use them.</span></summary>
 <p><span class="kit-skill">Skill: none — a vetting prompt, run before any install or invocation.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt S4-P34</span> <span class="prompt-tag">COURSE · S4-P34</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -315,9 +320,9 @@ be preserved as a noted alternative. Do not change any value — list only.</pre
 </div>
 <p class="kit-meta"><strong>Gate:</strong> no repo is installed or invoked until its vet verdict is clean. Duncan&#x27;s rule: pick one of the first three for one site — for this hub the picker is ui-ux-pro-max, with taste + impeccable as the critique pair.</p>
 <p class="kit-meta"><strong>Outputs:</strong> a one-line vet verdict per repo.</p>
-</div>
-<div class="zone kit-step" id="kit-step-2">
-<h3>Step 2</h3>
+</details>
+<details class="kit-step" id="kit-step-2">
+<summary><span class="kit-step-title">Step 2 — Research reference systems</span><span class="kit-step-desc">Look at other good-looking websites and borrow the good ideas.</span></summary>
 <p><span class="kit-skill">Skill: firecrawl (with context7 for current usage).</span></p>
 <p class="kit-meta">Downloadables: Site Kit ZIP (seven scroll styles, bespoke rendered video and images, and a stock asset pack if you do not have a fal.ai key) — the reference kit for what a finished system ships as.</p>
 <div class="prompt">
@@ -330,9 +335,9 @@ anything yet — research only.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> five references on file, each with palette + fonts + why.</p>
 <p class="kit-meta"><strong>Outputs:</strong> ~/workspace/your_files/design-system/&lt;HUB_SLUG&gt;/design-references.md.</p>
-</div>
-<div class="zone kit-step" id="kit-step-3">
-<h3>Step 3</h3>
+</details>
+<details class="kit-step" id="kit-step-3">
+<summary><span class="kit-step-title">Step 3 — Design in Claude Design first; screenshot in, system out</span><span class="kit-step-desc">Draw the look in a design app first, then turn the picture into rules.</span></summary>
 <p><span class="kit-skill">Skill: none — Claude Design (web app) + the screenshot prompt.</span></p>
 <p class="kit-meta">Downloadables: Claude Design Starter Kit (PDF) — the starter kit for designing in Claude Design. Fable 5 Website Prompts — the prompts for the Fable 5 lesson. $10k Website Masterclass Resources (zip — HVAC landing page builder skill, mobile microsite builder skill, travel planner project, YouTube comment analyzer, video prompts; Skool attachment, no public URL).</p>
 <div class="prompt">
@@ -349,9 +354,9 @@ anything yet — research only.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> the system exists as files before any skill is invoked on it — design first, Claude Code second.</p>
 <p class="kit-meta"><strong>Outputs:</strong> a design system (colours, fonts, spacing) in an HTML file + an MD file, in design-system/&lt;HUB_SLUG&gt;/.</p>
-</div>
-<div class="zone kit-step" id="kit-step-4">
-<h3>Step 4</h3>
+</details>
+<details class="kit-step" id="kit-step-4">
+<summary><span class="kit-step-title">Step 4 — Pick the look for this business</span><span class="kit-step-desc">Pick the colors and fonts that fit this kind of business.</span></summary>
 <p><span class="kit-skill">Skill: /ui-ux-pro-max.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -363,9 +368,9 @@ copies the reference systems — pick the one that fits this hub.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> one look, with a stated reason it fits this hub&#x27;s business.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the picked look, appended to design-references.md under &quot;Picked look&quot;.</p>
-</div>
-<div class="zone kit-step" id="kit-step-5">
-<h3>Step 5</h3>
+</details>
+<details class="kit-step" id="kit-step-5">
+<summary><span class="kit-step-title">Step 5 — Kill the generic AI look</span><span class="kit-step-desc">Take out everything that looks like a robot made it.</span></summary>
 <p><span class="kit-skill">Skill: /taste-skill.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -376,9 +381,9 @@ saying what it was and what replaced it.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> no generic-AI element survives; every removal is named.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the picked look, cleaned.</p>
-</div>
-<div class="zone kit-step" id="kit-step-6">
-<h3>Step 6</h3>
+</details>
+<details class="kit-step" id="kit-step-6">
+<summary><span class="kit-step-title">Step 6 — Critique loop: describe the fix</span><span class="kit-step-desc">Find what is wrong, say how to fix it in plain words, and keep going until nothing is wrong.</span></summary>
 <p><span class="kit-skill">Skill: /impeccable.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -389,9 +394,9 @@ fixes, critique again. Stop when a full critique pass finds nothing to fix.</pre
 </div>
 <p class="kit-meta"><strong>Gate:</strong> a full critique pass finds nothing to fix. (Use when the page works but looks flat; skip if you just want one quick page — the course&#x27;s own guidance.)</p>
 <p class="kit-meta"><strong>Outputs:</strong> the look after the critique loop, with the fix list.</p>
-</div>
-<div class="zone kit-step" id="kit-step-7">
-<h3>Step 7</h3>
+</details>
+<details class="kit-step" id="kit-step-7">
+<summary><span class="kit-step-title">Step 7 — Check against the 100+ rules</span><span class="kit-step-desc">Check the design against a big list of rules for good design.</span></summary>
 <p><span class="kit-skill">Skill: /vercel agent-skills.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -402,9 +407,9 @@ or explicitly waived by me.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> zero failed rules, or every failure waived by Evan by name.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the rule-check report with fixes applied.</p>
-</div>
-<div class="zone kit-step" id="kit-step-8">
-<h3>Step 8</h3>
+</details>
+<details class="kit-step" id="kit-step-8">
+<summary><span class="kit-step-title">Step 8 — Lock the palette with JSON prompting</span><span class="kit-step-desc">Write the colors in a strict list so the computer gets them exactly right.</span></summary>
 <p><span class="kit-skill">Skill: none — the JSON Prompting Playbook (Stage 4 Lesson 10). The lock is the colorRestriction field: color accuracy 71% → 94% in the Playbook&#x27;s live-page results.</span></p>
 <p class="kit-meta">Downloadables: JSON Prompting APP (the small app from the video, as a zip) — the tool that turns a prose brief into the JSON shape. Download Prompt Pack / Website Prompt Kit (the ten website prompts as a pack).</p>
 <div class="prompt">
@@ -466,9 +471,9 @@ or explicitly waived by me.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> every image brief parses as JSON and carries the locked palette in colorRestriction.</p>
 <p class="kit-meta"><strong>Outputs:</strong> one JSON image brief per hub image format, each with colorRestriction carrying the hub&#x27;s locked palette and its explicit exclusions — saved to design-system/&lt;HUB_SLUG&gt;/image-briefs.json. The colorRestriction field is the most important field in the Playbook; it is what keeps generation from drifting.</p>
-</div>
-<div class="zone kit-step" id="kit-step-9">
-<h3>Step 9</h3>
+</details>
+<details class="kit-step" id="kit-step-9">
+<summary><span class="kit-step-title">Step 9 — Write the Visual DNA style anchor</span><span class="kit-step-desc">Write one short note that tells every picture and video how to look.</span></summary>
 <p><span class="kit-skill">Skill: none — the Style Anchor (Stage 8 Lesson 8), the 5-layer anchor that goes at the end of every image and video prompt.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt S8-P6</span> <span class="prompt-tag">COURSE · S8-P6</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -483,9 +488,9 @@ or explicitly waived by me.</pre>
 <pre>Audit my existing anchor: [paste anchor]. Tell me which parts are generic, which parts are doing the heavy lifting, and rewrite it so it&#x27;s 3 sentences, not 5, without losing the mood.</pre>
 </div>
 <p class="kit-meta"><strong>Outputs:</strong> the hub&#x27;s locked Style Anchor (3 sentences) in design-system/&lt;HUB_SLUG&gt;/style-anchor.md, plus the 5 alternates. For AI Implementation the existing anchor is already on file (&quot;Shot on full-frame mirrorless, 50mm lens, soft natural window light, charcoal and deep green palette with warm off-white, clean editorial framing, subtle film grain, no people in frame&quot;) — audit it with S8-P8, do not assume it survives unchanged.</p>
-</div>
-<div class="zone kit-step" id="kit-step-10">
-<h3>Step 10</h3>
+</details>
+<details class="kit-step" id="kit-step-10">
+<summary><span class="kit-step-title">Step 10 — Extend the brand kit (images, heroes, launch package)</span><span class="kit-step-desc">Make the extra pictures: heroes, product shots, and the full set.</span></summary>
 <p><span class="kit-skill">Skill: higgsfield skills (images, video, product shots, thumbnails, full brand kits) and the Higgsfield MCP (image-to-video, camera moves, Soul ID character lock); Generate skill (/generate, via fal.ai) for the images themselves.</span></p>
 <p class="kit-meta">Downloadables: Master Prompt — Higgsfield Brand Launch Super Prompt (Notion page — the full 12-step chain) and launch-package-prompt-chain (the same chain as a downloadable HTML page). Scene Cast kit — interviews you (photo, scene, mood, wardrobe, signature color), writes the identity-locked 15-second prompt (S8-P92, the cast-yourself prompt), and runs it with your fal.ai key.</p>
 <div class="prompt">
@@ -520,9 +525,9 @@ If the palette isn&#x27;t provided, infer a palette from the product photo and a
 </div>
 <p class="kit-meta"><strong>Gate:</strong> every image shares one visual style (same palette, same lighting, same mood); any image that drifts is regenerated, not kept.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the brand brief, 5 master images, 10 brand-kit images, 12 weekly heroes, the launch PDF — all in the hub&#x27;s locked palette.</p>
-</div>
-<div class="zone kit-step" id="kit-step-11">
-<h3>Step 11</h3>
+</details>
+<details class="kit-step" id="kit-step-11">
+<summary><span class="kit-step-title">Step 11 — Motion-graphics design system + video philosophy</span><span class="kit-step-desc">Decide how things move in videos.</span></summary>
 <p><span class="kit-skill">Skill: mograph-skill (premium motion-graphics workflow built on Fable 5.1, working from the 5-prompt guide); video-editor (the six editing jobs) for the assembly side.</span></p>
 <p class="kit-meta">Downloadables: Premium Motion Graphic Videos With Claude — 5 Prompts (PDF) (find references, study, design system, approve stills, review). Video-Editor-Starter-Guide (PDF) and Video Editor Starter Kit (zip) (the six-jobs video-editing guide and skill; Skool attachment, needs ffmpeg, Node, Whisper).</p>
 <div class="prompt">
@@ -539,9 +544,9 @@ If the palette isn&#x27;t provided, infer a palette from the product photo and a
 </div>
 <p class="kit-meta"><strong>Gate:</strong> every rule in the file names where it came from; the banned list is non-empty; a re-done scene replaces its old rule instead of adding a second one.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the promo design system (feeling, look, type, signature moves, motion rules, layouts, banned list) and the one-page video philosophy, in design-system/&lt;HUB_SLUG&gt;/.</p>
-</div>
-<div class="zone kit-step" id="kit-step-12">
-<h3>Step 12</h3>
+</details>
+<details class="kit-step" id="kit-step-12">
+<summary><span class="kit-step-title">Step 12 — Map the outputs into the 12 design schema fields</span><span class="kit-step-desc">Put all the answers into the right boxes in the form.</span></summary>
 <p><span class="kit-skill">Skill: none — a mapping step.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -561,9 +566,9 @@ full field table when done.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> every filled field traces to a Step 0–11 source; the four written-rule palette tokens are rules, not hex.</p>
 <p class="kit-meta"><strong>Outputs:</strong> design-system/&lt;HUB_SLUG&gt;/design-draft.md — the full 12-field table, with blanks marked blank.</p>
-</div>
-<div class="zone kit-step" id="kit-step-13">
-<h3>Step 13</h3>
+</details>
+<details class="kit-step" id="kit-step-13">
+<summary><span class="kit-step-title">Step 13 — THE RECONCILIATION GATE, design rows only (Evan’s yes, then record it)</span><span class="kit-step-desc">Stop and check everything with Evan before anything is saved.</span></summary>
 <p><span class="kit-skill">Skill: none — a human gate. The prompts below frame it; Evan is the gate.</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt S7-P57</span> <span class="prompt-tag">COURSE · S7-P57</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -584,9 +589,9 @@ full list of approved rows when done. Nothing is written in this step.</pre>
 </div>
 <p class="kit-meta"><strong>Gate:</strong> the approved list exists and Evan said yes to every row on it. No step after this one runs without it.</p>
 <p class="kit-meta"><strong>Outputs:</strong> design-system/&lt;HUB_SLUG&gt;/approved-values.md — the approved design rows only. (The identity process has its own gate for the other three schemas; this gate covers design only. A hub that runs both processes approves design once, here.)</p>
-</div>
-<div class="zone kit-step" id="kit-step-14">
-<h3>Step 14</h3>
+</details>
+<details class="kit-step" id="kit-step-14">
+<summary><span class="kit-step-title">Step 14 — Write the approved design rows into the kit, verify by read-back</span><span class="kit-step-desc">Save the approved answers into the kit and check they saved right.</span></summary>
 <p><span class="kit-skill">Skill: the worker (the dash save path — one property at a time, verified by read-back)</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -600,9 +605,9 @@ the approved list, value by value, and report any mismatch before
 proceeding. A write is not done until the read-back matches.</pre>
 </div>
 <p class="kit-meta"><strong>Outputs:</strong> the design values live on the Research record, verified by direct read-back.</p>
-</div>
-<div class="zone kit-step" id="kit-acceptance-test-1">
-<h3>Acceptance test 1</h3>
+</details>
+<details class="kit-step" id="kit-acceptance-test-1">
+<summary><span class="kit-step-title">Acceptance test 1 — THE 10-BACKGROUND PROOF (Evan’s Dec 4 gate, run first)</span><span class="kit-step-desc">Make 10 pictures and check they all look like they belong together.</span></summary>
 <p><span class="kit-skill">Skill: Generate skill (/generate, via fal.ai) and/or the Higgsfield MCP for the images. The course prompt underneath is S8-P51 (quoted in full in Step 10): &quot;Generate 10 additional images that extend the brand kit and can be reused for social posts, ads, emails, and website visuals. All 10 must be consistent with the brand brief and the 5 master images.&quot;</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -615,9 +620,9 @@ elements. If any background could belong to a different hub, it fails and
 is regenerated. Save all 10, numbered 1–10, with the format noted on each.
 Do not post anything.</pre>
 </div>
-</div>
-<div class="zone kit-step" id="kit-acceptance-test-2">
-<h3>Acceptance test 2</h3>
+</details>
+<details class="kit-step" id="kit-acceptance-test-2">
+<summary><span class="kit-step-title">Acceptance test 2 — The 50-post downstream proof</span><span class="kit-step-desc">Make 50 posts and check the look still holds all the way through.</span></summary>
 <p><span class="kit-skill">Skill: none — this is the run that proves the design holds downstream. (Downstream post formats live in the hub-refresh sequence, Stage 4; this process ends at the test.)</span></p>
 <div class="prompt">
 <div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
@@ -642,7 +647,7 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <pre>Before you post anything to LinkedIn, send me the draft on Telegram with Approve and Reject buttons. Only post if I tap Approve.</pre>
 </div>
 <p class="kit-meta"><strong>Outputs:</strong> 50 drafts, numbered, sequenced, cohesion-checked.</p>
-</div>
+</details>
 <h2>Coverage — all 12 design fields</h2>
 <p>Full = a course prompt directly fills the field. Partial = a course prompt or skill contributes but never addresses the field field-by-field. Gap = no prompt, skill, or downloadable at all — filled only from existing sources (live site / kit) or left blank.</p>
 <table class="hubs kit-table"><thead><tr><th>Field</th><th>Prompts</th><th>Skills</th><th>Coverage</th></tr></thead><tbody>
