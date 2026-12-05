@@ -454,7 +454,7 @@ function render() {
   document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
-  document.getElementById('bulkBar').style.display = selCount ? "" : "none";
+  document.getElementById('bulkBar').style.display = selCount ? "block" : "none";
 }
 
 // --- multi-select -------------------------------------------------------------
