@@ -143,6 +143,23 @@
   .status-tag.st-development { background: #ed8936; }
   .status-tag.st-publish { background: #ecc94b; }
   .status-tag.st-published { background: #48bb78; }
+  /* Floating Notes button + raw notes panel. The button floats above the
+     page (below the modals and the PIN gate); when the bulk-edit bar is
+     showing, render() lifts it by the bar's height so it never covers the
+     bar's inputs or buttons. */
+  .notes-fab {
+    position: fixed; right: 16px; bottom: 16px; z-index: 39;
+    min-height: 48px; padding: 12px 22px; font-size: 15px; font-weight: 600;
+    border-radius: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  }
+  .modal.notes-modal { width: min(96vw, 900px); }
+  .modal.notes-modal textarea {
+    width: 100%; min-height: 55vh; resize: vertical;
+    font-family: inherit; font-size: 15px; line-height: 1.55; padding: 10px;
+    background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .modal.notes-modal .notes-status { font-size: 14px; color: #8a978d; min-height: 20px; margin-top: 8px; }
+  .modal.notes-modal .notes-status.err { color: #f6ad55; }
   .modal .field textarea#writePrompt { min-height: 80px; }
   table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
   table.out th, table.out td {
@@ -208,7 +225,7 @@
       <button id="sortAddBtn">Add level</button>
     </div>
     <div style="display:flex;gap:8px;margin-top:4px;">
-      <button id="sortClearAll" class="ghost">Clear all</button>
+      <button id="sortClearAll" class="ghost" title="Reset to the default sort (Hub, then Run)">Reset</button>
       <button id="sortDone">Done</button>
     </div>
   </div>
@@ -304,6 +321,20 @@
       </div>
     </div>
   </div>
+
+  <div id="notesModal" class="modal-overlay">
+    <div class="modal notes-modal" role="dialog" aria-label="Notes">
+      <h2>Notes</h2>
+      <p class="sub">A raw scratchpad. It saves to the worker as you type, so the same notes show on every device.</p>
+      <textarea id="notesText" placeholder="Type anything…"></textarea>
+      <div id="notesStatus" class="notes-status"></div>
+      <div class="actions">
+        <button id="notesSave">Save</button>
+        <button id="notesClose" class="ghost">Close</button>
+      </div>
+    </div>
+  </div>
+  <button id="notesBtn" class="notes-fab" type="button">Notes</button>
 </main>
 <script>
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
@@ -371,7 +402,10 @@ var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, t
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
-var sortLevels = [{ key: "deadline", dir: 1 }]; // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
+// The default sort: Hub first, then Run, both ascending. A fresh page load
+// starts here and the sort panel's Reset returns here.
+function defaultSortLevels() { return [{ key: "hub", dir: 1 }, { key: "run", dir: 1 }]; }
+var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
@@ -786,6 +820,14 @@ function render() {
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
   document.getElementById('bulkBar').style.display = selCount ? "block" : "none";
+  // Keep the floating Notes button clear of the bulk-edit bar: while the
+  // bar is showing, lift the button by the bar's height so it never covers
+  // the bar's inputs or buttons.
+  var notesFab = document.getElementById('notesBtn');
+  if (notesFab) {
+    var barH = selCount ? (document.getElementById('bulkBar').offsetHeight || 0) : 0;
+    notesFab.style.bottom = barH ? (barH + 16) + "px" : "";
+  }
   syncTopScrollWidth();
   if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
 }
@@ -936,7 +978,8 @@ function onTopScroll() {
 
 // --- sort panel (tap-friendly multi-sort) --------------------------------------
 // The same sortLevels the headers use, edited by tapping: toggle direction,
-// remove a level, add a level, clear all. The panel always renders from the
+// remove a level, add a level, reset to the default (Hub, then Run). The
+// panel always renders from the
 // live sortLevels, so header Ctrl+clicks show up here too, and render()
 // refreshes the panel while it is open.
 function renderSortPanel() {
@@ -1005,7 +1048,7 @@ function sortPanelAdd() {
 }
 
 function sortPanelClearAll() {
-  sortLevels = [];
+  sortLevels = defaultSortLevels();
   render();
   renderSortPanel();
 }
@@ -1688,6 +1731,81 @@ async function saveWrite() {
   }
 }
 
+// --- floating notes ---------------------------------------------------------
+// One raw text field, stored in the worker's KV store (getNotes /
+// saveNotes) — NOT localStorage, so the same notes show on every device.
+// Typing auto-saves (debounced ~1s); the Save button saves at once; closing
+// the panel flushes any pending save first so typed text is never dropped.
+var notesTimer = null;   // pending auto-save debounce timer
+var notesDirty = false;  // the textarea holds text not yet confirmed saved
+var notesSaving = false; // a saveNotes call is in flight
+
+function setNotesStatus(text, isErr) {
+  var el = document.getElementById('notesStatus');
+  el.textContent = text;
+  el.className = isErr ? "notes-status err" : "notes-status";
+}
+
+async function openNotes() {
+  var ta = document.getElementById('notesText');
+  document.getElementById('notesModal').classList.add('open');
+  ta.value = "";
+  setNotesStatus("Loading…", false);
+  try {
+    var data = await workerCall("getNotes", {});
+    ta.value = data.text || "";
+    notesDirty = false;
+    setNotesStatus("", false);
+  } catch (e) {
+    // Leave the textarea editable (empty) rather than locking Evan out.
+    setNotesStatus("Could not load your notes — " + e.message + " You can still type; saving will overwrite what is stored.", true);
+  }
+  ta.focus();
+}
+
+async function saveNotesNow() {
+  if (notesSaving) return;
+  var ta = document.getElementById('notesText');
+  var pin = gatePin();
+  if (!pin) { setNotesStatus("No PIN on file — reload the page and enter your PIN at the gate.", true); return; }
+  var text = ta.value;
+  notesSaving = true;
+  setNotesStatus("Saving…", false);
+  try {
+    await workerCall("saveNotes", { text: text }, pin);
+    notesSaving = false;
+    if (ta.value === text) {
+      notesDirty = false;
+      setNotesStatus("Saved", false);
+    } else {
+      // Evan typed during the save — the newer text still needs saving.
+      scheduleNotesSave();
+    }
+  } catch (e) {
+    notesSaving = false;
+    setNotesStatus((e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : "Could not save — " + e.message, true);
+  }
+}
+
+function scheduleNotesSave() {
+  if (notesTimer) clearTimeout(notesTimer);
+  notesTimer = setTimeout(function () { notesTimer = null; saveNotesNow(); }, 1000);
+}
+
+function onNotesInput() {
+  notesDirty = true;
+  scheduleNotesSave();
+}
+
+async function closeNotes() {
+  // Flush a pending save before closing — never drop typed text silently.
+  if (notesTimer) { clearTimeout(notesTimer); notesTimer = null; }
+  if (notesDirty) await saveNotesNow();
+  document.getElementById('notesModal').classList.remove('open');
+}
+
 // --- init -----------------------------------------------------------------------
 loadColOrder();
 buildBulkFieldOptions();
@@ -1726,6 +1844,19 @@ document.getElementById('writeSave').addEventListener('click', saveWrite);
 document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
 document.getElementById('writeModal').addEventListener('click', function (e) {
   if (e.target === this) closeWriteModal();
+});
+document.getElementById('notesBtn').addEventListener('click', openNotes);
+document.getElementById('notesClose').addEventListener('click', closeNotes);
+document.getElementById('notesSave').addEventListener('click', function () {
+  if (notesTimer) { clearTimeout(notesTimer); notesTimer = null; }
+  saveNotesNow();
+});
+document.getElementById('notesText').addEventListener('input', onNotesInput);
+document.getElementById('notesModal').addEventListener('click', function (e) {
+  if (e.target === this) closeNotes();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.getElementById('notesModal').classList.contains('open')) closeNotes();
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('writeModal').classList.contains('open')) closeWriteModal();
