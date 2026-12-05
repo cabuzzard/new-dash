@@ -116,6 +116,11 @@
   .write-mode button.active { background: #0f7a3a; border-color: #0f7a3a; color: #fff; }
   .write-essential { font-size: 13px; color: #b9c4bb; margin-bottom: 12px; }
   .write-essential b { color: #e8ece9; }
+  /* Write modal image step: preview + generate/regenerate. */
+  .write-img-preview img { width: 100%; max-width: 420px; border-radius: 10px; border: 1px solid #2a332d; display: block; }
+  .write-img-btns { display: flex; gap: 8px; margin-top: 8px; }
+  .write-img-btns button { padding: 8px 14px; border: 1px solid #2a332d; background: #141a15; color: #e8ece9; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
+  .write-img-btns button:disabled { opacity: .5; cursor: default; }
   .modal .field textarea#writePrompt { min-height: 80px; }
   table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
   table.out th, table.out td {
@@ -251,6 +256,15 @@
         <textarea id="writePrompt" rows="4" placeholder="The angle, the key message, the voice, what to emphasize — guide the writer."></textarea>
       </div>
       <div id="writeDraft"></div>
+      <div id="writeImage" class="field" style="display:none">
+        <label>Post image</label>
+        <div class="write-img-preview" id="writeImagePreview"></div>
+        <div class="write-img-btns">
+          <button id="writeGenImage" type="button">Generate image</button>
+          <button id="writeRegenImage" type="button" class="ghost" style="display:none">Regenerate</button>
+        </div>
+        <div id="writeImageNote" class="live-note" style="margin:6px 0 0"></div>
+      </div>
       <div id="writeErr" class="err"></div>
       <div class="actions">
         <button id="writeGenerate" disabled>Write</button>
@@ -1285,7 +1299,10 @@ function revealRow(id) {
 // and Write or Repurpose, then MUST type a prompt (the Write/Repurpose
 // button stays disabled until he does). The writer drafts ONLY the
 // type's writable essential fields; the draft appears as editable inputs.
-// Nothing is written to Notion until Evan clicks Save to Notion.
+// Nothing is written to Notion until Evan clicks Save to Notion. After the
+// draft, Evan can also generate the post image (fal.ai via the worker):
+// the preview shows in the modal, Regenerate swaps in a fresh one, and the
+// image URL goes to saveRow only on Save.
 // Write updates the existing row (fields + Type + Status Development).
 // Repurpose creates a new row (Name + Parent Asset + Type + Hub/Run +
 // Status Development + fields) and leaves the original untouched.
@@ -1294,6 +1311,7 @@ var writeMode = "write"; // "write" | "repurpose"
 var writeTypeId = null; // picked Type row id
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
+var writeImageUrl = null; // R2 URL of the generated post image, or null
 
 function writeFieldKind(prop) {
   // Input shape for a draft field, from the Add-new modal's field kinds.
@@ -1326,7 +1344,7 @@ function renderWriteEssential() {
 function renderWriteDraft() {
   var box = document.getElementById('writeDraft');
   if (!box) return;
-  if (!writeDraft) { box.innerHTML = ""; return; }
+  if (!writeDraft) { box.innerHTML = ""; renderWriteImage(); return; }
   box.innerHTML = writeEssential.map(function (prop, i) {
     var v = writeDraft[prop] == null ? "" : String(writeDraft[prop]);
     var input = (writeFieldKind(prop) === "longtext")
@@ -1334,6 +1352,72 @@ function renderWriteDraft() {
       : '<input id="write_f_' + i + '" type="text" value="' + esc(v) + '">';
     return '<div class="field"><label for="write_f_' + i + '">' + esc(prop) + '</label>' + input + '</div>';
   }).join('');
+  renderWriteImage();
+}
+// The image step appears once a draft exists. The generated image is only
+// a preview here — it reaches Notion when Evan clicks Save (saveRow gets
+// it as imageUrl). Regenerate replaces the preview and the kept URL.
+function renderWriteImage() {
+  var sec = document.getElementById('writeImage');
+  if (!sec) return;
+  if (!writeDraft) { sec.style.display = "none"; return; }
+  sec.style.display = "";
+  var prev = document.getElementById('writeImagePreview');
+  var regen = document.getElementById('writeRegenImage');
+  var gen = document.getElementById('writeGenImage');
+  var note = document.getElementById('writeImageNote');
+  if (writeImageUrl) {
+    prev.innerHTML = '<img src="' + esc(writeImageUrl) + '" alt="Generated post image">';
+    regen.style.display = "";
+    gen.textContent = "Generate image";
+    if (!note.textContent) note.textContent = "This image saves with the post. Regenerate for another take.";
+  } else {
+    prev.innerHTML = "";
+    regen.style.display = "none";
+    gen.textContent = "Generate image";
+  }
+}
+function currentImageDirection() {
+  // The CURRENT Image Direction field value (Evan may have edited it). A
+  // type without an Image Direction field falls back to the row's Name.
+  var i = writeEssential.indexOf("Image Direction");
+  if (i >= 0) {
+    var el = document.getElementById('write_f_' + i);
+    var v = el ? (el.value || "").trim() : "";
+    if (v) return v;
+  }
+  var row = null;
+  for (var j = 0; j < allRows.length; j++) if (allRows[j].id === writeRowId) row = allRows[j];
+  return row ? row.name : "";
+}
+async function generateWriteImage() {
+  var note = document.getElementById('writeImageNote');
+  var pin = gatePin();
+  if (!pin) { note.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var t = typeRows[writeTypeId] || {};
+  var row = null;
+  for (var j = 0; j < allRows.length; j++) if (allRows[j].id === writeRowId) row = allRows[j];
+  var hubName = row && row.hub && row.hub[0] ? (hubNames[row.hub[0]] || "") : "";
+  var gen = document.getElementById('writeGenImage');
+  var regen = document.getElementById('writeRegenImage');
+  gen.disabled = true; regen.disabled = true;
+  note.textContent = "Generating image…";
+  try {
+    var res = await workerCall("generateImage", {
+      imageDirection: currentImageDirection(),
+      designSpec: t.designSpec || "",
+      hubName: hubName
+    }, pin);
+    writeImageUrl = res.url;
+    note.textContent = "Image ready — it saves with the post. Regenerate for another take.";
+    renderWriteImage();
+  } catch (e) {
+    note.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    gen.disabled = false; regen.disabled = false;
+  }
 }
 function updateWriteGenerate() {
   var prompt = (document.getElementById('writePrompt').value || "").trim();
@@ -1358,6 +1442,8 @@ function openWriteModal(rowId) {
   writeRowId = rowId;
   writeMode = "write";
   writeDraft = null;
+  writeImageUrl = null;
+  document.getElementById('writeImageNote').textContent = "";
   document.getElementById('writeTitle').textContent = "Write: " + row.name;
   document.getElementById('writeSub').textContent = "The idea: “" + row.name + "”. Pick a post type, tell the writer what to aim at, review the draft, then save.";
   var sel = document.getElementById('writeType');
@@ -1382,11 +1468,14 @@ function closeWriteModal() {
   document.getElementById('writeModal').classList.remove('open');
   writeRowId = null;
   writeDraft = null;
+  writeImageUrl = null;
 }
 function onWriteTypeChange() {
   writeTypeId = document.getElementById('writeType').value || null;
   writeEssential = writeEssentialFor(writeTypeId);
   writeDraft = null;
+  writeImageUrl = null;
+  document.getElementById('writeImageNote').textContent = "";
   renderWriteEssential();
   renderWriteDraft();
   updateWriteGenerate();
@@ -1415,6 +1504,8 @@ async function generateWrite() {
     var res = await workerCall("writeRow", { rowId: writeRowId, type: writeTypeId, mode: writeMode, prompt: prompt }, pin);
     writeDraft = res.fields;
     writeEssential = res.essentialFields || writeEssential;
+    writeImageUrl = null; // a fresh draft drops any image made for the old one
+    document.getElementById('writeImageNote').textContent = "";
     renderWriteDraft();
     errEl.textContent = "Draft ready — edit anything, then Save to Notion. Or refine the prompt and run it again.";
     updateWriteGenerate();
@@ -1437,7 +1528,9 @@ async function saveWrite() {
   btn.disabled = true;
   errEl.textContent = "Saving…";
   try {
-    var res = await workerCall("saveRow", { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields }, pin);
+    var payload = { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields };
+    if (writeImageUrl) payload.imageUrl = writeImageUrl; // omitted entirely when no image was generated
+    var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
     closeWriteModal();
     await loadAll();
@@ -1485,6 +1578,8 @@ document.getElementById('writeModeWrite').addEventListener('click', function () 
 document.getElementById('writeModeRepurpose').addEventListener('click', function () { setWriteMode("repurpose"); });
 document.getElementById('writePrompt').addEventListener('input', updateWriteGenerate);
 document.getElementById('writeGenerate').addEventListener('click', generateWrite);
+document.getElementById('writeGenImage').addEventListener('click', generateWriteImage);
+document.getElementById('writeRegenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeSave').addEventListener('click', saveWrite);
 document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
 document.getElementById('writeModal').addEventListener('click', function (e) {
