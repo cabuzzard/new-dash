@@ -129,8 +129,21 @@ The flow, in order:
    grows the identity; it never overwrites approved values without a fresh
    approval, and it never replaces the kit wholesale.
 
+## The MD check
+
+The MD is the process MD — the identity and design prompting processes and
+the kit rules. It lives in Notion (a complete copy of the MD and its sub-files,
+unless the Notion page directs Claude to the process files in the repo). The
+worker consults it on every call: the consult instruction is written into
+every worker call, and every prompt the worker sends to Claude starts by
+consulting the MD. Anytime code is working in this repo, check all worker
+calls and make sure each one carries an MD check. A call without one is not
+done.
+
 ## Rules — do not break these
 
+- Every worker call carries an MD check (see above). A call without one is
+  unfinished — add the check before anything else.
 - No value is written to Notion until Evan approves that row. A schema
   extension must be recorded first (step 6 above).
 - Blank stays blank. If a field has no source, it stays blank — never invent
