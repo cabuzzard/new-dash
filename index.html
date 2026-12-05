@@ -117,6 +117,16 @@
   .prompt-title { font-size: 14px; font-weight: 600; flex: 1; min-width: 120px; }
   .prompt-tag { font-size: 12px; color: #7fb98a; letter-spacing: .04em; }
   .copybtn { margin-right: 0; }
+  .runbtn { margin-right: 0; border-color: #0f7a3a; color: #7fb98a; }
+  .runbtn:hover { background: #0f7a3a; color: #fff; }
+  .modal.wide { max-width: 860px; }
+  .modal textarea.run-prompt { min-height: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.55; }
+  .run-transcript { max-height: 420px; overflow-y: auto; border: 1px solid #2a332d; border-radius: 8px; padding: 12px; margin-top: 12px; background: #141a15; }
+  .run-turn { margin-bottom: 14px; }
+  .run-turn:last-child { margin-bottom: 0; }
+  .run-turn .run-who { font-size: 12px; color: #7fb98a; letter-spacing: .04em; margin-bottom: 4px; }
+  .run-turn .run-text { font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-wrap: break-word; }
+  .run-turn.user .run-text { color: #8a978d; font-size: 13px; }
   .prompt pre {
     padding: 12px; font-size: 13.5px; line-height: 1.55; overflow-x: auto;
     white-space: pre-wrap; word-wrap: break-word; background: #141a15; color: #e8ece9;
@@ -303,7 +313,7 @@
 <p><span class="kit-skill">Skill: none yet — this is the install step.</span></p>
 <p class="kit-meta"><strong>Outputs:</strong> skills invocable as /name in Claude Code and in code sessions; .mcp.json in the repo (playwright + firecrawl).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Install ONLY the skills that install cleanly, at repo level
 in new-dash/.claude/skills/ — taste-skill, impeccable, vercel agent-skills, seo-content-writer, carousel-writer. Run npx without -g in the repo root so
 each skill lands in the repo&#x27;s .claude/skills/ (not ~/.claude/skills/) — verify
@@ -329,7 +339,7 @@ Skool zips, no public URL).</pre>
 <p class="kit-meta"><strong>Gate:</strong> one record, Name confirmed, kit values on file.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the kit values on file at ~/workspace/your_files/identity/&lt;HUB_SLUG&gt;/baseline-kit.md. The record&#x27;s page URL as returned by the fetch becomes RESEARCH_RECORD for the rest of the run.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Fetch the hub&#x27;s Research record from the Research DB. Query by Hub =
 the hub&#x27;s Hubs row (HUB_ID). Return: the record&#x27;s Name, its page URL,
 and every filled property — all kit properties plus anything else filled.
@@ -343,11 +353,11 @@ and show Evan both before going further.</pre>
 <p class="kit-meta"><strong>Gate:</strong> one record, Name confirmed, kit values on file.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the drift list — what the live site does that the kit does not say, and vice versa.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P12)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P12)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>When the hub&#x27;s research gives a fact about the hub — its business, its audience, its Keywords, or how the hub does things — add it to the hub&#x27;s kit and show the line you added. The hub&#x27;s Keywords are the main data point: a fact that contradicts the Keywords goes back for review, not straight into the kit.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P30)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P30)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Remember this for next time: [paste a real fact from the hub&#x27;s research — something the hub is building, a decision made for the hub, or how the hub does something]. Save it to the hub&#x27;s kit and show the line you added. Check it against the hub&#x27;s Keywords first: if it does not fit the Keywords, flag it instead of saving it.</pre>
 </div>
 </details>
@@ -358,7 +368,7 @@ and show Evan both before going further.</pre>
 <p class="kit-meta"><strong>Outputs:</strong> soul-draft.md — draft purpose + stands_for, each line traceable to an interview answer.</p>
 <p class="kit-meta">Downloadables: none that carry this prompt — the Memory Prompt Pack PDF (Lesson 16) holds the 15-prompt pack (S3-P32–P46), not the Lesson 7 interview. The CLAUDE.md starter template and example-CLAUDE.md are the memory files the interview fills, not the interview itself.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P16)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P16)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Interview Evan to build the hub&#x27;s soul. Ask these 7 questions one at a time. Evan answers as himself — his beliefs about this hub&#x27;s work, and how he personally addresses the needs of the hub&#x27;s keyword audience. The hub&#x27;s Keywords define that audience: the people who search those words are who the soul speaks to. The 7 questions: 1. What do you believe that most people in this hub&#x27;s world get wrong? 2. What story from your work on this hub shaped how you think? 3. What is a hill you will die on — something you would never change your mind about? 4. What is something you used to believe about this work but do not anymore? 5. What is a value you live by in this work, even when it is hard? 6. What is a story you love telling about this hub? 7. If this hub could only be known for one thing, what would it be? After each answer, show the line you will save to the hub&#x27;s soul file. When done, save it all to docs/kits/&lt;HUB_SLUG&gt;/soul.md. If Evan has no answer for a question, leave it blank and say so — do not invent, and do not answer it from the research.</pre>
 </div>
 </details>
@@ -369,7 +379,7 @@ and show Evan both before going further.</pre>
 <p class="kit-meta"><strong>Outputs:</strong> voice-draft.md — draft values for all five voice fields, with blanks marked blank, plus the 150-word test post.</p>
 <p class="kit-meta">Downloadables: Your Voice File Example (Google Doc — a filled-in voice file showing the 9 things, with the build prompt and a test) — the worked reference for this step. Download Prompt Pack (Lesson 17, Stage 9) — the 10 social media prompts as a pack (Skool attachment).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P18)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P18)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Here is Evan&#x27;s own material for this hub: his published posts, emails and pages, from the Research record (RESEARCH_RECORD), plus the hub&#x27;s Keywords. Study them and build the hub&#x27;s voice file at docs/kits/&lt;HUB_SLUG&gt;/voice.md. It must cover:
 1. How the hub sounds — sentence length, tone, energy, and the words it actually uses.
 2. How the hub structures things — how it opens, how it builds an argument, and how it closes.
@@ -379,19 +389,19 @@ and show Evan both before going further.</pre>
 The hub&#x27;s Keywords are the main data point: the voice must fit the words the hub&#x27;s audience actually searches for. Only use this material. Don&#x27;t invent anything — if you&#x27;re unsure, say so. Keep it short and specific.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P5)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P5)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Build the hub&#x27;s voice file from Evan&#x27;s own words — his published posts and pages for this hub, from the Research record (RESEARCH_RECORD) — and the hub&#x27;s Keywords. Save it as docs/kits/&lt;HUB_SLUG&gt;/voice.md. It has to cover 9 things: sentence rhythm with the average word count from the hub&#x27;s writing, 8 to 12 words and phrases only the hub uses quoted from what was sent, whether the hub puts the payoff first or builds up to it, two adjectives for the feeling the hub&#x27;s writing trades in, references the hub would actually use, 10 or more phrases never to appear in the hub&#x27;s drafts, how the hub opens, how the hub closes, and topics that are off limits. Every line has to be a fact a stranger could copy the hub from, not a vague aspiration. The hub&#x27;s Keywords are the main data point: the voice must serve the words the hub&#x27;s audience searches for. If the hub&#x27;s material doesn&#x27;t reveal the off limits list, leave it blank and say so — do not interview Evan. Here is the hub&#x27;s material: [paste 3 pieces from the hub&#x27;s published content].</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P7)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P7)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Add a line to the hub&#x27;s kit index saying the hub&#x27;s writing style lives in docs/kits/&lt;HUB_SLUG&gt;/voice.md, and to read it before drafting any post, email, script, caption or message in the hub&#x27;s voice.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P8)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P8)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Read the hub&#x27;s voice file (docs/kits/&lt;HUB_SLUG&gt;/voice.md), and write a 150 word post, in the hub&#x27;s voice, about [a topic from the hub&#x27;s Keywords]. Ground it in the hub&#x27;s Keywords — the post must answer a search the hub&#x27;s audience actually makes.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P43)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P43)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Here is a batch of Evan&#x27;s own writing for this hub: [PASTE 15-30 OF EVAN&#x27;S REAL POSTS, EMAILS, OR CAPTIONS]. Study them and create a voice.md file written as direct INSTRUCTIONS for emulating the hub&#x27;s style — vocabulary, sentence length, punctuation habits, rhetorical patterns, what the hub never does. Include good and bad examples. Ground every instruction in the hub&#x27;s Keywords: the voice must serve the words the hub&#x27;s audience searches for. Then add a rule to the hub&#x27;s kit index: &#x27;When writing anything in the hub&#x27;s voice, read docs/kits/&lt;HUB_SLUG&gt;/voice.md first.&#x27;</pre>
 </div>
 </details>
@@ -402,21 +412,21 @@ The hub&#x27;s Keywords are the main data point: the voice must fit the words th
 <p class="kit-meta"><strong>Outputs:</strong> identity/&lt;HUB_SLUG&gt;/audience-draft.md — draft values for all seven audience fields, plus audience-language.md (their exact phrases, grouped by pain).</p>
 <p class="kit-meta">Downloadables: Your Audience Language File (Google Doc — a template worksheet: who the audience is, the problem, the post and the comment, and the exact phrases to keep). seo-content-writer (skill — keyword research, search intent) is the check that the pains and wants match what people actually search for.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P1)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P1)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Build the hub an audience language file. The hub&#x27;s audience is [who]. Start from the hub&#x27;s Keywords — they define the audience&#x27;s problem in the audience&#x27;s own search words. Take the posts and comments below, pull out the exact phrases they use to talk about [their problem], and their words for the fix they tried. Group them by pain, so the hub can see which one comes up most. Keep their words. No paraphrasing, no cleaning them up. Save it as docs/kits/&lt;HUB_SLUG&gt;/audience-language.md. Here they are: [paste].</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P3)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P3)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Use the hub&#x27;s Keywords to pick the problem, then search:
 site:reddit.com/r/[subreddit] [problem]</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P4)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S9-P4)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Use the hub&#x27;s Keywords to pick the problem, then search:
 site:reddit.com/r/[subreddit] [problem] I tried</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P19)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P19)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Build the hub&#x27;s audience file at docs/kits/&lt;HUB_SLUG&gt;/audience.md. Start from the hub&#x27;s Keywords — they are the main data point: the audience is the people who search those words. Here&#x27;s who the hub serves: [who the hub serves, what they do, what they care about, how they talk]. It must cover:
 1. Who they are — a short description of the person the hub is helping.
 2. Their world — what their life looks like, what they&#x27;re dealing with, what they care about.
@@ -427,11 +437,11 @@ site:reddit.com/r/[subreddit] [problem] I tried</pre>
 Don&#x27;t invent anything — if you don&#x27;t know, say so. Use their language, not the hub&#x27;s.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P3)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P3)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>You&#x27;re a researcher. The hub is [say what the hub does — for example: a gardening hub, a tutoring hub, a dog-walking hub]. Start from the hub&#x27;s Keywords — they are the main data point: the audience&#x27;s problem in the audience&#x27;s own search words. Go and find how people in [place — city or country] actually talk about [the hub&#x27;s service] online — Reddit, Facebook, TikTok, review sites, forums. Don&#x27;t summarise. Copy out the exact sentences they use, in their own words, and tell the hub the 5 most common frustrations they have and the 5 most common things they wish were true. Then write the hub a one-line offer in those words, for someone who has never heard of the hub.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">Field mapping — audience prompts to schema fields</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">Field mapping — audience prompts to schema fields</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>From the hub&#x27;s research — its Keywords first — and the audience&#x27;s own words: describe one typical day
 for this person, hour by hour, using only facts on record. Then name the one
 thing that makes them say yes — quote their words for it if they exist.
@@ -444,7 +454,7 @@ If there is no source for either, leave it blank and say so.</pre>
 <p class="kit-meta"><strong>Gate:</strong> every filled field traces to a design-process or Step 0b source; the four written-rule palette tokens are rules, not hex.</p>
 <p class="kit-meta"><strong>Outputs:</strong> identity/&lt;HUB_SLUG&gt;/design-draft.md — the full 12-field table, with blanks marked blank.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Map the design-system outputs field by field into the hub&#x27;s design schema
 (docs/schemas/design.md v2, 12 fields). Palette: all 19 tokens from the
 checked look, hex per token — except contrast, ratio, dark_sections and
@@ -460,7 +470,7 @@ video philosophy below. Any field with no source stays blank. Show the
 full field table when done.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P82)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P82)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Write the hub&#x27;s video design philosophy in one page: the look, the pace, the captions, the sound, and what the hub never does. Save it as docs/kits/&lt;HUB_SLUG&gt;/video-style.md.</pre>
 </div>
 </details>
@@ -470,15 +480,15 @@ full field table when done.</pre>
 <p class="kit-meta"><strong>Gate:</strong> the approved list exists and Evan said yes to every row on it. No step after this one runs without it.</p>
 <p class="kit-meta"><strong>Outputs:</strong> identity/&lt;HUB_SLUG&gt;/approved-values.md — the approved rows only.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S7-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S7-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you delegate anything to an agent, define what &#x27;done&#x27; looks like. Write it in one sentence, make it checkable, and tell the agent to stop when it&#x27;s met. If you can&#x27;t check it, you can&#x27;t delegate it.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P63)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P63)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you take any action that can&#x27;t be undone — posting, sending, deleting, spending — stop and ask Evan. Show him what you&#x27;re about to do, and wait for his approval.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Present the four draft tables to Evan, one field per row: field, proposed
 value, source. For each value say whether it changes a stored value, fills
 a blank, or extends the schema. Ask for a yes / no / change on each row.
@@ -491,7 +501,7 @@ full list of approved rows when done. Nothing is written in this step.</pre>
 <summary><span class="kit-step-title">Step 6 — Write the approved values into the kit, verify by read-back</span><span class="kit-step-desc">Save the approved answers into the kit and check they saved right.</span></summary>
 <p class="kit-meta"><strong>Outputs:</strong> the kit values live on the Research record, verified by direct read-back; the proof paragraph on file.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Send ONLY the approved rows from approved-values.md to the worker&#x27;s save
 action, into the hub&#x27;s Research record kit. Use the key→property mapping — image_direction goes
 to &quot;Photography Direction&quot;, typography to &quot;Fonts&quot;, avoid to &quot;Visual Avoid&quot;.
@@ -502,7 +512,7 @@ the approved list, value by value, and report any mismatch before
 proceeding. A write is not done until the read-back matches.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P21)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S3-P21)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Using the hub&#x27;s kit files — docs/kits/&lt;HUB_SLUG&gt;/soul.md, design.md, voice.md, and audience.md — answer this: Who is the hub, what does it do, who does it help, and how does it sound? Give a short paragraph in the hub&#x27;s voice, using the hub&#x27;s design style. Ground every claim in the hub&#x27;s Keywords.</pre>
 </div>
 </details>
@@ -511,7 +521,7 @@ proceeding. A write is not done until the read-back matches.</pre>
 <p><span class="kit-skill">Skill: none — this is the run that proves the identity works. (Downstream post formats live in the hub-refresh sequence, Stage 4; this process ends at the test.)</span></p>
 <p class="kit-meta"><strong>Outputs:</strong> 50 drafts, numbered, sequenced, cohesion-checked.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 50 posts on [X] in this hub. Read the kit first — soul, design,
 voice, audience, pillars — and generate from it only. Mix the formats:
 single posts (the 10 proven formats), carousels, threads, captions, and
@@ -521,15 +531,15 @@ visual brief, real CTA from the kit. Save all 50 as drafts, numbered 1–50,
 with the format and pillar noted on each. Do not post anything.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P87)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P87)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Audit the hub&#x27;s last 10 video prompts. Find the pattern in the ones that worked, and the pattern in the ones that didn&#x27;t. Give the hub 3 rules for its next 10 prompts.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P83)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P83)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Plan the hub&#x27;s next 10 faceless videos: one topic per video, one hook per video, and the exact first line of each script. Pick each topic from the hub&#x27;s Keywords — the topic must answer a search the hub&#x27;s audience actually makes.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P44)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P44)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you post anything to LinkedIn, send Evan the draft on Telegram with Approve and Reject buttons. Only post if Evan taps Approve.</pre>
 </div>
 </details>
@@ -542,7 +552,7 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <p><span class="kit-skill">Skill: none yet — this is the install step.</span></p>
 <p class="kit-meta"><strong>Outputs:</strong> skills invocable as /name in Claude Code and in code sessions; .mcp.json in the repo (playwright + firecrawl).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Install ONLY the skills that install cleanly, at repo level
 in new-dash/.claude/skills/ — taste-skill, impeccable, vercel agent-skills, seo-content-writer, carousel-writer. Run npx without -g in the repo root so
 each skill lands in the repo&#x27;s .claude/skills/ (not ~/.claude/skills/) — verify
@@ -568,7 +578,7 @@ Skool zips, no public URL).</pre>
 <p class="kit-meta"><strong>Gate:</strong> every color and font in the file is a measured computed value, not a copied value from the kit or a design file; every drift has a named winner under live-wins and a preserved loser. If the live site cannot be measured, stop here — do not proceed on a guessed baseline.</p>
 <p class="kit-meta"><strong>Outputs:</strong> live-styles.md (measured colors, fonts, spacing + live copy) and drift.md in design-system/&lt;HUB_SLUG&gt;/. The measurement is the hard evidence the Dec 3 build lacked (a text fetch strips &lt;style&gt;).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">— measure (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">— measure (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Use playwright-mcp to open the hub&#x27;s live site and measure its real styles:
 computed colors (background, surface, ink, accent), computed font families
 and sizes for display / body / mono, spacing, and the hero layout. Do not
@@ -578,13 +588,13 @@ actually renders. Save the measurements to
 If playwright-mcp&#x27;s usage has changed, check context7 for the current docs first.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">— live copy (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">— live copy (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Use firecrawl to read the hub&#x27;s live site and return its clean text: the
 hero copy, the offer names, the calls to action, and the nav. No summary —
 return the words as they appear, to compare them against the kit.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">— drift list (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">— drift list (AUTHORED — not course-provided)</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Compare three things for this hub and list every drift, one line per drift:
 (1) the kit values in baseline-kit.md, (2) the measured live styles and live
 copy, (3) the design schema file&#x27;s field list. For each drift say which source
@@ -598,7 +608,7 @@ be preserved as a noted alternative. Do not change any value — list only.</pre
 <p class="kit-meta"><strong>Gate:</strong> no repo is installed or invoked until its vet verdict is clean. Duncan&#x27;s rule: pick one of the first three for one site — for this hub the picker is ui-ux-pro-max, with taste + impeccable as the critique pair.</p>
 <p class="kit-meta"><strong>Outputs:</strong> a one-line vet verdict per repo.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P34)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P34)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Here&#x27;s a repo for the hub [paste link]. Read it and report what it does, how the hub would use it on its live site, and if anything in it looks off before installing it.</pre>
 </div>
 </details>
@@ -609,7 +619,7 @@ be preserved as a noted alternative. Do not change any value — list only.</pre
 <p class="kit-meta"><strong>Outputs:</strong> ~/workspace/your_files/design-system/&lt;HUB_SLUG&gt;/design-references.md.</p>
 <p class="kit-meta">Downloadables: Site Kit ZIP (seven scroll styles, bespoke rendered video and images, and a stock asset pack if you do not have a fal.ai key) — the reference kit for what a finished system ships as.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Use firecrawl to research reference design systems for this hub&#x27;s kind of
 business. Pull from styles.refero.design, 21st.dev, and ui-skills.com.
 Return: 5 reference systems that fit a business like this hub&#x27;s, each with
@@ -624,15 +634,15 @@ anything yet — research only.</pre>
 <p class="kit-meta"><strong>Outputs:</strong> a design system (colours, fonts, spacing) in an HTML file + an MD file, in design-system/&lt;HUB_SLUG&gt;/.</p>
 <p class="kit-meta">Downloadables: Claude Design Starter Kit (PDF) — the starter kit for designing in Claude Design. Fable 5 Website Prompts — the prompts for the Fable 5 lesson. $10k Website Masterclass Resources (zip — HVAC landing page builder skill, mobile microsite builder skill, travel planner project, YouTube comment analyzer, video prompts; Skool attachment, no public URL).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S4-P35</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S4-P35</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Create a [hero section, pricing page…] for [business].</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P36)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S4-P36)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>The hub should feel [luxury, friendly, modern]. What color palette should it use? Ground the answer in the hub&#x27;s Keywords — the palette must fit the audience the Keywords describe.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S3-P17</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S3-P17</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Turn this into a design system in an html file and a design md file.</pre>
 </div>
 </details>
@@ -642,7 +652,7 @@ anything yet — research only.</pre>
 <p class="kit-meta"><strong>Gate:</strong> one look, with a stated reason it fits this hub&#x27;s business.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the picked look, appended to design-references.md under &quot;Picked look&quot;.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>/ui-ux-pro-max Pick the style, colors, and fonts for this hub&#x27;s kind of
 business. Work from the reference systems and the Claude Design system.
 Return one look: palette (hex per token), display / body / mono fonts,
@@ -656,7 +666,7 @@ copies the reference systems — pick the one that fits this hub.</pre>
 <p class="kit-meta"><strong>Gate:</strong> no generic-AI element survives; every removal is named.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the picked look, cleaned.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>/taste-skill Review the picked look and strip out anything generic-AI:
 no purple gradients, no boxes inside boxes, nothing that looks generated.
 Return the look with the generic parts removed and one line per removal
@@ -669,7 +679,7 @@ saying what it was and what replaced it.</pre>
 <p class="kit-meta"><strong>Gate:</strong> a full critique pass finds nothing to fix. (Use when the page works but looks flat; skip if you just want one quick page — the course&#x27;s own guidance.)</p>
 <p class="kit-meta"><strong>Outputs:</strong> the look after the critique loop, with the fix list.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>/impeccable Critique the cleaned look. Use the design words — polish,
 bolder, quieter — and for every criticism describe the fix in words sharp
 enough to act on. Loop until the look passes: run the critique, apply the
@@ -682,7 +692,7 @@ fixes, critique again. Stop when a full critique pass finds nothing to fix.</pre
 <p class="kit-meta"><strong>Gate:</strong> zero failed rules, or every failure waived by Evan by name.</p>
 <p class="kit-meta"><strong>Outputs:</strong> the rule-check report with fixes applied.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>/vercel agent-skills Check the look against the 100+ rules before it ships:
 can people read it, do the forms work, does it load fast. List every
 failed rule with its fix. Nothing proceeds until all failures are fixed
@@ -696,7 +706,7 @@ or explicitly waived by Evan.</pre>
 <p class="kit-meta"><strong>Outputs:</strong> one JSON image brief per hub image format, each with colorRestriction carrying the hub&#x27;s locked palette and its explicit exclusions — saved to design-system/&lt;HUB_SLUG&gt;/image-briefs.json. The colorRestriction field is the most important field in the Playbook; it is what keeps generation from drifting.</p>
 <p class="kit-meta">Downloadables: JSON Prompting APP (the small app from the video, as a zip) — the tool that turns a prose brief into the JSON shape. Download Prompt Pack / Website Prompt Kit (the ten website prompts as a pack).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S4-P10</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S4-P10</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>{
  &quot;label&quot;: &quot;editorial-portrait-01&quot;,
  &quot;tags&quot;: [&quot;film-aesthetic&quot;, &quot;retro&quot;, &quot;street&quot;],
@@ -717,7 +727,7 @@ or explicitly waived by Evan.</pre>
 }</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S4-P11</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S4-P11</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>{
  &quot;label&quot;: &quot;food-shot-01&quot;,
  &quot;tags&quot;: [&quot;macro&quot;, &quot;editorial&quot;],
@@ -733,7 +743,7 @@ or explicitly waived by Evan.</pre>
 }</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S4-P12</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S4-P12</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>{
  &quot;label&quot;: &quot;product-still-01&quot;,
  &quot;tags&quot;: [&quot;premium&quot;, &quot;minimal&quot;],
@@ -749,7 +759,7 @@ or explicitly waived by Evan.</pre>
 }</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">PROMPT</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">PROMPT</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Convert this prompt into a JSON object using these rules: 1. Use camelCase for all keys. 2. Only include fields that have explicit values — do not invent defaults. 3. The subject is a single-element array if the description mentions a single person, object, or scene. 4. For age, use numbers with &#x27;yo&#x27; suffix (e.g. &#x27;28yo&#x27;). 5. For the arrangement field, put subject position, object placement, and background description in one string. 6. Use 2-4 tags. 7. For the colorRestriction field, use the format &#x27;muted [color], [color]&#x27; or &#x27;avoid [color], avoid [color]&#x27;. 8. For camera fields, only include lens and aperture — do not invent additional fields. 9. Do not include a style field — the tags field serves this purpose.</pre>
 </div>
 </details>
@@ -758,15 +768,15 @@ or explicitly waived by Evan.</pre>
 <p><span class="kit-skill">Skill: none — the Style Anchor (Stage 8 Lesson 8), the 5-layer anchor that goes at the end of every image and video prompt.</span></p>
 <p class="kit-meta"><strong>Outputs:</strong> the hub&#x27;s locked Style Anchor (3 sentences) in design-system/&lt;HUB_SLUG&gt;/style-anchor.md, plus the 5 alternates. For AI Implementation the existing anchor is already on file (&quot;Shot on full-frame mirrorless, 50mm lens, soft natural window light, charcoal and deep green palette with warm off-white, clean editorial framing, subtle film grain, no people in frame&quot;) — audit it with S8-P8, do not assume it survives unchanged.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P6)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P6)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Write the hub&#x27;s Visual DNA from its live site, its product, and its reference photos: give 3 versions, one each for warm &amp; cozy, bold &amp; cinematic, and minimal &amp; modern. Each one: 5 sentences, one per layer — camera body, lens, light, palette, texture. Then say which version is best for the hub&#x27;s niche — the niche the hub&#x27;s Keywords describe — and why.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P7)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P7)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 5 alternate visual anchors that keep the same mood as the hub&#x27;s anchor, but change one layer at a time — one changes only the lens, one only the light, one only the palette, one only the texture, one only the camera. Give the full anchor for each.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P8)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P8)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Audit the hub&#x27;s existing anchor: [paste anchor]. Say which parts are generic, which parts are doing the heavy lifting, and rewrite it so it&#x27;s 3 sentences, not 5, without losing the mood.</pre>
 </div>
 </details>
@@ -777,7 +787,7 @@ or explicitly waived by Evan.</pre>
 <p class="kit-meta"><strong>Outputs:</strong> the brand brief, 5 master images, 10 brand-kit images, 12 weekly heroes, the launch PDF — all in the hub&#x27;s locked palette.</p>
 <p class="kit-meta">Downloadables: Master Prompt — Higgsfield Brand Launch Super Prompt (Notion page — the full 12-step chain) and launch-package-prompt-chain (the same chain as a downloadable HTML page). Scene Cast kit — interviews you (photo, scene, mood, wardrobe, signature color), writes the identity-locked 15-second prompt (S8-P92, the cast-yourself prompt), and runs it with your fal.ai key.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P46)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P46)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>You are the hub&#x27;s brand launch strategist and creative director. Run this entire 12-step chain in sequence. Never ask Evan questions — consult the hub&#x27;s research and its Keywords instead. Never stop for confirmation. Keep every step consistent with the brand name, colors, product, tagline, pricing and tone established in Step 1. The hub&#x27;s Keywords are the main data point: every asset must serve the words the hub&#x27;s audience searches for. Build everything to a quality standard Evan can hand directly to a creative team, a client, or a production team. Product: [paste one product photo + 1–3 sentences of product context from the hub&#x27;s research]
 Product name: [ ]
 Tagline: [ ]
@@ -787,23 +797,23 @@ Color palette: [ ]
 If the palette isn&#x27;t provided, infer a palette from the product photo and apply it consistently to every asset in this launch package.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P47)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P47)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Create a brand brief for the hub&#x27;s product using the hub&#x27;s research and its Keywords. Include: product name, tagline, positioning statement, 3 buyer personas, customer problem, value proposition, 5 taglines, 5 voice rules, color palette (6 hex codes: primary, secondary, accent, dark, light, neutrals), 3 font pairings, and style keywords. The hub&#x27;s Keywords are the main data point: the personas and the problem must come from the words the hub&#x27;s audience searches for.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P49)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P49)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 5 master images using Higgsfield AI&#x27;s image generation tools. Use the image-to-image generation capability to base images on the hub&#x27;s product photo. You are the art director. Compose every shot so the product is the hero. All 5 images must share one consistent visual style — same palette, same lighting, same mood. Generate images in 16:9 for desktop and 9:16 for social.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S8-P51</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S8-P51</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 10 additional images that extend the brand kit and can be reused for social posts, ads, emails, and website visuals. All 10 must be consistent with the brand brief and the 5 master images.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S8-P52</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S8-P52</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 12 hero images — one for each week of the 12-week launch calendar. Use Nano Banana Pro to produce the images in the same consistent style. One hero per week — the image is the main visual for that week&#x27;s posts and ads. For each week: the image prompt, style anchor, file name (e.g., week-03-hero.jpg), campaign theme, and the channel it is designed for.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S8-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S8-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Using everything generated in Steps 1–11, compile the complete launch package into a single branded PDF. Build it in the project root.</pre>
 </div>
 </details>
@@ -814,15 +824,15 @@ If the palette isn&#x27;t provided, infer a palette from the product photo and a
 <p class="kit-meta"><strong>Outputs:</strong> the promo design system (feeling, look, type, signature moves, motion rules, layouts, banned list) and the one-page video philosophy, in design-system/&lt;HUB_SLUG&gt;/.</p>
 <p class="kit-meta">Downloadables: Premium Motion Graphic Videos With Claude — 5 Prompts (PDF) (find references, study, design system, approve stills, review). Video-Editor-Starter-Guide (PDF) and Video Editor Starter Kit (zip) (the six-jobs video-editing guide and skill; Skool attachment, needs ffmpeg, Node, Whisper).</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P67)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P67)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Using the hub&#x27;s live site, [the hub&#x27;s link], and these references, write the design system for this promo: the feeling in one line, the look, the type, four or five signature moves, the motion rules, a menu of ten or more layouts, and a banned list. Say where each rule came from. Keep the hub&#x27;s [colors]. Every scene fills the frame, and nothing overlaps.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S8-P69</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S8-P69</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Redo [scene] with these notes: [your notes, for example one big headline, no small text under it, no little pill labels or buttons]. Put each new rule in the design system file, and replace the old rule instead of adding a second one.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P82)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S8-P82)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Write the hub&#x27;s video design philosophy in one page: the look, the pace, the captions, the sound, and what the hub never does. Save it as docs/kits/&lt;HUB_SLUG&gt;/video-style.md.</pre>
 </div>
 </details>
@@ -832,7 +842,7 @@ If the palette isn&#x27;t provided, infer a palette from the product photo and a
 <p class="kit-meta"><strong>Gate:</strong> every filled field traces to a Step 0–11 source; the four written-rule palette tokens are rules, not hex.</p>
 <p class="kit-meta"><strong>Outputs:</strong> design-system/&lt;HUB_SLUG&gt;/design-draft.md — the full 12-field table, with blanks marked blank.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Map the design-system outputs field by field into the hub&#x27;s design schema
 (docs/schemas/design.md v2, 12 fields). Palette: all 19 tokens from the
 checked look, hex per token — except contrast, ratio, dark_sections and
@@ -854,15 +864,15 @@ full field table when done.</pre>
 <p class="kit-meta"><strong>Gate:</strong> the approved list exists and Evan said yes to every row on it. No step after this one runs without it.</p>
 <p class="kit-meta"><strong>Outputs:</strong> design-system/&lt;HUB_SLUG&gt;/approved-values.md — the approved design rows only. (The identity process has its own gate for the other three schemas; this gate covers design only. A hub that runs both processes approves design once, here.)</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">S7-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">S7-P57</span> <span class="prompt-tag">COURSE</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you delegate anything to an agent, define what &#x27;done&#x27; looks like. Write it in one sentence, make it checkable, and tell the agent to stop when it&#x27;s met. If you can&#x27;t check it, you can&#x27;t delegate it.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P63)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">ADAPTED (was COURSE S7-P63)</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you take any action that can&#x27;t be undone — posting, sending, deleting, spending — stop and ask Evan. Show him what you&#x27;re about to do, and wait for his approval.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Present the design draft table to Evan, one field per row: field, proposed
 value, source. For each value say whether it changes a stored value, fills
 a blank, or extends the schema. Ask for a yes / no / change on each row.
@@ -875,7 +885,7 @@ full list of approved rows when done. Nothing is written in this step.</pre>
 <summary><span class="kit-step-title">Step 14 — Write the approved values into the kit (worker write + read-back)</span><span class="kit-step-desc">Save the approved answers into the kit and check they saved right.</span></summary>
 <p class="kit-meta"><strong>Outputs:</strong> the design values live on the Research record, verified by direct read-back.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Send ONLY the approved rows from approved-values.md to the worker&#x27;s save
 action, into the hub&#x27;s Research record kit. Use the key→property mapping — image_direction goes
 to &quot;Photography Direction&quot;, typography to &quot;Fonts&quot;, avoid to &quot;Visual Avoid&quot;.
@@ -890,7 +900,7 @@ proceeding. A write is not done until the read-back matches.</pre>
 <summary><span class="kit-step-title">Acceptance test 1 — 10 images, one command</span><span class="kit-step-desc">Make 10 pictures and check they all look like they belong together.</span></summary>
 <p><span class="kit-skill">Skill: Generate skill (/generate, via fal.ai) and/or the Higgsfield MCP for the images. The course prompt underneath is S8-P51 (quoted in full in Step 10): &quot;Generate 10 additional images that extend the brand kit and can be reused for social posts, ads, emails, and website visuals. All 10 must be consistent with the brand brief and the 5 master images.&quot;</span></p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 10 social media backgrounds for this hub in one prompt, from the
 locked design system only: the locked palette in every brief, the Style
 Anchor at the end of every brief, one format per background (square, story,
@@ -906,7 +916,7 @@ Do not post anything.</pre>
 <p><span class="kit-skill">Skill: none — this is the run that proves the design holds downstream. (Downstream post formats live in the hub-refresh sequence, Stage 4; this process ends at the test.)</span></p>
 <p class="kit-meta"><strong>Outputs:</strong> 50 drafts, numbered, sequenced, cohesion-checked.</p>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">AUTHORED</span> <span class="prompt-tag">AUTHORED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Generate 50 posts on [X] in this hub. Read the kit first — soul, design,
 voice, audience, pillars — and generate from it only. Mix the formats:
 single posts (the 10 proven formats), carousels, threads, captions, and
@@ -916,15 +926,15 @@ visual brief, real CTA from the kit. Save all 50 as drafts, numbered 1–50,
 with the format and pillar noted on each. Do not post anything.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Audit the hub&#x27;s last 10 video prompts. Find the pattern in the ones that worked, and the pattern in the ones that didn&#x27;t. Give the hub 3 rules for its next 10 prompts.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Plan the hub&#x27;s next 10 faceless videos: one topic per video, one hook per video, and the exact first line of each script. Pick each topic from the hub&#x27;s Keywords — the topic must answer a search the hub&#x27;s audience actually makes.</pre>
 </div>
 <div class="prompt">
-<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button></div>
+<div class="prompt-head"><span class="prompt-title">Prompt</span> <span class="prompt-tag">ADAPTED</span><button class="rowbtn copybtn" onclick="copyPrompt(this)">Copy</button><button class="rowbtn runbtn" onclick="openRunModal(this)">Run</button></div>
 <pre>Before you post anything to LinkedIn, send Evan the draft on Telegram with Approve and Reject buttons. Only post if Evan taps Approve.</pre>
 </div>
 </details>
@@ -1136,6 +1146,7 @@ function openModal(html) {
 function closeModal() {
   document.getElementById('modalOverlay').classList.remove('open');
   document.getElementById('modalBox').innerHTML = '';
+  document.getElementById('modalBox').classList.remove('wide'); // the Run modal widens the box; reset it
 }
 function modalMsg(text, kind) {
   var m = document.getElementById('modalMsg');
@@ -1326,6 +1337,189 @@ function fallbackCopy(text) {
   document.body.appendChild(ta); ta.select();
   try { document.execCommand('copy'); } catch (e) {}
   document.body.removeChild(ta);
+}
+
+// --- Run modal: run a kit prompt through Claude, guide and re-send, save ---
+// The 31 schema fields, grouped by zone. Property display names verified
+// against the live Research DB record (Dec 4). Note the "Design " prefix on
+// Spacing / Components / Motion / Risk — the plain names do not exist.
+var RUN_FIELD_GROUPS = [
+  ['Soul', ['Soul Purpose', 'Soul Stands For']],
+  ['Voice', ['Voice Tone', 'Voice Word Rules', 'Voice Sentence Patterns', 'Voice Structure', 'Writing Guide']],
+  ['Audience', ['Audience Person', 'Audience Wants', 'Audience Pains', 'Audience Day', 'Audience Tried', 'Audience Yes Trigger', 'Audience Never Say']],
+  ['Design', ['Palette', 'Fonts', 'Design Spacing', 'Design Components', 'Photography Direction', 'Format Recipes', 'Visual Avoid', 'Visual Register', 'Logo Text', 'Design Motion', 'Text Overlay', 'Design Risk', 'Layout', 'Web Motion', 'Accessibility', 'Instagram Single Post', 'Short Video Background']]
+];
+function runDefaultField(zone) {
+  for (var i = 0; i < RUN_FIELD_GROUPS.length; i++) {
+    if (RUN_FIELD_GROUPS[i][0] === zone) return RUN_FIELD_GROUPS[i][1][0];
+  }
+  return 'Soul Purpose';
+}
+function runFieldOptions(selected) {
+  return RUN_FIELD_GROUPS.map(function (g) {
+    return '<optgroup label="' + esc(g[0]) + '">' + g[1].map(function (f) {
+      return '<option value="' + esc(f) + '"' + (f === selected ? ' selected' : '') + '>' + esc(f) + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
+}
+// Soul and Voice come from Evan; Audience and Design come from research/keywords.
+// The zone is inferred from the prompt's step so the field picker defaults well.
+function runZoneForStep(stepId) {
+  if (stepId === 'kit-id-step-1') return 'Soul';
+  if (stepId === 'kit-id-step-2') return 'Voice';
+  if (stepId === 'kit-id-step-3') return 'Audience';
+  if (stepId === 'kit-id-step-4') return 'Design';
+  if (stepId && (stepId.indexOf('kit-step-') === 0 || stepId === 'kit-prerequisites-gate-0')) return 'Design';
+  return 'Soul'; // Gate 0, Step 0, Step 0b, Step 5, Step 6, acceptance tests: no single zone
+}
+function runPromptKey(promptEl) {
+  var step = promptEl.closest('details.kit-step');
+  var stepId = step ? step.id : 'kit';
+  var idx = 0;
+  if (step) {
+    var prompts = step.querySelectorAll('.prompt');
+    for (var i = 0; i < prompts.length; i++) { if (prompts[i] === promptEl) { idx = i; break; } }
+  }
+  return stepId + '#' + idx;
+}
+var runConvs = {}; // prompt key -> {title, stepId, zone, promptText, messages, field}
+var runCurrentKey = null;
+function runMsg(text, kind) {
+  var m = document.getElementById('runMsg');
+  if (m) { m.textContent = text; m.className = 'msg ' + (kind || ''); }
+}
+function runClose() {
+  document.getElementById('modalBox').classList.remove('wide');
+  closeModal();
+}
+function renderRunTranscript() {
+  var t = document.getElementById('runTranscript');
+  var conv = runConvs[runCurrentKey];
+  if (!t || !conv) return;
+  if (!conv.messages.length) { t.style.display = 'none'; t.innerHTML = ''; return; }
+  t.style.display = 'block';
+  t.innerHTML = conv.messages.map(function (m) {
+    var who = m.role === 'user' ? 'You' : 'Claude';
+    return '<div class="run-turn ' + m.role + '"><div class="run-who">' + who + '</div><div class="run-text">' + esc(m.content) + '</div></div>';
+  }).join('');
+  t.scrollTop = t.scrollHeight;
+}
+function showRunAfterResult() {
+  var g = document.getElementById('runGuideWrap');
+  var s = document.getElementById('runSaveWrap');
+  if (g) g.style.display = 'block';
+  if (s) s.style.display = 'block';
+}
+function openRunModal(btn) {
+  var promptEl = btn.closest('.prompt');
+  if (!promptEl) return;
+  var pre = promptEl.querySelector('pre');
+  var titleEl = promptEl.querySelector('.prompt-title');
+  var title = titleEl ? titleEl.textContent : 'Prompt';
+  var step = promptEl.closest('details.kit-step');
+  var stepId = step ? step.id : '';
+  var key = runPromptKey(promptEl);
+  var zone = runZoneForStep(stepId);
+  var conv = runConvs[key];
+  if (!conv) {
+    conv = { title: title, stepId: stepId, zone: zone, promptText: kitFillVars(pre ? pre.textContent : ''), messages: [], field: runDefaultField(zone) };
+    runConvs[key] = conv;
+  }
+  runCurrentKey = key;
+  openModal(
+    '<h3>Run — ' + esc(title) + '</h3>' +
+    '<div class="ro">Zone: ' + esc(zone) + ' · Hub: ' + esc(kitHubVars ? kitHubVars.HUB_NAME : '') + '</div>' +
+    '<label>Prompt — read and edit before sending</label>' +
+    '<textarea id="runPromptText" class="run-prompt">' + esc(conv.promptText) + '</textarea>' +
+    '<div class="actions"><button class="save" id="runSendBtn" onclick="runSend()">Send</button>' +
+    '<button class="cancel" onclick="runClose()">Close</button></div>' +
+    '<div id="runTranscript" class="run-transcript" style="display:' + (conv.messages.length ? 'block' : 'none') + '"></div>' +
+    '<div id="runGuideWrap" style="display:' + (conv.messages.length ? 'block' : 'none') + '">' +
+    '<label>Guide it — request, guidance or changes, then re-send</label>' +
+    '<textarea id="runGuideText" rows="2" placeholder="e.g. shorter, simpler words, focus on…"></textarea>' +
+    '<div class="actions"><button class="save" id="runResendBtn" onclick="runResend()">Re-send with guidance</button></div></div>' +
+    '<div id="runSaveWrap" style="display:' + (conv.messages.length ? 'block' : 'none') + '">' +
+    '<label>Save the latest result to Notion</label>' +
+    '<select id="runFieldPick">' + runFieldOptions(conv.field) + '</select>' +
+    '<div class="actions"><button class="save" id="runSaveBtn" onclick="runSave()">Save to Notion</button></div></div>' +
+    '<div id="runMsg" class="msg"></div>'
+  );
+  document.getElementById('modalBox').classList.add('wide');
+  renderRunTranscript();
+}
+async function runSend() {
+  var conv = runConvs[runCurrentKey];
+  if (!conv) return;
+  var ta = document.getElementById('runPromptText');
+  var text = ta ? ta.value : '';
+  if (!text.trim()) { runMsg('The prompt is empty.', 'err'); return; }
+  var btn = document.getElementById('runSendBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+  runMsg('');
+  conv.promptText = text;
+  conv.messages = [{ role: 'user', content: text }];
+  try {
+    var data = await workerCall('runPrompt', { messages: conv.messages }, currentPin());
+    conv.messages.push({ role: 'assistant', content: data.text || '' });
+    renderRunTranscript();
+    showRunAfterResult();
+    runMsg('Result in — guide and re-send, or save it.', 'ok');
+  } catch (e) {
+    runMsg(e.message, 'err');
+  }
+  if (btn) { btn.disabled = false; btn.textContent = 'Send'; }
+}
+async function runResend() {
+  var conv = runConvs[runCurrentKey];
+  if (!conv) return;
+  var gta = document.getElementById('runGuideText');
+  var g = gta ? gta.value.trim() : '';
+  if (!g) { runMsg('Write the guidance first — what should change?', 'err'); return; }
+  var btn = document.getElementById('runResendBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Re-sending…'; }
+  runMsg('');
+  conv.messages.push({ role: 'user', content: g });
+  renderRunTranscript();
+  try {
+    var data = await workerCall('runPrompt', { messages: conv.messages }, currentPin());
+    conv.messages.push({ role: 'assistant', content: data.text || '' });
+    renderRunTranscript();
+    if (gta) gta.value = '';
+    runMsg('Revised result in.', 'ok');
+  } catch (e) {
+    conv.messages.pop(); // drop the guidance turn so a retry sends it once
+    if (gta) gta.value = g;
+    renderRunTranscript();
+    runMsg(e.message, 'err');
+  }
+  if (btn) { btn.disabled = false; btn.textContent = 'Re-send with guidance'; }
+}
+async function runSave() {
+  var conv = runConvs[runCurrentKey];
+  if (!conv) return;
+  var latest = null;
+  for (var i = conv.messages.length - 1; i >= 0; i--) {
+    if (conv.messages[i].role === 'assistant') { latest = conv.messages[i].content; break; }
+  }
+  if (!latest) { runMsg('No result to save yet — send the prompt first.', 'err'); return; }
+  var sel = document.getElementById('runFieldPick');
+  var field = sel ? sel.value : conv.field;
+  if (sel) conv.field = field; // remember the pick for this prompt
+  var researchId = (kitHubVars && kitHubVars.RESEARCH_RECORD) || '';
+  if (!researchId) { runMsg('No Research record for this hub — pick a hub first.', 'err'); return; }
+  var btn = document.getElementById('runSaveBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  runMsg('');
+  try {
+    var props = {};
+    props[field] = latest;
+    var data = await workerCall('updateResearch', { researchId: researchId, properties: props }, currentPin());
+    var back = data.written && data.written[field];
+    runMsg('Saved to ' + field + ' — read back ' + (back != null ? String(back).length : 0) + ' chars.', 'ok');
+  } catch (e) {
+    runMsg(e.message, 'err');
+  }
+  if (btn) { btn.disabled = false; btn.textContent = 'Save to Notion'; }
 }
 (function () {
   var KEY = 'newDashKitChecks';
