@@ -51,6 +51,46 @@
   .bulk-bar input[type="text"], .bulk-bar input[type="url"] { flex: 1 1 260px; min-width: 200px; }
   .bulk-bar label { font-size: 14px; color: #b9c4bb; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
+  /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
+  .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
+  .top-scroll div { height: 1px; }
+  table.out th.dragging { opacity: .4; }
+  table.out th.drop-target { outline: 2px dashed #2fae5f; outline-offset: -2px; }
+  table.out tr.newrow td { background: #22301f; }
+  /* Sort panel: tap-friendly multi-sort (same sortLevels as the headers). */
+  .sort-panel {
+    display: none; margin: 12px 0; padding: 14px; border: 1px solid #2fae5f;
+    border-radius: 10px; background: #1a211c; max-width: 520px;
+  }
+  .sort-panel .lvl { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .sort-panel .lvl .num { color: #7fb98a; font-weight: 600; min-width: 18px; }
+  .sort-panel .lvl button { padding: 6px 12px; min-height: 36px; }
+  .sort-panel .lvl .dir { min-width: 76px; }
+  .sort-panel .lvl .fname { font-size: 14px; }
+  .sort-panel select, .sort-panel input[type="text"] {
+    font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .sort-panel .empty { color: #8a978d; font-size: 14px; margin-bottom: 8px; }
+  /* Add-new modal: a long form with all 19 content fields. */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 40; display: none;
+    align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal { width: min(94vw, 640px); background: #1a211c; border: 1px solid #2a332d; border-radius: 12px; padding: 20px; }
+  .modal h2 { font-size: 20px; margin-bottom: 4px; }
+  .modal .sub { font-size: 14px; color: #b9c4bb; margin-bottom: 16px; }
+  .modal .field { margin-bottom: 12px; }
+  .modal .field label { display: block; font-size: 13px; color: #b9c4bb; margin-bottom: 4px; }
+  .modal .field label .req { color: #f6ad55; }
+  .modal .field input[type="text"], .modal .field input[type="url"], .modal .field input[type="date"], .modal .field textarea {
+    width: 100%; font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .modal .field textarea { min-height: 64px; resize: vertical; }
+  .modal .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal .err { color: #f6ad55; font-size: 14px; min-height: 20px; margin-top: 8px; }
   table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
   table.out th, table.out td {
     text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
@@ -104,6 +144,20 @@
     <button id="fltClear" class="ghost">Clear filters</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
+    <button id="sortBtn" class="ghost" title="Sort levels — tap to add, remove, or flip them">Sort</button>
+    <button id="addNewBtn">+ Add new</button>
+  </div>
+  <div id="sortPanel" class="sort-panel">
+    <div id="sortLevels"></div>
+    <div class="lvl">
+      <select id="sortAddField"></select>
+      <button id="sortAddDir" class="ghost" title="Direction for the new level">↑ Asc</button>
+      <button id="sortAddBtn">Add level</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button id="sortClearAll" class="ghost">Clear all</button>
+      <button id="sortDone">Done</button>
+    </div>
   </div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
 
@@ -131,23 +185,38 @@
     </div>
   </div>
 
-  <div class="table-wrap">
+  <div id="topScroll" class="top-scroll"><div id="topScrollInner"></div></div>
+  <div class="table-wrap" id="tableWrap">
     <table class="out">
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
+  </div>
+
+  <div id="addModal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-label="Add new content row">
+      <h2>Add new row</h2>
+      <p class="sub">Fill in what you know — leave the rest blank. Only the filled-in fields are saved. Name is required.</p>
+      <div id="addFields"></div>
+      <div id="addErr" class="err"></div>
+      <div class="actions">
+        <button id="addSubmit">Add row</button>
+        <button id="addCancel" class="ghost">Cancel</button>
+      </div>
+    </div>
   </div>
 </main>
 <script>
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
 var PIN_KEY = "newDashPin";
 
-// The 17 content columns. kind drives the bulk-edit input and the sort.
+// The 18 content columns. kind drives the bulk-edit input and the sort.
 // rel: which list supplies the names for a relation column.
 // opts: which getContent option list supplies a select column.
 var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
+  { key: "toDo", label: "To Do", kind: "text" },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "run", label: "Run", kind: "relation", rel: "runs" },
   { key: "audience", label: "Audience", kind: "text" },
@@ -170,12 +239,39 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status"
+  assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkOptInput"];
 
-var allRows = [], hubNames = {}, runNames = {}, rowNames = {};
+// The 19 content fields for the Add-new modal, in Notion property order.
+// kind drives the input; rel/opts drive the datalist (same names as COLUMNS).
+// Type is the 19th field — it is a relation to the Type DB, not a table column.
+var MODAL_FIELDS = [
+  { key: "name", label: "Name", prop: "Name", kind: "text", required: true },
+  { key: "status", label: "Status", prop: "Status", kind: "select", opts: "statusOptions" },
+  { key: "hub", label: "Hub", prop: "Hub", kind: "relation", rel: "hubs" },
+  { key: "run", label: "Run", prop: "Run", kind: "relation", rel: "runs" },
+  { key: "audience", label: "Audience", prop: "Audience", kind: "text" },
+  { key: "platformTitle", label: "Platform Title", prop: "Platform Title", kind: "text" },
+  { key: "body", label: "Body", prop: "Body", kind: "longtext" },
+  { key: "postCaption", label: "Post Caption", prop: "Post Caption", kind: "longtext" },
+  { key: "hashtags", label: "Hashtags", prop: "Hashtags", kind: "text" },
+  { key: "altText", label: "Alt Text", prop: "Alt Text", kind: "text" },
+  { key: "imageDirection", label: "Image Direction", prop: "Image Direction", kind: "longtext" },
+  { key: "description", label: "Description", prop: "Description", kind: "longtext" },
+  { key: "backgroundImage", label: "Background / Post Image", prop: "Background / Post Image", kind: "file" },
+  { key: "ctaLink", label: "Call to Action", prop: "Call to Action", kind: "url" },
+  { key: "parentAsset", label: "Parent Asset", prop: "Parent Asset", kind: "relation", rel: "content" },
+  { key: "assetType", label: "Asset Type", prop: "Asset Type", kind: "select", opts: "assetTypeOptions" },
+  { key: "deadline", label: "Deadline", prop: "Deadline", kind: "date" },
+  { key: "toDo", label: "To Do", prop: "To Do", kind: "longtext" },
+  { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" }
+];
+
+var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {};
 var assetTypeOptions = [], statusOptions = [];
+var newRowId = null; // id of the row just created, so render() can flash it
+var sortAddDir = 1; // direction for the next sort level added from the panel
 var sortLevels = [{ key: "deadline", dir: 1 }]; // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
@@ -241,7 +337,12 @@ async function loadAll() {
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
     rowNames = {}; allRows.forEach(function (r) { rowNames[r.id] = r.name; });
+    try {
+      var types = await workerCall("getTypes", {});
+      typeNames = {}; (types.types || []).forEach(function (t) { typeNames[t.id] = t.name; });
+    } catch (e) { typeNames = {}; } // older worker without getTypes: Type picker stays empty
     buildFilterOptions();
+    fillAddDatalists();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
     status.className = "live-note";
@@ -374,9 +475,105 @@ function renderHeader() {
   var allChecked = filtered.length > 0 && filtered.every(function (r) { return selected[r.id]; });
   var html = '<th><input type="checkbox" onchange="toggleAll(this.checked)"' + (allChecked ? ' checked' : '') + '></th>';
   html += COLUMNS.map(function (col) {
-    return '<th onclick="sortBy(\'' + col.key + '\', event)">' + esc(col.label) + sortIndicator(col) + '</th>';
+    return '<th draggable="true" data-colkey="' + col.key + '"' +
+      ' ondragstart="onColDragStart(event,\'' + col.key + '\')"' +
+      ' ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)"' +
+      ' ondrop="onColDrop(event,\'' + col.key + '\')" ondragend="onColDragEnd()"' +
+      ' onclick="headerClick(\'' + col.key + '\', event)">' + esc(col.label) + sortIndicator(col) + '</th>';
   }).join('');
   document.getElementById('outHead').innerHTML = html;
+}
+
+// --- drag columns ------------------------------------------------------------
+// HTML5 drag-and-drop on the header cells. The checkbox column is not
+// draggable. A drag reorders COLUMNS and re-renders; a click still sorts —
+// the click some browsers fire on drop is swallowed by suppressHeaderClick.
+// The order persists in localStorage (validated on load, new columns append).
+var COL_ORDER_KEY = "newDashColOrder";
+var dragColKey = null;
+var suppressHeaderClick = false;
+
+function saveColOrder() {
+  try { localStorage.setItem(COL_ORDER_KEY, JSON.stringify(COLUMNS.map(function (c) { return c.key; }))); } catch (e) {}
+}
+
+function loadColOrder() {
+  try {
+    var saved = JSON.parse(localStorage.getItem(COL_ORDER_KEY) || "null");
+    if (!Array.isArray(saved) || !saved.length) return;
+    var byKey = {};
+    COLUMNS.forEach(function (c) { byKey[c.key] = c; });
+    var ordered = [];
+    saved.forEach(function (k) { if (byKey[k]) ordered.push(byKey[k]); });
+    COLUMNS.forEach(function (c) { if (ordered.indexOf(c) === -1) ordered.push(c); });
+    if (ordered.length === COLUMNS.length) COLUMNS = ordered;
+  } catch (e) {}
+}
+
+function thOf(ev) {
+  if (ev.currentTarget && ev.currentTarget.classList) return ev.currentTarget;
+  if (ev.target && ev.target.classList) return ev.target;
+  return null;
+}
+
+function moveColumn(fromKey, toKey) {
+  var from = -1, to = -1;
+  for (var i = 0; i < COLUMNS.length; i++) {
+    if (COLUMNS[i].key === fromKey) from = i;
+    if (COLUMNS[i].key === toKey) to = i;
+  }
+  if (from < 0 || to < 0 || from === to) return false;
+  var col = COLUMNS.splice(from, 1)[0];
+  if (from < to) to--; // the target shifted down after the removal
+  COLUMNS.splice(to, 0, col); // lands immediately before the drop target
+  saveColOrder();
+  return true;
+}
+
+function onColDragStart(ev, key) {
+  dragColKey = key;
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move';
+    try { ev.dataTransfer.setData('text/plain', key); } catch (e) {}
+  }
+  var th = thOf(ev);
+  if (th) th.classList.add('dragging');
+}
+
+function onColDragOver(ev) {
+  if (!dragColKey) return;
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+  var th = thOf(ev);
+  if (th) th.classList.add('drop-target');
+}
+
+function onColDragLeave(ev) {
+  var th = thOf(ev);
+  if (th) th.classList.remove('drop-target');
+}
+
+function onColDrop(ev, targetKey) {
+  ev.preventDefault();
+  if (!dragColKey || dragColKey === targetKey) { dragColKey = null; return; }
+  moveColumn(dragColKey, targetKey);
+  dragColKey = null;
+  suppressHeaderClick = true;
+  setTimeout(function () { suppressHeaderClick = false; }, 150);
+  render();
+}
+
+function onColDragEnd() {
+  dragColKey = null;
+  suppressHeaderClick = true;
+  setTimeout(function () { suppressHeaderClick = false; }, 150);
+  render();
+}
+
+// A header click sorts — unless it is the click a drag just left behind.
+function headerClick(key, ev) {
+  if (suppressHeaderClick) { suppressHeaderClick = false; return; }
+  sortBy(key, ev);
 }
 
 // --- dynamic headers (grouping) ----------------------------------------------
@@ -413,7 +610,7 @@ function groupRowHtml(group) {
   var n = group.rows.length;
   var text = arrow + " " + group.col.label + ": " + label + " — " + n + " row" + (n === 1 ? "" : "s");
   var indent = 10 + group.depth * 24;
-  return '<tr class="grp"><td colspan="18" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + '</td></tr>';
+  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + '</td></tr>';
 }
 
 function renderGroups(groups) {
@@ -457,8 +654,11 @@ function collapseAll() {
 function rowHtml(row) {
   var tds = COLUMNS.map(function (col) { return '<td>' + cellHtml(row, col) + '</td>'; }).join('');
   var checked = selected[row.id] ? ' checked' : '';
-  var cls = selected[row.id] ? ' class="sel"' : '';
-  return '<tr' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
+  var classes = [];
+  if (selected[row.id]) classes.push('sel');
+  if (row.id === newRowId) classes.push('newrow');
+  var cls = classes.length ? ' class="' + classes.join(' ') + '"' : '';
+  return '<tr data-rowid="' + row.id + '"' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
 }
 
 function render() {
@@ -476,6 +676,8 @@ function render() {
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
   document.getElementById('bulkBar').style.display = selCount ? "block" : "none";
+  syncTopScrollWidth();
+  if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
 }
 
 // --- multi-select -------------------------------------------------------------
@@ -595,9 +797,264 @@ async function applyBulk() {
   render();
 }
 
+// --- top scrollbar ------------------------------------------------------------
+// A proxy scrollbar above the table, kept in sync with the table's own
+// horizontal scroll in both directions. Setting scrollLeft to the value it
+// already holds fires no scroll event, so the two handlers cannot loop.
+function syncTopScrollWidth() {
+  var wrap = document.getElementById('tableWrap');
+  var top = document.getElementById('topScroll');
+  var inner = document.getElementById('topScrollInner');
+  if (!wrap || !top || !inner) return;
+  inner.style.width = wrap.scrollWidth + 'px';
+  if (top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft;
+}
+
+function onTableScroll() {
+  var wrap = document.getElementById('tableWrap');
+  var top = document.getElementById('topScroll');
+  if (!wrap || !top) return;
+  if (top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft;
+}
+
+function onTopScroll() {
+  var wrap = document.getElementById('tableWrap');
+  var top = document.getElementById('topScroll');
+  if (!wrap || !top) return;
+  if (wrap.scrollLeft !== top.scrollLeft) wrap.scrollLeft = top.scrollLeft;
+}
+
+// --- sort panel (tap-friendly multi-sort) --------------------------------------
+// The same sortLevels the headers use, edited by tapping: toggle direction,
+// remove a level, add a level, clear all. The panel always renders from the
+// live sortLevels, so header Ctrl+clicks show up here too, and render()
+// refreshes the panel while it is open.
+function renderSortPanel() {
+  var box = document.getElementById('sortLevels');
+  if (sortLevels.length === 0) {
+    box.innerHTML = '<div class="empty">No sort — rows are in database order. Add a level below.</div>';
+  } else {
+    box.innerHTML = sortLevels.map(function (l, i) {
+      var col = columnByKey(l.key);
+      var dirLabel = l.dir === 1 ? "↑ Asc" : "↓ Desc";
+      return '<div class="lvl"><span class="num">' + (i + 1) + '.</span>' +
+        '<span class="fname">' + esc(col.label) + '</span>' +
+        '<button class="ghost dir" onclick="sortPanelToggle(' + i + ')">' + dirLabel + '</button>' +
+        '<button class="ghost" onclick="sortPanelRemove(' + i + ')" title="Remove this level">×</button></div>';
+    }).join('');
+  }
+  // Add-level picker: every column; used ones are disabled. Keep the user's
+  // pick across re-renders when it is still free.
+  var sel = document.getElementById('sortAddField');
+  var prev = sel.value;
+  var used = {};
+  sortLevels.forEach(function (l) { used[l.key] = true; });
+  var firstFree = null;
+  sel.innerHTML = COLUMNS.map(function (col) {
+    if (!used[col.key] && firstFree === null) firstFree = col.key;
+    return '<option value="' + col.key + '"' + (used[col.key] ? ' disabled' : '') + '>' + esc(col.label) + '</option>';
+  }).join('');
+  if (prev && !used[prev]) sel.value = prev;
+  else if (firstFree) sel.value = firstFree;
+  document.getElementById('sortAddDir').textContent = sortAddDir === 1 ? "↑ Asc" : "↓ Desc";
+}
+
+function openSortPanel() {
+  renderSortPanel();
+  document.getElementById('sortPanel').style.display = "block";
+}
+
+function closeSortPanel() {
+  document.getElementById('sortPanel').style.display = "none";
+}
+
+function sortPanelToggle(i) {
+  if (!sortLevels[i]) return;
+  sortLevels[i].dir = -sortLevels[i].dir;
+  render();
+  renderSortPanel();
+}
+
+function sortPanelRemove(i) {
+  if (i < 0 || i >= sortLevels.length) return;
+  sortLevels.splice(i, 1);
+  render();
+  renderSortPanel();
+}
+
+function sortPanelAdd() {
+  var key = document.getElementById('sortAddField').value;
+  if (!key) return;
+  var found = false;
+  for (var i = 0; i < sortLevels.length; i++) {
+    if (sortLevels[i].key === key) { sortLevels[i].dir = sortAddDir; found = true; }
+  }
+  if (!found) sortLevels.push({ key: key, dir: sortAddDir });
+  render();
+  renderSortPanel();
+}
+
+function sortPanelClearAll() {
+  sortLevels = [];
+  render();
+  renderSortPanel();
+}
+
+// --- add-new modal --------------------------------------------------------------
+// A long form with all 19 content fields. Blank fields are left unset —
+// only the filled-in ones are sent to createContent. Name is required.
+function buildAddForm() {
+  var box = document.getElementById('addFields');
+  box.innerHTML = MODAL_FIELDS.map(function (f) {
+    var req = f.required ? ' <span class="req">*</span>' : '';
+    var input;
+    if (f.kind === "longtext") {
+      input = '<textarea id="add_' + f.key + '" rows="3"></textarea>';
+    } else if (f.kind === "date") {
+      input = '<input id="add_' + f.key + '" type="date">';
+    } else if (f.kind === "url" || f.kind === "file") {
+      input = '<input id="add_' + f.key + '" type="url" placeholder="https://…">';
+    } else if (f.kind === "select" || f.kind === "relation") {
+      input = '<input id="add_' + f.key + '" type="text" list="add_dl_' + f.key + '" placeholder="Pick or type a value">' +
+        '<datalist id="add_dl_' + f.key + '"></datalist>';
+    } else {
+      input = '<input id="add_' + f.key + '" type="text">';
+    }
+    return '<div class="field"><label for="add_' + f.key + '">' + esc(f.label) + req + '</label>' + input + '</div>';
+  }).join('');
+}
+
+function fillAddDatalists() {
+  var lists = {
+    status: statusOptions,
+    assetType: assetTypeOptions,
+    hub: Object.keys(hubNames).map(function (id) { return hubNames[id]; }),
+    run: Object.keys(runNames).map(function (id) { return runNames[id]; }),
+    parentAsset: allRows.map(function (r) { return r.name; }),
+    type: Object.keys(typeNames).map(function (id) { return typeNames[id]; })
+  };
+  Object.keys(lists).forEach(function (key) {
+    var dl = document.getElementById('add_dl_' + key);
+    if (!dl) return;
+    dl.innerHTML = lists[key].map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
+  });
+}
+
+function openAddModal() {
+  fillAddDatalists();
+  document.getElementById('addErr').textContent = "";
+  document.getElementById('addModal').classList.add('open');
+  var n = document.getElementById('add_name');
+  if (n) n.focus();
+}
+
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('open');
+}
+
+function readAddForm() {
+  var props = {};
+  MODAL_FIELDS.forEach(function (f) {
+    var el = document.getElementById('add_' + f.key);
+    if (!el) return;
+    var v = (el.value || "").trim();
+    if (v !== "") props[f.prop] = v;
+  });
+  return props;
+}
+
+async function submitAdd() {
+  var errEl = document.getElementById('addErr');
+  var props = readAddForm();
+  if (!props.Name) {
+    errEl.textContent = "Name is required — give the row a title.";
+    var n = document.getElementById('add_name');
+    if (n) n.focus();
+    return;
+  }
+  // No PIN prompt on submit: use the PIN entered at the gate.
+  var pin = gatePin();
+  if (!pin) {
+    errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate.";
+    return;
+  }
+  var btn = document.getElementById('addSubmit');
+  btn.disabled = true;
+  errEl.textContent = "Adding…";
+  try {
+    var res = await workerCall("createContent", { properties: props }, pin);
+    newRowId = res.rowId;
+    closeAddModal();
+    MODAL_FIELDS.forEach(function (f) {
+      var el = document.getElementById('add_' + f.key);
+      if (el) el.value = "";
+    });
+    await loadAll();
+    if (!revealRow(newRowId)) {
+      var st = document.getElementById('outStatus');
+      st.textContent = "Created “" + (res.name || props.Name) + "” — it is hidden by the current filters; clear filters to see it.";
+      st.className = "live-note";
+    }
+  } catch (e) {
+    errEl.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// After a create: expand the groups holding the new row, re-render, then
+// scroll it into view and flash it. Returns true when the row is on screen.
+function revealRow(id) {
+  var row = null;
+  for (var i = 0; i < allRows.length; i++) if (allRows[i].id === id) row = allRows[i];
+  if (!row) return false;
+  var visible = filtered.some(function (r) { return r.id === id; });
+  if (!visible) return false;
+  if (sortLevels.length) {
+    var path = [];
+    sortLevels.forEach(function (l) {
+      path.push(displayValue(row, columnByKey(l.key)));
+      expandedGroups[JSON.stringify(path)] = true;
+    });
+  }
+  render();
+  var el = document.querySelector('tr[data-rowid="' + id + '"]');
+  if (!el) return false;
+  el.scrollIntoView({ block: 'center' });
+  setTimeout(function () { newRowId = null; render(); }, 5000);
+  return true;
+}
+
 // --- init -----------------------------------------------------------------------
+loadColOrder();
 buildBulkFieldOptions();
 buildWhereFieldOptions();
+buildAddForm();
+renderSortPanel();
+document.getElementById('tableWrap').addEventListener('scroll', onTableScroll);
+document.getElementById('topScroll').addEventListener('scroll', onTopScroll);
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', syncTopScrollWidth);
+document.getElementById('sortBtn').addEventListener('click', function () {
+  if (document.getElementById('sortPanel').style.display === "block") closeSortPanel(); else openSortPanel();
+});
+document.getElementById('sortAddDir').addEventListener('click', function () {
+  sortAddDir = -sortAddDir;
+  renderSortPanel();
+});
+document.getElementById('sortAddBtn').addEventListener('click', sortPanelAdd);
+document.getElementById('sortClearAll').addEventListener('click', sortPanelClearAll);
+document.getElementById('sortDone').addEventListener('click', closeSortPanel);
+document.getElementById('addNewBtn').addEventListener('click', openAddModal);
+document.getElementById('addCancel').addEventListener('click', closeAddModal);
+document.getElementById('addSubmit').addEventListener('click', submitAdd);
+document.getElementById('addModal').addEventListener('click', function (e) {
+  if (e.target === this) closeAddModal();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.getElementById('addModal').classList.contains('open')) closeAddModal();
+});
 document.getElementById('fltText').addEventListener('input', render);
 document.getElementById('fltHub').addEventListener('change', render);
 document.getElementById('fltRun').addEventListener('change', render);
