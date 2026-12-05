@@ -239,6 +239,7 @@
 <p class="lede" style="font-size:16px;">The full kit in order. <strong>Keywords first</strong> — measure what is already there, run real searches, set the keywords. <strong>Then identity</strong> — soul, voice, and audience, built on what people actually search for. <strong>Then design</strong> — the look, from the design process as taught. Copy a prompt, run it in Claude Code, paste the result back — nothing here runs a skill in the browser, and nothing writes to Notion until Evan approves it at the reconciliation gate.</p>
 <div class="rule"><strong>How to run it.</strong> Work one hub at a time. Change only the hub variables (name, slug, live site, campaign, Research record) and run the parts in order. A prompt marked <strong>COURSE</strong> is quoted verbatim from the course, with its prompt ID. A prompt marked <strong>AUTHORED</strong> is written for this process in the same style, because the course provides no prompt for that step — each one is labelled as authored, never passed off as course-provided.</div>
 <div class="rule"><strong>The honest boundary.</strong> Skills execute in Claude Code (desktop or claude.ai/code). A web page cannot execute a Claude Code skill. This tab is the kit that holds the prompts, the skill names, and the run state. Copy a prompt with the button, invoke the skill as the exact <code>/name</code> shown, paste the result back. Do not build a button that claims to run the skill in the browser — no such button can work. The one exception is keyword research: the Keywords section below runs the real keyword tool (Google Ads data) through the dash worker — that is a live search, not a skill.</div>
+<div class="rule" id="kitHubBar"><strong>Hub for this kit.</strong> <label>Hub <select id="kitHub" onchange="kitSetHub()"></select></label> <span id="kitVars" class="kit-meta"></span></div>
 <div class="kit-subtabs">
 <button data-sub="keywords" class="active" onclick="showKitSub('keywords')">Keywords</button>
 <button data-sub="identity" onclick="showKitSub('identity')">Identity</button>
@@ -254,7 +255,7 @@
 <div class="rule"><strong>How the search works.</strong> Pick a hub, load its current keywords, type seed keywords (one per line), and run the search. It uses the full keyword tool — real Google Ads search-demand data (volume, cost per click, competition, intent) — through the dash worker. The search runs step by step, one Google request at a time, with the daily budget and request limits enforced on the server. Pick the keywords you want from the results and save them to the kit — they land on the hub's Research record (Keywords field), with the Keywords Version bumped.</div>
 <div class="rule"><strong>Dash PIN.</strong> The keyword tool lives in the dash worker, which checks its own PIN before it runs a search. The first time you run a search here, enter the dash PIN once — it unlocks the keyword tool for this tab session. It is separate from the new-dash PIN that unlocked this page.</div>
 <div id="kwBox">
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><label>Hub <select id="kwHub"></select></label><button class="kit-copy" onclick="kwLoadCurrent()">Load current keywords</button></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><label>Hub <select id="kwHub" onchange="kitSyncFromKw()"></select></label><button class="kit-copy" onclick="kwLoadCurrent()">Load current keywords</button></div>
 <div id="kwCurrent" class="kit-meta" style="margin:6px 0;">Pick a hub and load its current keywords.</div>
 <label style="display:block;margin:10px 0 4px;">Seed keywords — one per line</label>
 <textarea id="kwSeeds" rows="4" style="width:100%;box-sizing:border-box;" placeholder="ai implementation services&#10;notion content system&#10;ai automation for small business"></textarea>
@@ -1079,6 +1080,7 @@ function showTab(name) {
   if (btn) btn.classList.add('active');
   try { history.replaceState(null, '', '#' + name); } catch (e) {}
   if (name === 'hubs') loadHubs();
+  if (name === 'kit') kitFillHubs();
 }
 (function () {
   var h = (location.hash || '').replace('#', '');
@@ -1122,6 +1124,7 @@ async function loadHubs() {
     status.textContent = "Live data unavailable — " + e.message + " Showing the snapshot from Dec 4.";
     status.className = "live-note err";
   }
+  kitFillHubs();
 }
 
 function openModal(html) {
@@ -1243,6 +1246,64 @@ function showKitSub(name) {
   var btn = document.querySelector('.kit-subtabs button[data-sub="' + name + '"]');
   if (btn) btn.classList.add('active');
 }
+// Kit tab hub picker: one hub for the whole kit. Copy fills the hub variables.
+var kitHubVars = null;
+var NEW_RESEARCH_DB_ID = '42c1f7d3a4bb812391bdd2d132009de7'; // new-dash Research DB (undashed page id)
+function kitSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function kitFillHubs() {
+  var sel = document.getElementById('kitHub');
+  if (!sel || sel.options.length) return;
+  (hubsCache || []).forEach(function (h) {
+    var o = document.createElement('option');
+    o.value = h.id; o.textContent = h.name;
+    sel.appendChild(o);
+  });
+  if (!sel.options.length) return;
+  var ai = (hubsCache || []).find(function (h) { return h.name === 'AI Implementation'; });
+  if (ai) sel.value = ai.id;
+  kitSetHub();
+}
+function kitSetHub() {
+  var sel = document.getElementById('kitHub');
+  if (!sel || !sel.value) return;
+  var hub = (hubsCache || []).find(function (h) { return h.id === sel.value; });
+  if (!hub) return;
+  kitHubVars = {
+    HUB_NAME: hub.name,
+    HUB_SLUG: kitSlug(hub.name),
+    LIVE_SITE: hub.domain ? 'https://' + hub.domain : '',
+    CAMPAIGN_ID: hub.id, // new system: the hub's page (Hubs row) replaces the old Campaigns DB id
+    RESEARCH_DB_ID: NEW_RESEARCH_DB_ID,
+    RESEARCH_RECORD: (hub.researchIds && hub.researchIds[0]) || '',
+    SCHEMA_DIR: 'docs/schemas/'
+  };
+  var kw = document.getElementById('kwHub');
+  if (kw && kw.options.length && kw.value !== hub.id) kw.value = hub.id;
+  var v = document.getElementById('kitVars');
+  if (v) {
+    v.textContent = 'HUB_NAME=' + kitHubVars.HUB_NAME + ' \u00b7 HUB_SLUG=' + kitHubVars.HUB_SLUG + ' \u00b7 LIVE_SITE=' + (kitHubVars.LIVE_SITE || '\u2014') + ' \u00b7 RESEARCH_RECORD=' + (kitHubVars.RESEARCH_RECORD || '\u2014');
+  }
+}
+function kitSyncFromKw() {
+  var kw = document.getElementById('kwHub');
+  var sel = document.getElementById('kitHub');
+  if (!kw || !sel || !kw.value) return;
+  if (sel.value !== kw.value) { sel.value = kw.value; kitSetHub(); }
+}
+function kitFillVars(text) {
+  if (!kitHubVars || !text) return text;
+  var out = text;
+  Object.keys(kitHubVars).forEach(function (k) {
+    var val = kitHubVars[k];
+    if (!val) return; // no value for this hub: leave the placeholder visible
+    out = out.split('<' + k + '>').join(val);
+    out = out.split('{' + k + '}').join(val);
+    out = out.replace(new RegExp('\\b' + k + '\\b', 'g'), val);
+  });
+  return out;
+}
 function copyPrompt(btn) {
   var pre = btn.closest('.prompt');
   pre = pre ? pre.querySelector('pre') : null;
@@ -1252,7 +1313,7 @@ function copyPrompt(btn) {
     btn.textContent = 'Copied';
     setTimeout(function () { btn.textContent = old; }, 1200);
   };
-  var text = pre.textContent;
+  var text = kitFillVars(pre.textContent);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
   } else { fallbackCopy(text); done(); }
@@ -1328,6 +1389,8 @@ function kwEnsureHubs() {
     o.value = h.id; o.textContent = h.name;
     sel.appendChild(o);
   });
+  var kitSel = document.getElementById('kitHub');
+  if (kitSel && kitSel.value) sel.value = kitSel.value;
 }
 
 async function kwLoadCurrent() {
