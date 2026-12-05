@@ -303,7 +303,7 @@ function cellHtml(row, col) {
   }
   if (col.kind === "file") {
     if (!v) return '<span class="missing">—</span>';
-    return '<a href="' + esc(v) + '" target="_blank" rel="noopener"><img src="' + esc(v) + '" alt="" style="max-width:140px;max-height:90px;display:block" onerror="this.style.display=\'none\'"></a>';
+    return '<a href="' + esc(v) + '" target="_blank" rel="noopener"><img src="' + esc(v) + '" alt="" style="max-width:48px;max-height:22px;display:inline-block;vertical-align:middle" onerror="this.style.display=\'none\'"></a>';
   }
   return v ? esc(v) : '<span class="missing">—</span>';
 }
