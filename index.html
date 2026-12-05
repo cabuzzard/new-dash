@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>new-dash — runs</title>
+<title>new-dash — all output</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14,26 +14,68 @@
     line-height: 1.6;
     padding: 48px 20px 80px;
   }
-  main { max-width: 1200px; margin: 0 auto; }
+  main { max-width: 1400px; margin: 0 auto; }
   h1 { font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 8px; }
   h1 span { color: #2fae5f; }
   p.lede { font-size: 16px; color: #b9c4bb; margin-bottom: 24px; }
   a { color: #2fae5f; }
   .live-note { font-size: 14px; color: #8a978d; margin: 8px 0; }
   .live-note.err { color: #f6ad55; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .filters input[type="text"], .filters select {
+    font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #1a211c; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .filters input[type="text"] { flex: 1 1 220px; min-width: 180px; }
+  button {
+    font-family: inherit; font-size: 14px; padding: 8px 14px; cursor: pointer;
+    background: #0f7a3a; color: #fff; border: none; border-radius: 8px;
+  }
+  button.ghost { background: transparent; border: 1px solid #2a332d; color: #e8ece9; }
+  button:disabled { opacity: .5; cursor: default; }
+  .counts { font-size: 14px; color: #8a978d; margin: 8px 0; }
+  .counts b { color: #e8ece9; }
+  .bulk-bar {
+    display: none; margin: 12px 0; padding: 14px; border: 1px solid #2fae5f;
+    border-radius: 10px; background: #1a211c;
+  }
+  .bulk-bar .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .bulk-bar select, .bulk-bar input[type="text"], .bulk-bar input[type="url"],
+  .bulk-bar input[type="date"], .bulk-bar textarea {
+    font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .bulk-bar textarea { flex: 1 1 320px; min-width: 220px; }
+  .bulk-bar input[type="text"], .bulk-bar input[type="url"] { flex: 1 1 260px; min-width: 200px; }
+  .bulk-bar label { font-size: 14px; color: #b9c4bb; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
-  table.runs { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 900px; }
-  table.runs th, table.runs td {
+  table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
+  table.out th, table.out td {
     text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
     vertical-align: top;
   }
-  table.runs th { color: #7fb98a; font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-  table.runs td { max-width: 280px; overflow-wrap: break-word; }
-  table.runs td.missing { color: #8a978d; }
+  table.out th {
+    color: #7fb98a; font-weight: 600; font-size: 13px; letter-spacing: .06em;
+    text-transform: uppercase; white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  table.out th:first-child { cursor: default; }
+  table.out th:hover { color: #a8d5b0; }
+  table.out td { max-width: 280px; overflow-wrap: break-word; }
+  table.out td.missing { color: #8a978d; }
+  table.out tr.sel { background: #1e2b1f; }
 </style>
 </head>
 <body>
-<main>
+<div id="pinGate" style="position:fixed;inset:0;background:#141a15;z-index:50;display:flex;align-items:center;justify-content:center;">
+  <div style="width:min(92vw,360px);text-align:center;">
+    <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#7fb98a;margin-bottom:12px;">new-dash</div>
+    <h2 style="font-size:22px;margin-bottom:16px;">Enter PIN</h2>
+    <input id="pinInput" type="password" autocomplete="off" placeholder="PIN" style="width:100%;font-family:inherit;font-size:18px;text-align:center;padding:10px;background:#1a211c;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;">
+    <button id="pinUnlock" style="margin-top:12px;width:100%;padding:10px 18px;background:#0f7a3a;color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:15px;cursor:pointer;">Unlock</button>
+    <div id="pinMsg" style="font-size:14px;color:#f6ad55;margin-top:12px;min-height:20px;"></div>
+  </div>
+</div>
+<main id="mainContent" style="display:none">
   <span id="verBar" style="font-size:10px;opacity:.75;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
     <span id="verText" title="When this version of the page was published">v …</span>
     <button onclick="verUpdate()" title="Load the newest version (skips the cached copy)" style="font-size:10px;padding:1px 6px;border:1px solid #888;border-radius:5px;background:transparent;color:inherit;cursor:pointer;">↻ Update</button>
@@ -41,42 +83,107 @@
   </span>
   <div id="verNew" onclick="verUpdate()" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#f6ad55;color:#1a1a1a;font-size:12px;cursor:pointer;">⬆ A newer version of this page is out — tap to update</div>
 
-  <h1>Runs</h1>
-  <p class="lede">One row per run, straight from the runs database. Read-only.</p>
-  <div id="runsStatus" class="live-note">Loading runs…</div>
+  <h1>all output</h1>
+  <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Read-only until you apply a bulk edit — that writes back to Notion.</p>
+  <div id="outStatus" class="live-note">Loading content…</div>
+
+  <div class="filters">
+    <input id="fltText" type="text" placeholder="Filter — search all columns…">
+    <select id="fltHub"><option value="">All hubs</option></select>
+    <select id="fltRun"><option value="">All runs</option></select>
+    <button id="fltClear" class="ghost">Clear filters</button>
+  </div>
+  <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
+
+  <div id="bulkBar" class="bulk-bar" style="display:none">
+    <div class="row">
+      <label for="bulkField">Bulk edit — set this field on all selected rows:</label>
+      <select id="bulkField"><option value="">— pick a field —</option></select>
+    </div>
+    <div class="row">
+      <input id="bulkText" type="text" style="display:none" placeholder="New value">
+      <textarea id="bulkLong" rows="3" style="display:none" placeholder="New value"></textarea>
+      <input id="bulkDate" type="date" style="display:none">
+      <input id="bulkUrl" type="url" style="display:none" placeholder="https://…">
+      <select id="bulkHubSel" style="display:none"></select>
+      <select id="bulkRunSel" style="display:none"></select>
+      <select id="bulkParentSel" style="display:none"></select>
+      <input id="bulkOptInput" type="text" list="bulkOpts" style="display:none" placeholder="Pick or type a value">
+      <datalist id="bulkOpts"></datalist>
+      <label><input id="bulkClear" type="checkbox"> Clear this field</label>
+    </div>
+    <div class="row">
+      <button id="bulkApply">Apply to selected rows</button>
+      <button id="bulkClearSel" class="ghost">Clear selection</button>
+      <span id="bulkStatus" class="live-note" style="margin:0"></span>
+    </div>
+  </div>
+
   <div class="table-wrap">
-    <table class="runs">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Hub</th>
-          <th>Voice</th>
-          <th>Method</th>
-          <th>Offer</th>
-          <th>CTA Link</th>
-          <th>Platform</th>
-          <th>Format</th>
-          <th>Title</th>
-          <th>Product</th>
-        </tr>
-      </thead>
-      <tbody id="runsBody"></tbody>
+    <table class="out">
+      <thead><tr id="outHead"></tr></thead>
+      <tbody id="outBody"></tbody>
     </table>
   </div>
 </main>
 <script>
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
+var PIN_KEY = "newDashPin";
 
-async function workerCall(action, body) {
+// The 17 content columns. kind drives the bulk-edit input and the sort.
+// rel: which list supplies the names for a relation column.
+// opts: which getContent option list supplies a select column.
+var COLUMNS = [
+  { key: "name", label: "Name", kind: "text" },
+  { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
+  { key: "run", label: "Run", kind: "relation", rel: "runs" },
+  { key: "audience", label: "Audience", kind: "text" },
+  { key: "platformTitle", label: "Platform Title", kind: "text" },
+  { key: "body", label: "Body", kind: "longtext" },
+  { key: "postCaption", label: "Post Caption", kind: "longtext" },
+  { key: "hashtags", label: "Hashtags", kind: "text" },
+  { key: "altText", label: "Alt Text", kind: "text" },
+  { key: "imageDirection", label: "Image Direction", kind: "longtext" },
+  { key: "description", label: "Description", kind: "longtext" },
+  { key: "backgroundImage", label: "Background / Post Image", kind: "file" },
+  { key: "ctaLink", label: "Call to Action", kind: "url" },
+  { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
+  { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
+  { key: "deadline", label: "Deadline", kind: "date" },
+  { key: "status", label: "Status", kind: "select", opts: "statusOptions" }
+];
+var PROP_NAME = {
+  name: "Name", hub: "Hub", run: "Run", audience: "Audience",
+  platformTitle: "Platform Title", body: "Body", postCaption: "Post Caption",
+  hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
+  description: "Description", backgroundImage: "Background / Post Image",
+  ctaLink: "Call to Action", parentAsset: "Parent Asset",
+  assetType: "Asset Type", deadline: "Deadline", status: "Status"
+};
+var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkOptInput"];
+
+var allRows = [], hubNames = {}, runNames = {}, rowNames = {};
+var assetTypeOptions = [], statusOptions = [];
+var sortKey = "deadline", sortDir = 1;
+var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
+var filtered = [];
+
+async function workerCall(action, body, pin) {
+  var headers = { "Content-Type": "application/json" };
+  if (pin) headers["X-Write-Pin"] = pin;
   var r = await fetch(WORKER_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(Object.assign({ action: action }, body || {})),
+    headers: headers,
+    body: JSON.stringify(Object.assign({ action: action }, body || {}))
   });
   var data = null;
   try { data = await r.json(); } catch (e) {}
   if (!data) throw new Error("worker did not answer");
-  if (!data.ok) throw new Error(data.error || "worker error");
+  if (!data.ok) {
+    var err = new Error(data.error || "worker error");
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
 
@@ -84,41 +191,294 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function cell(v) {
-  return v ? esc(v) : '<span class="missing">—</span>';
+function gatePin() {
+  try { return sessionStorage.getItem(PIN_KEY) || ""; } catch (e) { return ""; }
 }
 
-async function loadRuns() {
-  var status = document.getElementById('runsStatus');
-  var body = document.getElementById('runsBody');
+// --- PIN gate: the whole page stays hidden until the PIN checks out. ------
+async function tryUnlock(pin) {
+  var msg = document.getElementById('pinMsg');
+  pin = (pin || "").trim();
+  if (!pin) { msg.textContent = "Enter your PIN."; return; }
+  msg.textContent = "Checking…";
   try {
-    var data = await workerCall("getRuns", {});
-    var runs = data.runs || [];
-    // Map hub ids to hub names so the Hub column reads like a name, not an id.
-    var hubNames = {};
-    try {
-      var hubs = await workerCall("getHubs", {});
-      (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
-    } catch (e) {}
-    body.innerHTML = runs.map(function (run) {
-      var hub = (run.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
-      var cta = run.ctaLink
-        ? '<a href="' + esc(run.ctaLink) + '">' + esc(run.ctaLink) + '</a>'
-        : '<span class="missing">—</span>';
-      return '<tr><td>' + cell(run.name) + '</td><td>' + cell(hub) + '</td><td>' + cell(run.voice) + '</td><td>' + cell(run.method) + '</td><td>' + cell(run.offer) + '</td><td>' + cta + '</td><td>' + cell(run.platform) + '</td><td>' + cell(run.format) + '</td><td>' + cell(run.title) + '</td><td>' + cell(run.product) + '</td></tr>';
-    }).join('');
-    status.textContent = runs.length
-      ? "Live from the runs database — " + runs.length + " run" + (runs.length === 1 ? "" : "s") + "."
-      : "Live from the runs database — no runs yet.";
-    status.className = "live-note";
+    await workerCall("checkPin", {}, pin);
+    try { sessionStorage.setItem(PIN_KEY, pin); } catch (e) {}
+    document.getElementById('pinGate').style.display = "none";
+    document.getElementById('mainContent').style.display = "";
+    loadAll();
   } catch (e) {
-    status.textContent = "Runs unavailable — " + e.message;
-    status.className = "live-note err";
-    body.innerHTML = "";
+    msg.textContent = (e.status === 403) ? "Wrong PIN — try again." : "Could not check PIN — " + e.message;
   }
 }
 
-loadRuns();
+// --- loading ---------------------------------------------------------------
+async function loadAll() {
+  var status = document.getElementById('outStatus');
+  status.textContent = "Loading content…";
+  status.className = "live-note";
+  try {
+    var data = await workerCall("getContent", {});
+    var hubs = await workerCall("getHubs", {});
+    var runs = await workerCall("getRuns", {});
+    allRows = data.content || [];
+    assetTypeOptions = data.assetTypeOptions || [];
+    statusOptions = data.statusOptions || [];
+    hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
+    runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
+    rowNames = {}; allRows.forEach(function (r) { rowNames[r.id] = r.name; });
+    buildFilterOptions();
+    render();
+    status.textContent = "Live from the content database — " + allRows.length + " rows.";
+    status.className = "live-note";
+  } catch (e) {
+    status.textContent = "Content unavailable — " + e.message;
+    status.className = "live-note err";
+  }
+}
+
+function buildFilterOptions() {
+  var hubSel = document.getElementById('fltHub');
+  hubSel.innerHTML = '<option value="">All hubs</option>' + Object.keys(hubNames).map(function (id) {
+    return '<option value="' + id + '">' + esc(hubNames[id]) + '</option>';
+  }).join('');
+  var runSel = document.getElementById('fltRun');
+  runSel.innerHTML = '<option value="">All runs</option>' + Object.keys(runNames).map(function (id) {
+    return '<option value="' + id + '">' + esc(runNames[id]) + '</option>';
+  }).join('');
+}
+
+function buildBulkFieldOptions() {
+  document.getElementById('bulkField').innerHTML =
+    '<option value="">— pick a field —</option>' + COLUMNS.map(function (col) {
+      return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
+    }).join('');
+}
+
+// --- display / filter / sort -------------------------------------------------
+function displayValue(row, col) {
+  if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
+  if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
+  if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
+  return row[col.key] || "";
+}
+
+function currentFiltered() {
+  var q = (document.getElementById('fltText').value || "").toLowerCase();
+  var hub = document.getElementById('fltHub').value;
+  var run = document.getElementById('fltRun').value;
+  return allRows.filter(function (row) {
+    if (hub && !(row.hub || []).includes(hub)) return false;
+    if (run && !(row.run || []).includes(run)) return false;
+    if (!q) return true;
+    return COLUMNS.some(function (col) {
+      return String(displayValue(row, col)).toLowerCase().indexOf(q) !== -1;
+    });
+  });
+}
+
+function compareRows(a, b) {
+  var col = null;
+  for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === sortKey) col = COLUMNS[i];
+  if (!col) col = COLUMNS[0];
+  var va = displayValue(a, col), vb = displayValue(b, col);
+  var ea = va === "", eb = vb === "";
+  if (ea && eb) return 0;
+  if (ea) return 1; // empties always last, either direction
+  if (eb) return -1;
+  if (col.kind === "date") return (new Date(va) - new Date(vb)) * sortDir;
+  return String(va).localeCompare(String(vb)) * sortDir;
+}
+
+function sortBy(key) {
+  if (sortKey === key) sortDir = -sortDir;
+  else { sortKey = key; sortDir = 1; }
+  render();
+}
+
+function cellHtml(row, col) {
+  var v = displayValue(row, col);
+  if (col.kind === "url") {
+    return v ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v) + '</a>' : '<span class="missing">—</span>';
+  }
+  if (col.kind === "file") {
+    if (!v) return '<span class="missing">—</span>';
+    return '<a href="' + esc(v) + '" target="_blank" rel="noopener"><img src="' + esc(v) + '" alt="" style="max-width:140px;max-height:90px;display:block" onerror="this.style.display=\'none\'"></a>';
+  }
+  return v ? esc(v) : '<span class="missing">—</span>';
+}
+
+function renderHeader() {
+  var allChecked = filtered.length > 0 && filtered.every(function (r) { return selected[r.id]; });
+  var html = '<th><input type="checkbox" onchange="toggleAll(this.checked)"' + (allChecked ? ' checked' : '') + '></th>';
+  html += COLUMNS.map(function (col) {
+    var ind = col.key === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "";
+    return '<th onclick="sortBy(\'' + col.key + '\')">' + esc(col.label) + ind + '</th>';
+  }).join('');
+  document.getElementById('outHead').innerHTML = html;
+}
+
+function render() {
+  filtered = currentFiltered();
+  filtered.sort(compareRows);
+  renderHeader();
+  var body = document.getElementById('outBody');
+  body.innerHTML = filtered.map(function (row) {
+    var tds = COLUMNS.map(function (col) { return '<td>' + cellHtml(row, col) + '</td>'; }).join('');
+    var checked = selected[row.id] ? ' checked' : '';
+    var cls = selected[row.id] ? ' class="sel"' : '';
+    return '<tr' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
+  }).join('');
+  document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
+  var selCount = Object.keys(selected).length;
+  document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
+  document.getElementById('bulkBar').style.display = selCount ? "" : "none";
+}
+
+// --- multi-select -------------------------------------------------------------
+function toggleRow(id, on) {
+  if (on) selected[id] = true; else delete selected[id];
+  render();
+}
+
+function toggleAll(on) {
+  filtered.forEach(function (row) {
+    if (on) selected[row.id] = true; else delete selected[row.id];
+  });
+  render();
+}
+
+// --- bulk edit ------------------------------------------------------------------
+function hideValueInputs() {
+  VALUE_INPUTS.forEach(function (id) { document.getElementById(id).style.display = "none"; });
+}
+
+function renderBulkValueInput() {
+  var key = document.getElementById('bulkField').value;
+  hideValueInputs();
+  var col = null;
+  for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === key) col = COLUMNS[i];
+  if (!col) return;
+  if (col.kind === "relation" && col.rel === "hubs") {
+    var hs = document.getElementById('bulkHubSel');
+    hs.innerHTML = Object.keys(hubNames).map(function (id) { return '<option value="' + id + '">' + esc(hubNames[id]) + '</option>'; }).join('');
+    hs.style.display = "";
+  } else if (col.kind === "relation" && col.rel === "runs") {
+    var rs = document.getElementById('bulkRunSel');
+    rs.innerHTML = Object.keys(runNames).map(function (id) { return '<option value="' + id + '">' + esc(runNames[id]) + '</option>'; }).join('');
+    rs.style.display = "";
+  } else if (col.kind === "relation" && col.rel === "content") {
+    var ps = document.getElementById('bulkParentSel');
+    ps.innerHTML = allRows.map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
+    ps.style.display = "";
+  } else if (col.kind === "select") {
+    var opts = col.opts === "assetTypeOptions" ? assetTypeOptions : statusOptions;
+    document.getElementById('bulkOpts').innerHTML = opts.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('');
+    document.getElementById('bulkOptInput').style.display = "";
+  } else if (col.kind === "date") {
+    document.getElementById('bulkDate').style.display = "";
+  } else if (col.kind === "url" || col.kind === "file") {
+    document.getElementById('bulkUrl').style.display = "";
+  } else if (col.kind === "longtext") {
+    document.getElementById('bulkLong').style.display = "";
+  } else {
+    document.getElementById('bulkText').style.display = "";
+  }
+  document.getElementById('bulkClear').checked = false;
+  VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = false; });
+}
+
+function readBulkValue(col) {
+  if (col.kind === "relation") {
+    if (col.rel === "hubs") return document.getElementById('bulkHubSel').value;
+    if (col.rel === "runs") return document.getElementById('bulkRunSel').value;
+    return document.getElementById('bulkParentSel').value;
+  }
+  if (col.kind === "select") return document.getElementById('bulkOptInput').value;
+  if (col.kind === "date") return document.getElementById('bulkDate').value;
+  if (col.kind === "url" || col.kind === "file") return document.getElementById('bulkUrl').value;
+  if (col.kind === "longtext") return document.getElementById('bulkLong').value;
+  return document.getElementById('bulkText').value;
+}
+
+async function applyBulk() {
+  var statusEl = document.getElementById('bulkStatus');
+  var key = document.getElementById('bulkField').value;
+  var col = null;
+  for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === key) col = COLUMNS[i];
+  if (!col) { statusEl.textContent = "Pick a field first."; statusEl.className = "live-note err"; return; }
+  var ids = Object.keys(selected);
+  if (!ids.length) { statusEl.textContent = "No rows selected."; statusEl.className = "live-note err"; return; }
+  var clear = document.getElementById('bulkClear').checked;
+  var value = clear ? "" : readBulkValue(col);
+  if (!clear && (value === "" || value == null)) {
+    statusEl.textContent = "Enter a value, or tick “Clear this field”.";
+    statusEl.className = "live-note err";
+    return;
+  }
+  // No PIN prompt on submit: use the PIN entered at the gate.
+  var pin = gatePin();
+  if (!pin) {
+    statusEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate.";
+    statusEl.className = "live-note err";
+    return;
+  }
+  var sendValue = (col.kind === "relation") ? (clear ? "" : [value]) : value;
+  var props = {}; props[PROP_NAME[col.key]] = sendValue;
+  var applyBtn = document.getElementById('bulkApply');
+  applyBtn.disabled = true;
+  var done = 0, failed = [];
+  for (var j = 0; j < ids.length; j++) {
+    statusEl.textContent = "Updating " + (j + 1) + " of " + ids.length + "…";
+    statusEl.className = "live-note";
+    try {
+      await workerCall("updateContent", { rowId: ids[j], properties: props }, pin);
+      done++;
+      delete selected[ids[j]];
+    } catch (e) {
+      failed.push({ id: ids[j], error: e.message });
+    }
+  }
+  applyBtn.disabled = false;
+  await loadAll(); // refresh from Notion; selection now holds only the failed rows
+  if (!failed.length) {
+    statusEl.textContent = "Updated " + done + " row" + (done === 1 ? "" : "s") + " — " + col.label + (clear ? " cleared." : " set.");
+    statusEl.className = "live-note";
+  } else {
+    statusEl.textContent = "Updated " + done + " of " + ids.length + " rows. Failed: " +
+      failed.map(function (f) { return (rowNames[f.id] || f.id) + " (" + f.error + ")"; }).join("; ");
+    statusEl.className = "live-note err";
+  }
+  render();
+}
+
+// --- init -----------------------------------------------------------------------
+buildBulkFieldOptions();
+document.getElementById('fltText').addEventListener('input', render);
+document.getElementById('fltHub').addEventListener('change', render);
+document.getElementById('fltRun').addEventListener('change', render);
+document.getElementById('fltClear').addEventListener('click', function () {
+  document.getElementById('fltText').value = "";
+  document.getElementById('fltHub').value = "";
+  document.getElementById('fltRun').value = "";
+  render();
+});
+document.getElementById('bulkField').addEventListener('change', renderBulkValueInput);
+document.getElementById('bulkClear').addEventListener('change', function () {
+  var dis = document.getElementById('bulkClear').checked;
+  VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = dis; });
+});
+document.getElementById('bulkApply').addEventListener('click', applyBulk);
+document.getElementById('bulkClearSel').addEventListener('click', function () {
+  selected = {};
+  render();
+});
+document.getElementById('pinUnlock').addEventListener('click', function () {
+  tryUnlock(document.getElementById('pinInput').value);
+});
+document.getElementById('pinInput').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') tryUnlock(this.value);
+});
 </script>
 <script>
 // Version bar: version = when GitHub Pages published this file (Last-Modified). See docs/page-versioning.md.
