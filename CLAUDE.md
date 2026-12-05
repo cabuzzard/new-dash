@@ -145,12 +145,53 @@ consulting the MD. Anytime code is working in this repo, check all worker
 calls and make sure each one carries an MD check. A call without one is not
 done.
 
+## How to return an approval
+
+When a Notion write (or any write) needs Evan's approval, do not ask "do you
+want me to draft it?" — present the draft itself, spelled out exactly, so he
+can approve or edit it in one step. An approval that does not show the exact
+values is not an approval.
+
+For each write, show:
+
+1. **Record:** the exact Notion record — hub, database, record name.
+2. **Field:** the exact Notion property name.
+3. **New value:** the exact text that will be entered, word for word.
+4. **Replaces:** the current value in that field, so he can see what changes.
+   If the field is blank, say so.
+5. **After approval:** what happens next (write to Notion, verify by read-back,
+   regenerate the kit file from Notion).
+
+Format it as a block, one field per block:
+
+```
+Record: [hub] Research record — [record name]
+Field: [Notion property name]
+New value:
+[exact value, word for word]
+Replaces:
+[current value, or "blank"]
+```
+
+Rules:
+
+- Never present an approval without the exact values. "The mapping needs
+  approval" is not an approval — the mapping itself, spelled out, is.
+- Never ask permission to draft. Draft it, show it, let him approve or edit.
+- One block per field. If several fields, list each separately.
+- If a value is blank or unknown, say so explicitly. Never invent a value to
+  fill a gap.
+- If the write depends on an unresolved question (for example, a Keywords
+  contradiction), say so in one line — but still show the exact values.
+
 ## Rules — do not break these
 
 - Every worker call carries an MD check (see above). A call without one is
   unfinished — add the check before anything else.
 - No value is written to Notion until Evan approves that row. A schema
   extension must be recorded first (step 6 above).
+- Approvals show the exact fields and values (see "How to return an
+  approval"). Never ask permission to draft — show the draft.
 - Blank stays blank. If a field has no source, it stays blank — never invent
   a value.
 - Nothing posts, publishes, or sends.
