@@ -253,6 +253,7 @@
       <select id="bulkHubSel" style="display:none"></select>
       <select id="bulkRunSel" style="display:none"></select>
       <select id="bulkParentSel" style="display:none"></select>
+      <select id="bulkStyleSel" style="display:none"></select>
       <input id="bulkOptInput" type="text" list="bulkOpts" style="display:none" placeholder="Pick or type a value">
       <datalist id="bulkOpts"></datalist>
       <label><input id="bulkClear" type="checkbox"> Clear this field</label>
@@ -309,6 +310,10 @@
         <label for="writeType">Post type</label>
         <select id="writeType"></select>
       </div>
+      <div class="field">
+        <label for="writeStyle">Writing style</label>
+        <select id="writeStyle"></select>
+      </div>
       <div class="write-mode">
         <button id="writeModeWrite" class="active">Write</button>
         <button id="writeModeRepurpose">Repurpose</button>
@@ -360,9 +365,12 @@
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
 var PIN_KEY = "newDashPin";
 
-// The 18 content columns. kind drives the bulk-edit input and the sort.
+// The 19 content columns. kind drives the bulk-edit input and the sort.
 // rel: which list supplies the names for a relation column.
 // opts: which getContent option list supplies a select column.
+// Style is the last column: it is a relation to the Styles DB (a writing
+// style, independent of Type). Type is NOT a table column — it lives in
+// the Add-new modal and the Write modal only.
 var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
@@ -381,7 +389,8 @@ var COLUMNS = [
   { key: "ctaLink", label: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
-  { key: "deadline", label: "Deadline", kind: "date" }
+  { key: "deadline", label: "Deadline", kind: "date" },
+  { key: "style", label: "Style", kind: "relation", rel: "styles" }
 ];
 var PROP_NAME = {
   name: "Name", hub: "Hub", run: "Run", audience: "Audience",
@@ -389,13 +398,15 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do"
+  assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do",
+  style: "Style"
 };
-var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkOptInput"];
+var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkOptInput"];
 
-// The 19 content fields for the Add-new modal, in Notion property order.
+// The 20 content fields for the Add-new modal, in Notion property order.
 // kind drives the input; rel/opts drive the datalist (same names as COLUMNS).
 // Type is the 19th field — it is a relation to the Type DB, not a table column.
+// Style is the 20th — a relation to the Styles DB, independent of Type.
 var MODAL_FIELDS = [
   { key: "name", label: "Name", prop: "Name", kind: "text", required: true },
   { key: "status", label: "Status", prop: "Status", kind: "select", opts: "statusOptions" },
@@ -415,10 +426,11 @@ var MODAL_FIELDS = [
   { key: "assetType", label: "Asset Type", prop: "Asset Type", kind: "select", opts: "assetTypeOptions" },
   { key: "deadline", label: "Deadline", prop: "Deadline", kind: "date" },
   { key: "toDo", label: "To Do", prop: "To Do", kind: "longtext" },
-  { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" }
+  { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" },
+  { key: "style", label: "Style", prop: "Style", kind: "relation", rel: "styles" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {};
+var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -495,6 +507,11 @@ async function loadAll() {
       typeNames = {}; typeRows = {};
       (types.types || []).forEach(function (t) { typeNames[t.id] = t.name; typeRows[t.id] = t; });
     } catch (e) { typeNames = {}; typeRows = {}; } // older worker without getTypes: Type picker stays empty
+    try {
+      var styles = await workerCall("getStyles", {});
+      styleNames = {}; styleRows = {};
+      (styles.styles || []).forEach(function (s) { styleNames[s.id] = s.name; styleRows[s.id] = s; });
+    } catch (e) { styleNames = {}; styleRows = {}; } // older worker without getStyles: Style pickers stay empty
     buildFilterOptions();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
@@ -536,6 +553,7 @@ function displayValue(row, col) {
   if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
   if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
   if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
+  if (col.key === "style") return (row.style || []).map(function (id) { return styleNames[id] || id; }).join(", ");
   return row[col.key] || "";
 }
 
@@ -555,9 +573,17 @@ function currentFiltered() {
       if (String(displayValue(row, whereCol)).toLowerCase().indexOf(whereText) === -1) return false;
     }
     if (!q) return true;
-    return COLUMNS.some(function (col) {
+    if (COLUMNS.some(function (col) {
       return String(displayValue(row, col)).toLowerCase().indexOf(q) !== -1;
-    });
+    })) return true;
+    // Type and Style are not table columns for every purpose here — Type
+    // has no column at all — so also match on their resolved NAMES: a
+    // search for "short video" finds that type's rows, and "wordle"
+    // finds the rows carrying that writing style.
+    var typeName = (row.type && row.type[0] && typeNames[row.type[0]]) || "";
+    if (typeName.toLowerCase().indexOf(q) !== -1) return true;
+    var styleName = (row.style && row.style[0] && styleNames[row.style[0]]) || "";
+    return styleName.toLowerCase().indexOf(q) !== -1;
   });
 }
 
@@ -895,6 +921,10 @@ function renderBulkValueInput() {
     var ps = document.getElementById('bulkParentSel');
     ps.innerHTML = allRows.map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
     ps.style.display = "";
+  } else if (col.kind === "relation" && col.rel === "styles") {
+    var ss = document.getElementById('bulkStyleSel');
+    ss.innerHTML = Object.keys(styleNames).map(function (id) { return '<option value="' + id + '">' + esc(styleNames[id]) + '</option>'; }).join('');
+    ss.style.display = "";
   } else if (col.kind === "select") {
     var opts = col.opts === "assetTypeOptions" ? assetTypeOptions : statusOptions;
     document.getElementById('bulkOpts').innerHTML = opts.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('');
@@ -916,6 +946,7 @@ function readBulkValue(col) {
   if (col.kind === "relation") {
     if (col.rel === "hubs") return document.getElementById('bulkHubSel').value;
     if (col.rel === "runs") return document.getElementById('bulkRunSel').value;
+    if (col.rel === "styles") return document.getElementById('bulkStyleSel').value;
     return document.getElementById('bulkParentSel').value;
   }
   if (col.kind === "select") return document.getElementById('bulkOptInput').value;
@@ -1216,9 +1247,11 @@ function addAcField(key) {
 // The modal's select/relation fields (plus Audience) autocomplete from the
 // live values. Typing filters the dropdown; picking a match fills the field.
 // When the typed value matches nothing, an "Add new: <value>" row appears
-// (Hub/Run/Type/Status/Asset Type only) — picking it flags the field as new
-// (shown with a + New badge) and the worker creates that value as part of
-// the same createContent call. Parent Asset has no add-new: a non-matching
+// (Hub/Run/Type/Style/Status/Asset Type only) — picking it flags the field
+// as new (shown with a + New badge) and the worker creates that value as
+// part of the same createContent call — except Style, whose flagged-new
+// name is created first through the createStyle action (styles have their
+// own database and their own create route). Parent Asset has no add-new: a non-matching
 // value is left blank with a note. Audience is suggestions only.
 var addNewFlags = {}; // modal field key -> true when the value is flagged new
 var acNewValue = {}; // modal field key -> the flagged-new value
@@ -1232,6 +1265,7 @@ function addAcList(f) {
     if (f.rel === "runs") return Object.keys(runNames).map(function (id) { return runNames[id]; });
     if (f.rel === "content") return allRows.map(function (r) { return r.name; });
     if (f.rel === "types") return Object.keys(typeNames).map(function (id) { return typeNames[id]; });
+    if (f.rel === "styles") return Object.keys(styleNames).map(function (id) { return styleNames[id]; });
   }
   if (f.key === "audience") {
     var seen = {};
@@ -1244,8 +1278,8 @@ function addAcList(f) {
   return null;
 }
 function addAcAllowNew(f) {
-  // Hub, Run, Type, Status, Asset Type can be created; Parent Asset and
-  // Audience cannot (a stray parent row helps nobody; Audience is free text).
+  // Hub, Run, Type, Style, Status, Asset Type can be created; Parent Asset
+  // and Audience cannot (a stray parent row helps nobody; Audience is free text).
   if (f.kind === "select") return true;
   if (f.kind === "relation") return f.rel !== "content";
   return false;
@@ -1457,7 +1491,23 @@ async function submitAdd() {
   btn.disabled = true;
   errEl.textContent = "Adding…";
   try {
-    var res = await workerCall("createContent", { properties: props, createNew: form.createNew }, pin);
+    // A Style flagged as new is created FIRST through the createStyle
+    // action (styles live in their own database with their own create
+    // route — the worker's createContent does not create styles), and the
+    // new row then carries the style by id. An existing Style stays in
+    // props and the worker resolves it by name, like Type.
+    var styleIdToPass = null;
+    var extraCreated = [];
+    if (props.Style && form.createNew.Style) {
+      var sc = await workerCall("createStyle", { name: props.Style }, pin);
+      styleIdToPass = sc.id;
+      if (sc.created) extraCreated.push("Style “" + (sc.name || props.Style) + "”");
+      delete props.Style;
+      delete form.createNew.Style;
+    }
+    var callBody = { properties: props, createNew: form.createNew };
+    if (styleIdToPass) callBody.styleId = styleIdToPass;
+    var res = await workerCall("createContent", callBody, pin);
     newRowId = res.rowId;
     closeAddModal();
     MODAL_FIELDS.forEach(function (f) {
@@ -1469,8 +1519,9 @@ async function submitAdd() {
     updateAddSubmitLabel();
     resetAcFlags();
     await loadAll();
-    var createdNote = (res.created && Object.keys(res.created).length)
-      ? " — also created: " + Object.keys(res.created).map(function (k) { return k + " “" + res.created[k] + "”"; }).join(", ")
+    var createdParts = (res.created ? Object.keys(res.created).map(function (k) { return k + " “" + res.created[k] + "”"; }) : []).concat(extraCreated);
+    var createdNote = createdParts.length
+      ? " — also created: " + createdParts.join(", ")
       : "";
     if (guidance) {
       // Create & write: hand the new row to the Write modal in Write mode
@@ -1557,6 +1608,7 @@ function revealRow(id) {
 var writeRowId = null;
 var writeMode = "write"; // "write" | "repurpose"
 var writeTypeId = null; // picked Type row id
+var writeStyleId = ""; // picked Style row id ("" = no style); pre-picked from the row's saved Style
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
 var writeImageUrl = null; // R2 URL of the generated post image, or null
@@ -1572,7 +1624,7 @@ function writeFieldKind(prop) {
 function writeEssentialFor(typeId) {
   var t = typeRows[typeId];
   if (!t || !t.contentFields) return [];
-  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
+  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Style": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
   return t.contentFields.filter(function (f) { return !skip[f]; });
 }
 function renderWriteEssential() {
@@ -1668,7 +1720,7 @@ function postViewValue(row, prop) {
   for (var i = 0; i < MODAL_FIELDS.length; i++) if (MODAL_FIELDS[i].prop === prop) f = MODAL_FIELDS[i];
   if (!f) return "";
   if (f.kind === "relation") {
-    var names = f.rel === "hubs" ? hubNames : f.rel === "runs" ? runNames : f.rel === "types" ? typeNames : rowNames;
+    var names = f.rel === "hubs" ? hubNames : f.rel === "runs" ? runNames : f.rel === "types" ? typeNames : f.rel === "styles" ? styleNames : rowNames;
     return (row[f.key] || []).map(function (id) { return names[id] || id; }).join(", ");
   }
   return row[f.key] == null ? "" : String(row[f.key]);
@@ -1803,6 +1855,18 @@ function openWriteModal(rowId) {
   var current = (row.type && row.type[0]) || "";
   writeTypeId = (current && typeRows[current]) ? current : "";
   sel.value = writeTypeId;
+  // The Style picker sits beside the Type picker: it opens on the row's
+  // saved Style ("" = no style). Changing it only re-points the pick —
+  // the style's rules join the NEXT Generate, and Save carries it to the
+  // row (or onto the new row, in Repurpose).
+  var ssel = document.getElementById('writeStyle');
+  var sids = Object.keys(styleRows);
+  ssel.innerHTML = '<option value="">— no style —</option>' + sids.map(function (id) {
+    return '<option value="' + id + '">' + esc(styleRows[id].name) + '</option>';
+  }).join('');
+  var curStyle = (row.style && row.style[0]) || "";
+  writeStyleId = (curStyle && styleRows[curStyle]) ? curStyle : "";
+  ssel.value = writeStyleId;
   writeEssential = writeEssentialFor(writeTypeId);
   renderWriteEssential();
   renderWriteDraft();
@@ -1819,6 +1883,7 @@ function closeWriteModal() {
   writeRowId = null;
   writeDraft = null;
   writeImageUrl = null;
+  writeStyleId = "";
 }
 function onWriteTypeChange() {
   writeTypeId = document.getElementById('writeType').value || null;
@@ -1829,6 +1894,11 @@ function onWriteTypeChange() {
   renderWriteEssential();
   renderWriteDraft();
   updateWriteGenerate();
+}
+function onWriteStyleChange() {
+  // Style only steers the writer's rules and the save — no draft reset
+  // (unlike a Type change, which changes the fields themselves).
+  writeStyleId = document.getElementById('writeStyle').value || "";
 }
 function readWriteDraft() {
   var fields = {};
@@ -1851,7 +1921,9 @@ async function generateWrite() {
   btn.disabled = true;
   errEl.textContent = "Writing…";
   try {
-    var res = await workerCall("writeRow", { rowId: writeRowId, type: writeTypeId, mode: writeMode, prompt: prompt }, pin);
+    var wbody = { rowId: writeRowId, type: writeTypeId, mode: writeMode, prompt: prompt };
+    if (writeStyleId) wbody.styleId = writeStyleId; // omitted when no style is picked
+    var res = await workerCall("writeRow", wbody, pin);
     writeDraft = res.fields;
     writeEssential = res.essentialFields || writeEssential;
     writeImageUrl = null; // a fresh draft drops any image made for the old one
@@ -1880,6 +1952,7 @@ async function saveWrite() {
   try {
     var payload = { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields };
     if (writeImageUrl) payload.imageUrl = writeImageUrl; // omitted entirely when no image was generated
+    if (writeStyleId) payload.styleId = writeStyleId; // the picked style saves onto the row (or the new row, in Repurpose)
     var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
     closeWriteModal();
@@ -1999,6 +2072,7 @@ document.getElementById('addModal').addEventListener('click', function (e) {
   if (e.target === this) closeAddModal();
 });
 document.getElementById('writeType').addEventListener('change', onWriteTypeChange);
+document.getElementById('writeStyle').addEventListener('change', onWriteStyleChange);
 document.getElementById('writeTabBtnWrite').addEventListener('click', function () { setWriteTab("write"); });
 document.getElementById('writeTabBtnPost').addEventListener('click', function () { setWriteTab("post"); });
 document.getElementById('writeModeWrite').addEventListener('click', function () { setWriteMode("write"); });
