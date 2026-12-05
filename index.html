@@ -63,6 +63,11 @@
   table.out td { max-width: 280px; white-space: nowrap; overflow: hidden; }
   table.out td.missing { color: #8a978d; }
   table.out tr.sel { background: #1e2b1f; }
+  table.out tr.grp td {
+    background: #1a211c; color: #7fb98a; font-weight: 600; cursor: pointer;
+    max-width: none; user-select: none;
+  }
+  table.out tr.grp td:hover { background: #22301f; }
 </style>
 </head>
 <body>
@@ -84,7 +89,7 @@
   <div id="verNew" onclick="verUpdate()" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#f6ad55;color:#1a1a1a;font-size:12px;cursor:pointer;">⬆ A newer version of this page is out — tap to update</div>
 
   <h1>all output</h1>
-  <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Read-only until you apply a bulk edit — that writes back to Notion.</p>
+  <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Sorting groups rows under each value — click a group header to expand it. Ctrl+click adds another sort level, Alt+click removes one. Read-only until you apply a bulk edit — that writes back to Notion.</p>
   <div id="outStatus" class="live-note">Loading content…</div>
 
   <div class="filters">
@@ -92,6 +97,8 @@
     <select id="fltHub"><option value="">All hubs</option></select>
     <select id="fltRun"><option value="">All runs</option></select>
     <button id="fltClear" class="ghost">Clear filters</button>
+    <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
+    <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
   </div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
 
@@ -164,7 +171,9 @@ var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel",
 
 var allRows = [], hubNames = {}, runNames = {}, rowNames = {};
 var assetTypeOptions = [], statusOptions = [];
-var sortKey = "deadline", sortDir = 1;
+var sortLevels = [{ key: "deadline", dir: 1 }]; // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
+var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
+var groupPaths = []; // render-time index -> group path; rebuilt on every render
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
 var filtered = [];
 
@@ -277,23 +286,55 @@ function currentFiltered() {
   });
 }
 
-function compareRows(a, b) {
-  var col = null;
-  for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === sortKey) col = COLUMNS[i];
-  if (!col) col = COLUMNS[0];
+function columnByKey(key) {
+  for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === key) return COLUMNS[i];
+  return COLUMNS[0];
+}
+
+function compareLevel(a, b, level) {
+  var col = columnByKey(level.key);
   var va = displayValue(a, col), vb = displayValue(b, col);
   var ea = va === "", eb = vb === "";
   if (ea && eb) return 0;
   if (ea) return 1; // empties always last, either direction
   if (eb) return -1;
-  if (col.kind === "date") return (new Date(va) - new Date(vb)) * sortDir;
-  return String(va).localeCompare(String(vb)) * sortDir;
+  if (col.kind === "date") return (new Date(va) - new Date(vb)) * level.dir;
+  return String(va).localeCompare(String(vb)) * level.dir;
 }
 
-function sortBy(key) {
-  if (sortKey === key) sortDir = -sortDir;
-  else { sortKey = key; sortDir = 1; }
+function compareRows(a, b) {
+  for (var i = 0; i < sortLevels.length; i++) {
+    var c = compareLevel(a, b, sortLevels[i]);
+    if (c !== 0) return c;
+  }
+  return 0; // no levels (or all equal) — Array.sort is stable, so original order stands
+}
+
+// Plain click: sort by this column alone (replacing the sort); same column toggles direction.
+// Ctrl+click (Cmd+click on Mac): add this column as another sort level, or toggle its direction if already one.
+// Alt+click: remove this column from the sort levels.
+function sortBy(key, ev) {
+  ev = ev || {};
+  if (ev.altKey) {
+    sortLevels = sortLevels.filter(function (l) { return l.key !== key; });
+  } else if (ev.ctrlKey || ev.metaKey) {
+    var found = false;
+    for (var i = 0; i < sortLevels.length; i++) {
+      if (sortLevels[i].key === key) { sortLevels[i].dir = -sortLevels[i].dir; found = true; }
+    }
+    if (!found) sortLevels.push({ key: key, dir: 1 });
+  } else {
+    if (sortLevels.length === 1 && sortLevels[0].key === key) sortLevels[0].dir = -sortLevels[0].dir;
+    else sortLevels = [{ key: key, dir: 1 }];
+  }
   render();
+}
+
+function sortIndicator(col) {
+  for (var i = 0; i < sortLevels.length; i++) {
+    if (sortLevels[i].key === col.key) return " " + (i + 1) + " " + (sortLevels[i].dir === 1 ? "▲" : "▼");
+  }
+  return "";
 }
 
 function cellHtml(row, col) {
@@ -312,23 +353,104 @@ function renderHeader() {
   var allChecked = filtered.length > 0 && filtered.every(function (r) { return selected[r.id]; });
   var html = '<th><input type="checkbox" onchange="toggleAll(this.checked)"' + (allChecked ? ' checked' : '') + '></th>';
   html += COLUMNS.map(function (col) {
-    var ind = col.key === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "";
-    return '<th onclick="sortBy(\'' + col.key + '\')">' + esc(col.label) + ind + '</th>';
+    return '<th onclick="sortBy(\'' + col.key + '\', event)">' + esc(col.label) + sortIndicator(col) + '</th>';
   }).join('');
   document.getElementById('outHead').innerHTML = html;
+}
+
+// --- dynamic headers (grouping) ----------------------------------------------
+// Rows are already sorted by every sort level, so equal level-values are
+// contiguous. Grouping chunks the sorted list by the level values, nested:
+// with levels [Hub, Status], top groups are Hub values, each holding
+// Status sub-groups. Groups start collapsed; state is keyed by the group
+// path (the level values as JSON), so it survives filtering and re-sorting.
+function buildGroups(rows, depth, pathValues) {
+  var groups = [], map = Object.create(null);
+  rows.forEach(function (row) {
+    var col = columnByKey(sortLevels[depth].key);
+    var v = displayValue(row, col);
+    var g = map[v];
+    if (!g) {
+      g = { value: v, col: col, depth: depth, rows: [], children: null, path: pathValues.concat([v]) };
+      map[v] = g;
+      groups.push(g);
+    }
+    g.rows.push(row);
+  });
+  if (depth < sortLevels.length - 1) {
+    groups.forEach(function (g) { g.children = buildGroups(g.rows, depth + 1, g.path); });
+  }
+  return groups;
+}
+
+function groupRowHtml(group) {
+  var idx = groupPaths.length;
+  groupPaths.push(JSON.stringify(group.path));
+  var expanded = !!expandedGroups[JSON.stringify(group.path)];
+  var arrow = expanded ? "▾" : "▸";
+  var label = group.value === "" ? "— (empty)" : group.value;
+  var n = group.rows.length;
+  var text = arrow + " " + group.col.label + ": " + label + " — " + n + " row" + (n === 1 ? "" : "s");
+  var indent = 10 + group.depth * 24;
+  return '<tr class="grp"><td colspan="18" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + '</td></tr>';
+}
+
+function renderGroups(groups) {
+  var out = [];
+  groups.forEach(function (g) {
+    out.push(groupRowHtml(g));
+    if (!expandedGroups[JSON.stringify(g.path)]) return; // collapsed: rows take no space
+    if (g.children) out.push.apply(out, renderGroups(g.children));
+    else g.rows.forEach(function (row) { out.push(rowHtml(row)); });
+  });
+  return out;
+}
+
+function toggleGroup(idx) {
+  var path = groupPaths[idx];
+  if (!path) return;
+  if (expandedGroups[path]) delete expandedGroups[path]; else expandedGroups[path] = true;
+  render();
+}
+
+function allGroupPaths(groups) {
+  var out = [];
+  groups.forEach(function (g) {
+    out.push(JSON.stringify(g.path));
+    if (g.children) out.push.apply(out, allGroupPaths(g.children));
+  });
+  return out;
+}
+
+function expandAll() {
+  if (!sortLevels.length) return;
+  allGroupPaths(buildGroups(filtered, 0, [])).forEach(function (p) { expandedGroups[p] = true; });
+  render();
+}
+
+function collapseAll() {
+  expandedGroups = {};
+  render();
+}
+
+function rowHtml(row) {
+  var tds = COLUMNS.map(function (col) { return '<td>' + cellHtml(row, col) + '</td>'; }).join('');
+  var checked = selected[row.id] ? ' checked' : '';
+  var cls = selected[row.id] ? ' class="sel"' : '';
+  return '<tr' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
 }
 
 function render() {
   filtered = currentFiltered();
   filtered.sort(compareRows);
   renderHeader();
+  groupPaths = [];
   var body = document.getElementById('outBody');
-  body.innerHTML = filtered.map(function (row) {
-    var tds = COLUMNS.map(function (col) { return '<td>' + cellHtml(row, col) + '</td>'; }).join('');
-    var checked = selected[row.id] ? ' checked' : '';
-    var cls = selected[row.id] ? ' class="sel"' : '';
-    return '<tr' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
-  }).join('');
+  if (sortLevels.length === 0) {
+    body.innerHTML = filtered.map(rowHtml).join('');
+  } else {
+    body.innerHTML = renderGroups(buildGroups(filtered, 0, [])).join('');
+  }
   document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
@@ -463,6 +585,8 @@ document.getElementById('fltClear').addEventListener('click', function () {
   document.getElementById('fltRun').value = "";
   render();
 });
+document.getElementById('grpExpand').addEventListener('click', expandAll);
+document.getElementById('grpCollapse').addEventListener('click', collapseAll);
 document.getElementById('bulkField').addEventListener('change', renderBulkValueInput);
 document.getElementById('bulkClear').addEventListener('change', function () {
   var dis = document.getElementById('bulkClear').checked;
