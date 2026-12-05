@@ -91,6 +91,32 @@
   .modal .field textarea { min-height: 64px; resize: vertical; }
   .modal .actions { display: flex; gap: 8px; margin-top: 16px; }
   .modal .err { color: #f6ad55; font-size: 14px; min-height: 20px; margin-top: 8px; }
+  /* Add-new autocomplete: dropdown under the field, + New badge in the label. */
+  .modal .field .ac-wrap { position: relative; }
+  .modal .ac-list { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 5; margin-top: 2px; max-height: 180px; overflow-y: auto; background: #222b25; border: 1px solid #2a332d; border-radius: 8px; }
+  .modal .ac-list.open { display: block; }
+  .modal .ac-item { padding: 8px 10px; font-size: 14px; color: #e8ece9; cursor: pointer; }
+  .modal .ac-item.hl, .modal .ac-item:hover { background: #2a3a2e; }
+  .modal .ac-item.ac-new { color: #7fb98a; font-weight: 600; }
+  .modal .ac-item.ac-note { color: #8a978d; cursor: default; font-style: italic; }
+  .modal .ac-new-badge { display: none; margin-left: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; color: #0f7a3a; background: #c8e6d0; border-radius: 10px; vertical-align: middle; }
+  .modal .ac-new-badge.show { display: inline-block; }
+  .modal .field input.ac-isnew { border-color: #0f7a3a; }
+  .modal .ac-note { font-size: 12px; color: #f6ad55; min-height: 0; margin-top: 3px; }
+  /* Name cells open the Write/Repurpose modal. */
+  table.out td a.name-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
+  table.out td a.name-link:hover { text-decoration: underline; }
+  /* Write/Repurpose modal. */
+  .modal .field select {
+    width: 100%; font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .write-mode { display: flex; gap: 8px; margin-bottom: 12px; }
+  .write-mode button { flex: 1; padding: 8px; border: 1px solid #2a332d; background: #141a15; color: #e8ece9; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
+  .write-mode button.active { background: #0f7a3a; border-color: #0f7a3a; color: #fff; }
+  .write-essential { font-size: 13px; color: #b9c4bb; margin-bottom: 12px; }
+  .write-essential b { color: #e8ece9; }
+  .modal .field textarea#writePrompt { min-height: 80px; }
   table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
   table.out th, table.out td {
     text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
@@ -205,6 +231,34 @@
       </div>
     </div>
   </div>
+
+  <div id="writeModal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-label="Write or repurpose this row">
+      <h2 id="writeTitle">Write this row</h2>
+      <p class="sub" id="writeSub"></p>
+      <div class="field">
+        <label for="writeType">Post type</label>
+        <select id="writeType"></select>
+      </div>
+      <div class="write-mode">
+        <button id="writeModeWrite" class="active">Write</button>
+        <button id="writeModeRepurpose">Repurpose</button>
+      </div>
+      <p class="sub" id="writeModeNote"></p>
+      <div class="write-essential" id="writeEssential"></div>
+      <div class="field">
+        <label for="writePrompt">Your prompt <span class="req">*</span></label>
+        <textarea id="writePrompt" rows="4" placeholder="The angle, the key message, the voice, what to emphasize — guide the writer."></textarea>
+      </div>
+      <div id="writeDraft"></div>
+      <div id="writeErr" class="err"></div>
+      <div class="actions">
+        <button id="writeGenerate" disabled>Write</button>
+        <button id="writeSave" style="display:none">Save to Notion</button>
+        <button id="writeCancel" class="ghost">Cancel</button>
+      </div>
+    </div>
+  </div>
 </main>
 <script>
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
@@ -268,7 +322,7 @@ var MODAL_FIELDS = [
   { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {};
+var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -339,10 +393,10 @@ async function loadAll() {
     rowNames = {}; allRows.forEach(function (r) { rowNames[r.id] = r.name; });
     try {
       var types = await workerCall("getTypes", {});
-      typeNames = {}; (types.types || []).forEach(function (t) { typeNames[t.id] = t.name; });
-    } catch (e) { typeNames = {}; } // older worker without getTypes: Type picker stays empty
+      typeNames = {}; typeRows = {};
+      (types.types || []).forEach(function (t) { typeNames[t.id] = t.name; typeRows[t.id] = t; });
+    } catch (e) { typeNames = {}; typeRows = {}; } // older worker without getTypes: Type picker stays empty
     buildFilterOptions();
-    fillAddDatalists();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
     status.className = "live-note";
@@ -461,6 +515,9 @@ function sortIndicator(col) {
 
 function cellHtml(row, col) {
   var v = displayValue(row, col);
+  if (col.key === "name") {
+    return v ? '<a href="#" class="name-link" onclick="openWriteModal(\'' + row.id + '\');return false;">' + esc(v) + '</a>' : '<span class="missing">—</span>';
+  }
   if (col.kind === "url") {
     return v ? '<a href="' + esc(v) + '" target="_blank" rel="noopener">' + esc(v) + '</a>' : '<span class="missing">—</span>';
   }
@@ -907,6 +964,8 @@ function buildAddForm() {
   var box = document.getElementById('addFields');
   box.innerHTML = MODAL_FIELDS.map(function (f) {
     var req = f.required ? ' <span class="req">*</span>' : '';
+    var ac = addAcList(f) !== null;
+    var badge = ac ? ' <span class="ac-new-badge" id="add_badge_' + f.key + '">+ New</span>' : '';
     var input;
     if (f.kind === "longtext") {
       input = '<textarea id="add_' + f.key + '" rows="3"></textarea>';
@@ -914,34 +973,209 @@ function buildAddForm() {
       input = '<input id="add_' + f.key + '" type="date">';
     } else if (f.kind === "url" || f.kind === "file") {
       input = '<input id="add_' + f.key + '" type="url" placeholder="https://…">';
-    } else if (f.kind === "select" || f.kind === "relation") {
-      input = '<input id="add_' + f.key + '" type="text" list="add_dl_' + f.key + '" placeholder="Pick or type a value">' +
-        '<datalist id="add_dl_' + f.key + '"></datalist>';
+    } else if (ac) {
+      input = '<div class="ac-wrap"><input id="add_' + f.key + '" type="text" placeholder="Pick or type a value" autocomplete="off">' +
+        '<div class="ac-list" id="add_ac_' + f.key + '"></div></div>' +
+        '<div class="ac-note" id="add_note_' + f.key + '"></div>';
     } else {
       input = '<input id="add_' + f.key + '" type="text">';
     }
-    return '<div class="field"><label for="add_' + f.key + '">' + esc(f.label) + req + '</label>' + input + '</div>';
+    return '<div class="field"><label for="add_' + f.key + '">' + esc(f.label) + req + badge + '</label>' + input + '</div>';
   }).join('');
+  // Wire the autocomplete inputs (input / focus / blur / keys / item picks).
+  MODAL_FIELDS.forEach(function (f) {
+    if (addAcList(f) === null) return;
+    var input = document.getElementById('add_' + f.key);
+    var boxEl = document.getElementById('add_ac_' + f.key);
+    if (!input) return;
+    input.addEventListener('input', function () { onAcInput(f); });
+    input.addEventListener('focus', function () { renderAcList(f); });
+    input.addEventListener('blur', function () { setTimeout(function () { closeAcList(f.key); }, 150); });
+    input.addEventListener('keydown', function (e) { onAcKey(f, e); });
+    if (boxEl) {
+      boxEl.addEventListener('mousedown', function (e) { acItemDown(f, e); });
+      boxEl.addEventListener('touchstart', function (e) { e.preventDefault(); acItemDown(f, e); }, { passive: false });
+    }
+  });
 }
 
-function fillAddDatalists() {
-  var lists = {
-    status: statusOptions,
-    assetType: assetTypeOptions,
-    hub: Object.keys(hubNames).map(function (id) { return hubNames[id]; }),
-    run: Object.keys(runNames).map(function (id) { return runNames[id]; }),
-    parentAsset: allRows.map(function (r) { return r.name; }),
-    type: Object.keys(typeNames).map(function (id) { return typeNames[id]; })
-  };
-  Object.keys(lists).forEach(function (key) {
-    var dl = document.getElementById('add_dl_' + key);
-    if (!dl) return;
-    dl.innerHTML = lists[key].map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
+function addAcField(key) {
+  for (var i = 0; i < MODAL_FIELDS.length; i++) if (MODAL_FIELDS[i].key === key) return MODAL_FIELDS[i];
+  return null;
+}
+
+// --- add-new autocomplete ---------------------------------------------------
+// The modal's select/relation fields (plus Audience) autocomplete from the
+// live values. Typing filters the dropdown; picking a match fills the field.
+// When the typed value matches nothing, an "Add new: <value>" row appears
+// (Hub/Run/Type/Status/Asset Type only) — picking it flags the field as new
+// (shown with a + New badge) and the worker creates that value as part of
+// the same createContent call. Parent Asset has no add-new: a non-matching
+// value is left blank with a note. Audience is suggestions only.
+var addNewFlags = {}; // modal field key -> true when the value is flagged new
+var acNewValue = {}; // modal field key -> the flagged-new value
+var acHi = {}; // modal field key -> highlighted dropdown index (-1 = none)
+var acOpenKey = null; // which field's dropdown is open, if any
+
+function addAcList(f) {
+  if (f.kind === "select") return f.opts === "statusOptions" ? statusOptions : assetTypeOptions;
+  if (f.kind === "relation") {
+    if (f.rel === "hubs") return Object.keys(hubNames).map(function (id) { return hubNames[id]; });
+    if (f.rel === "runs") return Object.keys(runNames).map(function (id) { return runNames[id]; });
+    if (f.rel === "content") return allRows.map(function (r) { return r.name; });
+    if (f.rel === "types") return Object.keys(typeNames).map(function (id) { return typeNames[id]; });
+  }
+  if (f.key === "audience") {
+    var seen = {};
+    return allRows.map(function (r) { return r.audience || ""; }).filter(function (v) {
+      if (!v || seen[v]) return false;
+      seen[v] = true;
+      return true;
+    });
+  }
+  return null;
+}
+function addAcAllowNew(f) {
+  // Hub, Run, Type, Status, Asset Type can be created; Parent Asset and
+  // Audience cannot (a stray parent row helps nobody; Audience is free text).
+  if (f.kind === "select") return true;
+  if (f.kind === "relation") return f.rel !== "content";
+  return false;
+}
+function addAcIsParent(f) { return f.kind === "relation" && f.rel === "content"; }
+
+function acMatches(f, text) {
+  var list = addAcList(f) || [];
+  var q = (text || "").trim().toLowerCase();
+  if (!q) return list.slice(0, 8);
+  return list.filter(function (v) { return String(v).toLowerCase().indexOf(q) !== -1; }).slice(0, 8);
+}
+function acExact(f, text) {
+  var list = addAcList(f) || [];
+  var q = (text || "").trim().toLowerCase();
+  if (!q) return false;
+  return list.some(function (v) { return String(v).toLowerCase() === q; });
+}
+// The dropdown items in display order for the current input text:
+// matching existing values, then the Add-new row when the typed value
+// matches nothing and the field allows it.
+function acItems(f) {
+  var input = document.getElementById('add_' + f.key);
+  var text = input ? (input.value || "") : "";
+  var items = acMatches(f, text).map(function (v) { return { value: v, isNew: false }; });
+  var typed = text.trim();
+  if (typed && !acExact(f, text) && addAcAllowNew(f)) items.push({ value: typed, isNew: true });
+  return items;
+}
+function renderAcList(f) {
+  var box = document.getElementById('add_ac_' + f.key);
+  if (!box) return;
+  var items = acItems(f);
+  var html = items.map(function (it, i) {
+    if (it.isNew) return '<div class="ac-item ac-new' + (acHi[f.key] === i ? ' hl' : '') + '" data-idx="' + i + '">+ Add new: ' + esc(it.value) + '</div>';
+    return '<div class="ac-item' + (acHi[f.key] === i ? ' hl' : '') + '" data-idx="' + i + '">' + esc(it.value) + '</div>';
+  }).join('');
+  var input = document.getElementById('add_' + f.key);
+  var typed = input ? (input.value || "").trim() : "";
+  if (addAcIsParent(f) && typed && !acExact(f, typed) && !items.length) {
+    html += '<div class="ac-item ac-note">No match — pick an existing row</div>';
+  }
+  box.innerHTML = html;
+  box.classList.add('open');
+  acOpenKey = f.key;
+  var note = document.getElementById('add_note_' + f.key);
+  if (note) {
+    note.textContent = (addAcIsParent(f) && typed && !acExact(f, typed))
+      ? 'No match — pick an existing row; this field will be left blank.'
+      : '';
+  }
+}
+function closeAcList(key) {
+  var box = document.getElementById('add_ac_' + key);
+  if (box) box.classList.remove('open');
+  if (acOpenKey === key) acOpenKey = null;
+  acHi[key] = -1;
+}
+function setClass(el, cls, on) {
+  if (!el) return;
+  if (on) el.classList.add(cls); else el.classList.remove(cls);
+}
+function setAcNewFlag(f, isNew, value) {
+  addNewFlags[f.key] = !!isNew;
+  if (isNew) acNewValue[f.key] = value || "";
+  else acNewValue[f.key] = "";
+  setClass(document.getElementById('add_badge_' + f.key), 'show', !!isNew);
+  setClass(document.getElementById('add_' + f.key), 'ac-isnew', !!isNew);
+}
+function acPick(f, value, isNew) {
+  var input = document.getElementById('add_' + f.key);
+  if (input) input.value = value;
+  setAcNewFlag(f, isNew, value);
+  closeAcList(f.key);
+  var note = document.getElementById('add_note_' + f.key);
+  if (note) note.textContent = '';
+  if (input) input.focus();
+}
+function acPickIndex(key, i) {
+  var f = addAcField(key);
+  if (!f) return;
+  var items = acItems(f);
+  if (i < 0 || i >= items.length) return;
+  acPick(f, items[i].value, items[i].isNew);
+}
+function acItemDown(f, e) {
+  if (acOpenKey !== f.key) return;
+  var t = e.target || null;
+  var guard = 0;
+  while (t && guard < 5) {
+    var idx = (t.getAttribute && t.getAttribute('data-idx'));
+    if (idx !== null && idx !== undefined && idx !== '') { acPickIndex(f.key, parseInt(idx, 10)); return; }
+    if (t === e.currentTarget) return;
+    t = t.parentNode;
+    guard++;
+  }
+}
+function onAcInput(f) {
+  var input = document.getElementById('add_' + f.key);
+  var text = (input ? input.value : "") || "";
+  // Editing away from a flagged-new value clears the flag.
+  if (addNewFlags[f.key] && text.trim().toLowerCase() !== (acNewValue[f.key] || "").toLowerCase()) {
+    setAcNewFlag(f, false);
+  }
+  acHi[f.key] = -1;
+  renderAcList(f);
+}
+function onAcKey(f, e) {
+  var items = acItems(f);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!items.length) return;
+    var hi = (acHi[f.key] == null || acHi[f.key] < 0) ? -1 : acHi[f.key];
+    hi = (e.key === 'ArrowDown') ? Math.min(hi + 1, items.length - 1) : Math.max(hi - 1, 0);
+    acHi[f.key] = hi;
+    renderAcList(f);
+  } else if (e.key === 'Enter') {
+    var hi2 = acHi[f.key];
+    if (acOpenKey === f.key && items.length && hi2 >= 0 && hi2 < items.length) {
+      e.preventDefault();
+      acPickIndex(f.key, hi2);
+    }
+  } else if (e.key === 'Escape') {
+    closeAcList(f.key);
+  }
+}
+function resetAcFlags() {
+  MODAL_FIELDS.forEach(function (f) {
+    if (addAcList(f) === null) return;
+    setAcNewFlag(f, false);
+    var note = document.getElementById('add_note_' + f.key);
+    if (note) note.textContent = '';
+    closeAcList(f.key);
   });
 }
 
 function openAddModal() {
-  fillAddDatalists();
+  resetAcFlags();
   document.getElementById('addErr').textContent = "";
   document.getElementById('addModal').classList.add('open');
   var n = document.getElementById('add_name');
@@ -954,18 +1188,29 @@ function closeAddModal() {
 
 function readAddForm() {
   var props = {};
+  var createNew = {};
   MODAL_FIELDS.forEach(function (f) {
     var el = document.getElementById('add_' + f.key);
     if (!el) return;
     var v = (el.value || "").trim();
-    if (v !== "") props[f.prop] = v;
+    if (v === "") return;
+    // Parent Asset with no match is left blank (no stray parent rows) —
+    // the note under the field says so.
+    if (addAcIsParent(f) && !acExact(f, v)) {
+      var note = document.getElementById('add_note_' + f.key);
+      if (note) note.textContent = 'No match — pick an existing row; this field will be left blank.';
+      return;
+    }
+    props[f.prop] = v;
+    if (addNewFlags[f.key]) createNew[f.prop] = true;
   });
-  return props;
+  return { props: props, createNew: createNew };
 }
 
 async function submitAdd() {
   var errEl = document.getElementById('addErr');
-  var props = readAddForm();
+  var form = readAddForm();
+  var props = form.props;
   if (!props.Name) {
     errEl.textContent = "Name is required — give the row a title.";
     var n = document.getElementById('add_name');
@@ -982,18 +1227,26 @@ async function submitAdd() {
   btn.disabled = true;
   errEl.textContent = "Adding…";
   try {
-    var res = await workerCall("createContent", { properties: props }, pin);
+    var res = await workerCall("createContent", { properties: props, createNew: form.createNew }, pin);
     newRowId = res.rowId;
     closeAddModal();
     MODAL_FIELDS.forEach(function (f) {
       var el = document.getElementById('add_' + f.key);
       if (el) el.value = "";
     });
+    resetAcFlags();
     await loadAll();
+    var createdNote = (res.created && Object.keys(res.created).length)
+      ? " — also created: " + Object.keys(res.created).map(function (k) { return k + " “" + res.created[k] + "”"; }).join(", ")
+      : "";
     if (!revealRow(newRowId)) {
       var st = document.getElementById('outStatus');
-      st.textContent = "Created “" + (res.name || props.Name) + "” — it is hidden by the current filters; clear filters to see it.";
+      st.textContent = "Created “" + (res.name || props.Name) + "” — it is hidden by the current filters; clear filters to see it." + createdNote;
       st.className = "live-note";
+    } else if (createdNote) {
+      var st2 = document.getElementById('outStatus');
+      st2.textContent = "Created “" + (res.name || props.Name) + "”" + createdNote + ".";
+      st2.className = "live-note";
     }
   } catch (e) {
     errEl.textContent = (e.status === 403)
@@ -1027,6 +1280,181 @@ function revealRow(id) {
   return true;
 }
 
+// --- write / repurpose modal -------------------------------------------------
+// Clicking a Name cell opens this modal for that row. Evan picks a post type
+// and Write or Repurpose, then MUST type a prompt (the Write/Repurpose
+// button stays disabled until he does). The writer drafts ONLY the
+// type's writable essential fields; the draft appears as editable inputs.
+// Nothing is written to Notion until Evan clicks Save to Notion.
+// Write updates the existing row (fields + Type + Status Development).
+// Repurpose creates a new row (Name + Parent Asset + Type + Hub/Run +
+// Status Development + fields) and leaves the original untouched.
+var writeRowId = null;
+var writeMode = "write"; // "write" | "repurpose"
+var writeTypeId = null; // picked Type row id
+var writeEssential = []; // writable essential fields for the picked type
+var writeDraft = null; // the generated fields, or null before generation
+
+function writeFieldKind(prop) {
+  // Input shape for a draft field, from the Add-new modal's field kinds.
+  for (var i = 0; i < MODAL_FIELDS.length; i++) {
+    if (MODAL_FIELDS[i].prop === prop) return MODAL_FIELDS[i].kind;
+  }
+  return "text";
+}
+function writeEssentialFor(typeId) {
+  var t = typeRows[typeId];
+  if (!t || !t.contentFields) return [];
+  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
+  return t.contentFields.filter(function (f) { return !skip[f]; });
+}
+function renderWriteEssential() {
+  var box = document.getElementById('writeEssential');
+  if (!box) return;
+  if (!writeTypeId || !typeRows[writeTypeId]) {
+    box.innerHTML = "Pick a post type to see the fields this writer will fill in.";
+    return;
+  }
+  var t = typeRows[writeTypeId];
+  if (!writeEssential.length) {
+    box.innerHTML = "“" + esc(t.name) + "” has no writable fields on record — fill in its Content Fields in the Type database first.";
+    return;
+  }
+  box.innerHTML = "This writer fills in: <b>" + writeEssential.map(esc).join("</b>, <b>") + "</b>." +
+    (t.designSpec ? "<br>Design: " + esc(t.designSpec.slice(0, 200)) + (t.designSpec.length > 200 ? "…" : "") : "");
+}
+function renderWriteDraft() {
+  var box = document.getElementById('writeDraft');
+  if (!box) return;
+  if (!writeDraft) { box.innerHTML = ""; return; }
+  box.innerHTML = writeEssential.map(function (prop, i) {
+    var v = writeDraft[prop] == null ? "" : String(writeDraft[prop]);
+    var input = (writeFieldKind(prop) === "longtext")
+      ? '<textarea id="write_f_' + i + '" rows="3">' + esc(v) + '</textarea>'
+      : '<input id="write_f_' + i + '" type="text" value="' + esc(v) + '">';
+    return '<div class="field"><label for="write_f_' + i + '">' + esc(prop) + '</label>' + input + '</div>';
+  }).join('');
+}
+function updateWriteGenerate() {
+  var prompt = (document.getElementById('writePrompt').value || "").trim();
+  var btn = document.getElementById('writeGenerate');
+  btn.disabled = !(writeTypeId && prompt);
+  btn.textContent = writeMode === "repurpose" ? "Repurpose" : "Write";
+  document.getElementById('writeSave').style.display = writeDraft ? "" : "none";
+}
+function setWriteMode(mode) {
+  writeMode = mode;
+  document.getElementById('writeModeWrite').classList.toggle('active', mode === "write");
+  document.getElementById('writeModeRepurpose').classList.toggle('active', mode === "repurpose");
+  document.getElementById('writeModeNote').textContent = mode === "repurpose"
+    ? "Repurpose copies this row to a NEW row citing the original as Parent Asset. The original stays untouched."
+    : "Write fills in this existing row to a publish level of completion.";
+  updateWriteGenerate();
+}
+function openWriteModal(rowId) {
+  var row = null;
+  for (var i = 0; i < allRows.length; i++) if (allRows[i].id === rowId) row = allRows[i];
+  if (!row) return;
+  writeRowId = rowId;
+  writeMode = "write";
+  writeDraft = null;
+  document.getElementById('writeTitle').textContent = "Write: " + row.name;
+  document.getElementById('writeSub').textContent = "The idea: “" + row.name + "”. Pick a post type, tell the writer what to aim at, review the draft, then save.";
+  var sel = document.getElementById('writeType');
+  var ids = Object.keys(typeRows);
+  sel.innerHTML = '<option value="">— pick a post type —</option>' + ids.map(function (id) {
+    return '<option value="' + id + '">' + esc(typeRows[id].name) + '</option>';
+  }).join('');
+  var current = (row.type && row.type[0]) || "";
+  writeTypeId = (current && typeRows[current]) ? current : "";
+  sel.value = writeTypeId;
+  writeEssential = writeEssentialFor(writeTypeId);
+  renderWriteEssential();
+  renderWriteDraft();
+  document.getElementById('writePrompt').value = "";
+  document.getElementById('writeErr').textContent = "";
+  setWriteMode("write");
+  document.getElementById('writeModal').classList.add('open');
+  var p = document.getElementById('writePrompt');
+  if (p) p.focus();
+}
+function closeWriteModal() {
+  document.getElementById('writeModal').classList.remove('open');
+  writeRowId = null;
+  writeDraft = null;
+}
+function onWriteTypeChange() {
+  writeTypeId = document.getElementById('writeType').value || null;
+  writeEssential = writeEssentialFor(writeTypeId);
+  writeDraft = null;
+  renderWriteEssential();
+  renderWriteDraft();
+  updateWriteGenerate();
+}
+function readWriteDraft() {
+  var fields = {};
+  writeEssential.forEach(function (prop, i) {
+    var el = document.getElementById('write_f_' + i);
+    if (!el) return;
+    var v = (el.value || "").trim();
+    if (v !== "") fields[prop] = v; // blank fields are left unset
+  });
+  return fields;
+}
+async function generateWrite() {
+  var errEl = document.getElementById('writeErr');
+  var prompt = (document.getElementById('writePrompt').value || "").trim();
+  if (!writeTypeId) { errEl.textContent = "Pick a post type first."; return; }
+  if (!prompt) { errEl.textContent = "Type a prompt first — tell the writer the angle, the key message, and what to emphasize."; return; }
+  var pin = gatePin();
+  if (!pin) { errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var btn = document.getElementById('writeGenerate');
+  btn.disabled = true;
+  errEl.textContent = "Writing…";
+  try {
+    var res = await workerCall("writeRow", { rowId: writeRowId, type: writeTypeId, mode: writeMode, prompt: prompt }, pin);
+    writeDraft = res.fields;
+    writeEssential = res.essentialFields || writeEssential;
+    renderWriteDraft();
+    errEl.textContent = "Draft ready — edit anything, then Save to Notion. Or refine the prompt and run it again.";
+    updateWriteGenerate();
+  } catch (e) {
+    errEl.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    btn.disabled = false;
+    updateWriteGenerate();
+  }
+}
+async function saveWrite() {
+  var errEl = document.getElementById('writeErr');
+  if (!writeDraft) { errEl.textContent = "Run the writer first — there is no draft to save yet."; return; }
+  var fields = readWriteDraft();
+  var pin = gatePin();
+  if (!pin) { errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var btn = document.getElementById('writeSave');
+  btn.disabled = true;
+  errEl.textContent = "Saving…";
+  try {
+    var res = await workerCall("saveRow", { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields }, pin);
+    var savedId = res.rowId;
+    closeWriteModal();
+    await loadAll();
+    if (!revealRow(savedId)) {
+      var st = document.getElementById('outStatus');
+      st.textContent = "Saved “" + (res.name || "") + "” — it is hidden by the current filters; clear filters to see it.";
+      st.className = "live-note";
+    }
+  } catch (e) {
+    errEl.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 // --- init -----------------------------------------------------------------------
 loadColOrder();
 buildBulkFieldOptions();
@@ -1051,6 +1479,19 @@ document.getElementById('addCancel').addEventListener('click', closeAddModal);
 document.getElementById('addSubmit').addEventListener('click', submitAdd);
 document.getElementById('addModal').addEventListener('click', function (e) {
   if (e.target === this) closeAddModal();
+});
+document.getElementById('writeType').addEventListener('change', onWriteTypeChange);
+document.getElementById('writeModeWrite').addEventListener('click', function () { setWriteMode("write"); });
+document.getElementById('writeModeRepurpose').addEventListener('click', function () { setWriteMode("repurpose"); });
+document.getElementById('writePrompt').addEventListener('input', updateWriteGenerate);
+document.getElementById('writeGenerate').addEventListener('click', generateWrite);
+document.getElementById('writeSave').addEventListener('click', saveWrite);
+document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
+document.getElementById('writeModal').addEventListener('click', function (e) {
+  if (e.target === this) closeWriteModal();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.getElementById('writeModal').classList.contains('open')) closeWriteModal();
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('addModal').classList.contains('open')) closeAddModal();
