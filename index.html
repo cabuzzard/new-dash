@@ -250,8 +250,12 @@
     </div>
     <div class="row">
       <button id="bulkApply">Apply to selected rows</button>
+      <button id="bulkCopyPublish">Copy publish list</button>
       <button id="bulkClearSel" class="ghost">Clear selection</button>
       <span id="bulkStatus" class="live-note" style="margin:0"></span>
+    </div>
+    <div class="row" id="bulkCopyRow" style="display:none">
+      <textarea id="bulkCopyText" rows="6" readonly></textarea>
     </div>
   </div>
 
@@ -805,6 +809,16 @@ function rowHtml(row) {
   return '<tr data-rowid="' + row.id + '"' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
 }
 
+// Keep the floating Notes button clear of the bulk-edit bar: while the
+// bar is showing, lift the button by the bar's height so it never covers
+// the bar's inputs or buttons.
+function liftNotesFab() {
+  var notesFab = document.getElementById('notesBtn');
+  if (!notesFab) return;
+  var barH = Object.keys(selected).length ? (document.getElementById('bulkBar').offsetHeight || 0) : 0;
+  notesFab.style.bottom = barH ? (barH + 16) + "px" : "";
+}
+
 function render() {
   filtered = currentFiltered();
   filtered.sort(compareRows);
@@ -820,14 +834,11 @@ function render() {
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
   document.getElementById('bulkBar').style.display = selCount ? "block" : "none";
-  // Keep the floating Notes button clear of the bulk-edit bar: while the
-  // bar is showing, lift the button by the bar's height so it never covers
-  // the bar's inputs or buttons.
-  var notesFab = document.getElementById('notesBtn');
-  if (notesFab) {
-    var barH = selCount ? (document.getElementById('bulkBar').offsetHeight || 0) : 0;
-    notesFab.style.bottom = barH ? (barH + 16) + "px" : "";
-  }
+  // A re-render can change the selection or the display order, which would
+  // make a shown manual-copy list stale — hide it; a fresh click rebuilds it.
+  var copyRow = document.getElementById('bulkCopyRow');
+  if (copyRow) copyRow.style.display = "none";
+  liftNotesFab();
   syncTopScrollWidth();
   if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
 }
@@ -947,6 +958,49 @@ async function applyBulk() {
     statusEl.className = "live-note err";
   }
   render();
+}
+
+// --- copy publish list ----------------------------------------------------------
+// Evan's publishing handoff: he multi-selects finished posts, copies their
+// IDs, and pastes them to Buzz in chat — the pasted list is the approval to
+// publish exactly those posts. This only copies; it publishes nothing,
+// edits nothing, and never calls the worker.
+function publishListIds() {
+  // Display order = the order of `filtered` (sorted; groups are built in
+  // that same order, collapsed groups included). A selected row that is
+  // currently filtered out of view is appended after the visible ones, in
+  // database order, so a selected post is never silently dropped.
+  var seen = {}, out = [];
+  filtered.forEach(function (row) { if (selected[row.id]) { out.push(row.id); seen[row.id] = true; } });
+  allRows.forEach(function (row) { if (selected[row.id] && !seen[row.id]) out.push(row.id); });
+  return out;
+}
+
+async function copyPublishList() {
+  var statusEl = document.getElementById('bulkStatus');
+  var ids = publishListIds();
+  if (!ids.length) { statusEl.textContent = "No rows selected."; statusEl.className = "live-note err"; return; }
+  var text = ids.join("\n");
+  var copied = false;
+  if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { copied = false; }
+  }
+  var copyRow = document.getElementById('bulkCopyRow');
+  if (copied) {
+    copyRow.style.display = "none";
+    statusEl.textContent = "Copied " + ids.length + " post ID" + (ids.length === 1 ? "" : "s") + " — paste them to Buzz to publish";
+    statusEl.className = "live-note";
+  } else {
+    // The clipboard is unavailable or refused: show the list for manual
+    // copying rather than losing it.
+    var ta = document.getElementById('bulkCopyText');
+    ta.value = text;
+    copyRow.style.display = "";
+    if (ta.select) { try { ta.select(); } catch (e) {} }
+    statusEl.textContent = "Clipboard unavailable — copy the list below and paste it to Buzz to publish";
+    statusEl.className = "live-note";
+  }
+  liftNotesFab(); // the bar may have grown; keep the Notes button clear of it
 }
 
 // --- top scrollbar ------------------------------------------------------------
@@ -1885,6 +1939,7 @@ document.getElementById('bulkClear').addEventListener('change', function () {
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = dis; });
 });
 document.getElementById('bulkApply').addEventListener('click', applyBulk);
+document.getElementById('bulkCopyPublish').addEventListener('click', copyPublishList);
 document.getElementById('bulkClearSel').addEventListener('click', function () {
   selected = {};
   render();
