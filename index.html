@@ -124,6 +124,12 @@
   }
   table.kit-table { font-size: 14px; }
   table.kit-table td code { color: #7fb98a; }
+  /* prompting kit sub-tabs */
+  .kit-subtabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0; }
+  .kit-subtabs button { background: #1a211c; color: #b9c4bb; border: 1px solid #2a332d; border-radius: 999px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  .kit-subtabs button.active { background: #2a332d; color: #e8ece9; }
+  .kit-subpane { display: none; }
+  .kit-subpane.active { display: block; }
   .checklist { margin: 12px 0; }
   .check-item {
     display: block; font-size: 15px; color: #b9c4bb; padding: 6px 0;
@@ -233,6 +239,32 @@
 <p class="lede" style="font-size:16px;">The full kit in order. <strong>Keywords first</strong> — measure what is already there, run real searches, set the keywords. <strong>Then identity</strong> — soul, voice, and audience, built on what people actually search for. <strong>Then design</strong> — the look, from the design process as taught. Copy a prompt, run it in Claude Code, paste the result back — nothing here runs a skill in the browser, and nothing writes to Notion until Evan approves it at the reconciliation gate.</p>
 <div class="rule"><strong>How to run it.</strong> Work one hub at a time. Change only the hub variables (name, slug, live site, campaign, Research record) and run the parts in order. A prompt marked <strong>COURSE</strong> is quoted verbatim from the course, with its prompt ID. A prompt marked <strong>AUTHORED</strong> is written for this process in the same style, because the course provides no prompt for that step — each one is labelled as authored, never passed off as course-provided.</div>
 <div class="rule"><strong>The honest boundary.</strong> Skills execute in Claude Code (desktop or claude.ai/code). A web page cannot execute a Claude Code skill. This tab is the kit that holds the prompts, the skill names, and the run state. Copy a prompt with the button, invoke the skill as the exact <code>/name</code> shown, paste the result back. Do not build a button that claims to run the skill in the browser — no such button can work. The one exception is keyword research: the Keywords section below runs the real keyword tool (Google Ads data) through the dash worker — that is a live search, not a skill.</div>
+<div class="kit-subtabs">
+<button data-sub="keywords" class="active" onclick="showKitSub('keywords')">Keywords</button>
+<button data-sub="identity" onclick="showKitSub('identity')">Identity</button>
+<button data-sub="design" onclick="showKitSub('design')">Design</button>
+<button data-sub="skills" onclick="showKitSub('skills')">Skills</button>
+<button data-sub="coverage" onclick="showKitSub('coverage')">Coverage</button>
+<button data-sub="checklist" onclick="showKitSub('checklist')">Checklist</button>
+<button data-sub="gaps" onclick="showKitSub('gaps')">Gaps</button>
+</div>
+<div id="kit-sub-keywords" class="kit-subpane active">
+<h2>Keywords — first</h2>
+<p>Keywords are the addition the course does not teach: before the identity is set, the hub's market is measured. <strong>Measure what is already there</strong> — the Keywords on the hub's Research record and what the live site already ranks for — <strong>then run real searches</strong> and set the keywords in stone. The keywords then inform the identity: the search intent feeds the audience's pains and wants (Identity Step 3) and the keyword intent (informational / commercial / transactional) feeds what the hub promises.</p>
+<div class="rule"><strong>How the search works.</strong> Pick a hub, load its current keywords, type seed keywords (one per line), and run the search. It uses the full keyword tool — real Google Ads search-demand data (volume, cost per click, competition, intent) — through the dash worker. The search runs step by step, one Google request at a time, with the daily budget and request limits enforced on the server. Pick the keywords you want from the results and save them to the kit — they land on the hub's Research record (Keywords field), with the Keywords Version bumped.</div>
+<div class="rule"><strong>Dash PIN.</strong> The keyword tool lives in the dash worker, which checks its own PIN before it runs a search. The first time you run a search here, enter the dash PIN once — it unlocks the keyword tool for this tab session. It is separate from the new-dash PIN that unlocked this page.</div>
+<div id="kwBox">
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><label>Hub <select id="kwHub"></select></label><button class="kit-copy" onclick="kwLoadCurrent()">Load current keywords</button></div>
+<div id="kwCurrent" class="kit-meta" style="margin:6px 0;">Pick a hub and load its current keywords.</div>
+<label style="display:block;margin:10px 0 4px;">Seed keywords — one per line</label>
+<textarea id="kwSeeds" rows="4" style="width:100%;box-sizing:border-box;" placeholder="ai implementation services&#10;notion content system&#10;ai automation for small business"></textarea>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><button class="kit-copy" onclick="kwRunSearch()">Run search</button><button class="kit-copy" onclick="kwStopSearch()">Stop</button><span id="kwStatus" class="kit-meta"></span></div>
+<div id="kwPinRow" style="display:none;margin:8px 0;"><label>Dash PIN <input id="kwPin" type="password" autocomplete="off" style="width:120px;"></label> <button class="kit-copy" onclick="kwUnlock()">Unlock keyword tool</button> <span id="kwPinMsg" class="kit-meta"></span></div>
+<div id="kwResults"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><button class="kit-copy" onclick="kwSaveToKit()">Save picked keywords to the kit</button><span id="kwSaveMsg" class="kit-meta"></span></div>
+</div>
+</div>
+<div id="kit-sub-skills" class="kit-subpane">
 <h2>Skills in this kit</h2>
 <p>Every skill the program mentions for the keywords, identity, and design processes, what it does, and which step uses it. Install first (Gate 0) — only the 5 that install cleanly: taste-skill, impeccable, vercel agent-skills, seo-content-writer, carousel-writer. The rest are already in the repo, pending a Skool download, missing, or parked (see Gate 0).</p>
 <table class="hubs kit-table"><thead><tr><th>Skill</th><th>What it does</th><th>Step</th></tr></thead><tbody>
@@ -261,20 +293,8 @@
 <tr><td><code>Notion MCP</code></td><td>Reads the hub&#x27;s kit record (read only) for the baseline.</td><td>Identity Step 0</td></tr>
 <tr><td><code>Keyword research (Google Ads)</code></td><td>The full keyword tool — real search demand: volume, cost per click, competition, intent. Runs from the Keywords section below; the engine lives in the dash worker.</td><td>Keywords</td></tr>
 </tbody></table>
-<h2>Keywords — first</h2>
-<p>Keywords are the addition the course does not teach: before the identity is set, the hub's market is measured. <strong>Measure what is already there</strong> — the Keywords on the hub's Research record and what the live site already ranks for — <strong>then run real searches</strong> and set the keywords in stone. The keywords then inform the identity: the search intent feeds the audience's pains and wants (Identity Step 3) and the keyword intent (informational / commercial / transactional) feeds what the hub promises.</p>
-<div class="rule"><strong>How the search works.</strong> Pick a hub, load its current keywords, type seed keywords (one per line), and run the search. It uses the full keyword tool — real Google Ads search-demand data (volume, cost per click, competition, intent) — through the dash worker. The search runs step by step, one Google request at a time, with the daily budget and request limits enforced on the server. Pick the keywords you want from the results and save them to the kit — they land on the hub's Research record (Keywords field), with the Keywords Version bumped.</div>
-<div class="rule"><strong>Dash PIN.</strong> The keyword tool lives in the dash worker, which checks its own PIN before it runs a search. The first time you run a search here, enter the dash PIN once — it unlocks the keyword tool for this tab session. It is separate from the new-dash PIN that unlocked this page.</div>
-<div id="kwBox">
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><label>Hub <select id="kwHub"></select></label><button class="kit-copy" onclick="kwLoadCurrent()">Load current keywords</button></div>
-<div id="kwCurrent" class="kit-meta" style="margin:6px 0;">Pick a hub and load its current keywords.</div>
-<label style="display:block;margin:10px 0 4px;">Seed keywords — one per line</label>
-<textarea id="kwSeeds" rows="4" style="width:100%;box-sizing:border-box;" placeholder="ai implementation services&#10;notion content system&#10;ai automation for small business"></textarea>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><button class="kit-copy" onclick="kwRunSearch()">Run search</button><button class="kit-copy" onclick="kwStopSearch()">Stop</button><span id="kwStatus" class="kit-meta"></span></div>
-<div id="kwPinRow" style="display:none;margin:8px 0;"><label>Dash PIN <input id="kwPin" type="password" autocomplete="off" style="width:120px;"></label> <button class="kit-copy" onclick="kwUnlock()">Unlock keyword tool</button> <span id="kwPinMsg" class="kit-meta"></span></div>
-<div id="kwResults"></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;"><button class="kit-copy" onclick="kwSaveToKit()">Save picked keywords to the kit</button><span id="kwSaveMsg" class="kit-meta"></span></div>
 </div>
+<div id="kit-sub-identity" class="kit-subpane">
 <h2>Part 1 — Identity: keywords and the four zones</h2>
 <p>The identity process as taught — one hub at a time, all four identity zones (soul, voice, audience, design) on one Research record. It runs measure-then-interview, the same as design: fetch the kit as it stands, measure the live site, then interview Evan to set the identity in stone. Design is Step 4 of this process — it runs the design part (Part 2 below) and maps its outputs into the design fields. Nothing writes to Notion until the reconciliation gate (Step 5), where Evan says yes to every row.</p>
 <details class="kit-step" id="kit-id-prerequisites-gate-0">
@@ -510,6 +530,8 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <pre>Before you post anything to LinkedIn, send me the draft on Telegram with Approve and Reject buttons. Only post if I tap Approve.</pre>
 </div>
 </details>
+</div>
+<div id="kit-sub-design" class="kit-subpane">
 <h2>Part 2 — Design: the look, from the design process</h2>
 <p>Every prompt for the design process as taught in the program, in order, with the skill each step uses. This is the deep dive that Identity Step 4 calls — it fills the 17 design fields (now v3, with layout, web motion, accessibility, Instagram single posts, and short video backgrounds).</p>
 <details class="kit-step" id="kit-prerequisites-gate-0">
@@ -903,6 +925,8 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <pre>Before you post anything to LinkedIn, send me the draft on Telegram with Approve and Reject buttons. Only post if I tap Approve.</pre>
 </div>
 </details>
+</div>
+<div id="kit-sub-coverage" class="kit-subpane">
 <h2>Coverage — all 31 fields</h2>
 <p>Full = a course prompt directly fills the field. Partial = a course prompt or skill contributes but never addresses the field field-by-field. Gap = no prompt, skill, or downloadable at all — filled only from existing sources (live site / kit) or left blank. Authored-only = an authored prompt covers it because the course provides none.</p>
 <table class="hubs kit-table"><thead><tr><th>Field</th><th>Prompts</th><th>Skills</th><th>Coverage</th></tr></thead><tbody>
@@ -939,6 +963,8 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <tr><td><code>design.short_video_bg</code></td><td></td><td></td><td>Gap</td></tr>
 </tbody></table>
 <p class="kit-meta">Design is v3, 17 fields — image_direction gained a 23rd key, <strong>seed</strong> (the locked camera seed), and layout, web motion, accessibility, Instagram single posts, and short video backgrounds were added from the design scheme checklist. Soul is 2 fields, voice is 5, audience is 7.</p>
+</div>
+<div id="kit-sub-checklist" class="kit-subpane">
 <h2>Run checklist — Part 1 (identity)</h2>
 <p>Tick each step as it passes. Ticks are saved on this device, so the kit remembers where a hub got to.</p>
 <div class="checklist">
@@ -975,6 +1001,8 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <label class="check-item"><input type="checkbox" data-check="16"> Acceptance test 1: 10 backgrounds, numbered, all cohesive, nothing posted</label>
 <label class="check-item"><input type="checkbox" data-check="17"> Acceptance test 2: 50 drafts, numbered, sequenced, cohesion-checked, nothing posted</label>
 </div>
+</div>
+<div id="kit-sub-gaps" class="kit-subpane">
 <h2>Gaps this process cannot close — identity</h2>
 <div class="rule"><strong>design.logo, design.risk.</strong> no course prompt, skill, or downloadable in the 329 prompts / 297 skills / 54 downloadables. Logo comes only from the live site and existing kit values; risk only from the impeccable critique loop naming it. If Evan wants them covered by a prompt, that prompt is AUTHORED, not course.</div>
 <div class="rule"><strong>audience.day, audience.yes_trigger.</strong> no course prompt. Covered here by an AUTHORED add-on only.</div>
@@ -993,6 +1021,7 @@ with the format and pillar noted on each. Do not post anything.</pre>
 <div class="rule"><strong>frontend-design has no row in the 297-row skills table.</strong> it is installed in the repo (`.claude/skills/frontend-design/`, invocable now) and arrived via anthropics/skills, but the sweep table never lists it as its own skill. It is cited nowhere in this doc as a table skill; use `/ui-ux-pro-max` for the picker job.</div>
 <div class="rule"><strong>Skills that do not install as written (Dec 4 review):.</strong> Generate skill — missing, no verified source (the freeskills repo does not contain it). blog-writing — missing, its only recorded source is a repo that does not contain it. brand-voice, copywriter, content-creator — missing, generic names with many listings from different authors and no exact owner/repo in the table (the course page&#x27;s bare-name install command leaves the pick to the registry). higgsfield skills — parked, needs a paid Higgsfield account and Higgsfield is already connected as a claude.ai connector. Consequence: voice.tone, voice.word_rules, voice.sentence_patterns and voice.structure lose their invocable skills — the verbatim prompts still carry those fields; the skill-invocation step for them has nothing to invoke until a verified source is named.</div>
 <p class="srcnote">Sources: the identity prompting process (<a href="https://github.com/cabuzzard/dash/blob/main/docs/identity-prompting-process-2026-12-04.md" target="_blank" rel="noopener">docs/identity-prompting-process-2026-12-04.md</a>) and the design-system prompting process (<a href="https://github.com/cabuzzard/dash/blob/main/docs/design-system-prompting-process-2026-12-04.md" target="_blank" rel="noopener">docs/design-system-prompting-process-2026-12-04.md</a> in the dash repo), built from the Claude Code Club sweep — 329 verbatim course prompts, 297 skills, 54 downloadables. Keywords are the addition above the course teaching: the keyword tool (Google Ads research) lives in the dash worker.</p>
+</div>
 </section>
 </main>
 
@@ -1206,6 +1235,14 @@ async function saveKit(researchId) {
 </script>
 <script>
 // Prompting kit: copy a prompt to the clipboard; checklist ticks persist on this device.
+function showKitSub(name) {
+  document.querySelectorAll('.kit-subpane').forEach(function (el) { el.classList.remove('active'); });
+  document.querySelectorAll('.kit-subtabs button').forEach(function (el) { el.classList.remove('active'); });
+  var pane = document.getElementById('kit-sub-' + name);
+  if (pane) pane.classList.add('active');
+  var btn = document.querySelector('.kit-subtabs button[data-sub="' + name + '"]');
+  if (btn) btn.classList.add('active');
+}
 function copyPrompt(btn) {
   var pre = btn.closest('.prompt');
   pre = pre ? pre.querySelector('pre') : null;
