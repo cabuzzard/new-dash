@@ -20,7 +20,7 @@ are the kit.
 | `purpose` | string | Why this hub exists. |
 | `stands_for` | string | What this hub stands for. |
 
-### Design — how the hub looks (12 fields, v2)
+### Design — how the hub looks (17 fields, v3)
 
 | Key | Type | Holds |
 |---|---|---|
@@ -36,6 +36,11 @@ are the kit.
 | `motion` | object | Motion for video: duration, easing, style. |
 | `text_overlay` | object | Text-on-image rule: badge, headline_font, headline_size, highlight, max_words, position. |
 | `risk` | string | The one aesthetic risk for this hub. |
+| `layout` | object | Website layout: nav, hero, sections, footer, and responsive breakpoints (nav, hero, sections, footer, breakpoints). |
+| `web_motion` | object | Website motion: transitions, hover states, scroll behavior — what moves and what stays still (transitions, hover, scroll). |
+| `accessibility` | object | Accessibility rules: focus states and alt text rules (focus, alt_text). Contrast ratios live in the palette rule tokens. |
+| `instagram_single` | object | Visual direction for an Instagram single post (1:1 square): layout grid, type on the image, safe zones, thumbnail readability, and the look (layout_grid, type, safe_zones, thumbnail, look). |
+| `short_video_bg` | object | Visual direction for a short video background (16:9): framing, light, color treatment, props, motion, and no people in the background itself (framing, light, color, props, motion, people). |
 
 ### Voice — how the hub sounds (5 fields, v2)
 
@@ -59,7 +64,7 @@ are the kit.
 | `yes_trigger` | string | What makes them say yes. |
 | `never_say` | array | What never to say to them. |
 
-26 fields in total across the four zones.
+31 fields in total across the four zones.
 
 ## Where the values live
 
@@ -157,9 +162,14 @@ done.
 - Do not rename or repurpose any Notion property.
 - Build one piece at a time and check each piece as you go.
 
-## Process sources (for now, in the dash repo)
+## Process sources — here, in this repo
 
-The process this repo runs is written down in the dash repo until it moves
-here: the identity process, the design-system process, and the hub-refresh
-prompt sequence (the writer's process, steps 4.1–4.19). The build plan for
-the console and the writer is the members-console master prompt there.
+The process this repo runs is written down in `docs/`: the identity process
+(`docs/identity-prompting-process-2026-12-04.md`), the design-system process
+(`docs/design-system-prompting-process-2026-12-04.md`), the hub-refresh prompt
+sequence (`docs/skool-sweep/hub-refresh-prompt-sequence-2026-12-04.md`), the
+schemas (`docs/schemas/`), and the schema-build records (`docs/schema-build/`).
+The schemas and the process docs are the worker's MD: every worker call
+consults them (see "The MD check" above). The build plan for the console and
+the writer was the members-console master prompt in the old dash repo — the
+console is now the Prompting Kit tab on `index.html`, built Dec 4.
