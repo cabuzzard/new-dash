@@ -1202,7 +1202,7 @@ function groupRowHtml(group) {
     }
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
-    + '<span class="grp-td-count">TD (' + groupToDoCount(group) + ')</span>';
+    + (groupToDoCount(group) ? '<span class="grp-td-count">' + groupToDoCount(group) + '</span>' : '');
   return '<tr class="grp"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
 }
 
