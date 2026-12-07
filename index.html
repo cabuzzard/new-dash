@@ -221,7 +221,8 @@
   .todo-add .todo-add-btn { min-width: 0; }
   .todo-grp { font-weight: 700; margin: 16px 0 4px; color: #a8d5b0; }
   .todo-grp.lvl2 { margin-left: 22px; font-size: 14px; }
-  .todo-grp.lvl3 { margin-left: 44px; font-size: 13px; color: #b9c4bb; }
+  .todo-grp.lvl3 { margin-left: 44px; font-size: 13px; color: #b9c4bb; cursor: pointer; user-select: none; }
+  .todo-grp.lvl3:hover { color: #e6efe7; }
   .todo-item { display: flex; gap: 10px; align-items: baseline; margin: 3px 0 3px 66px; }
   .todo-item .todo-what { color: #8a978c; font-size: 13px; white-space: nowrap; }
   .todo-item .todo-text { flex: 1; white-space: pre-wrap; }
@@ -371,6 +372,8 @@
     <div class="filters">
       <span id="todoCount" class="live-note" style="margin:0"></span>
       <button id="todoRefresh" class="ghost" type="button">↺ Refresh</button>
+      <button id="todoCollapseRuns" class="ghost" type="button">Collapse runs</button>
+      <button id="todoExpandRuns" class="ghost" type="button">Expand runs</button>
     </div>
     <div id="todoList"></div>
   </div>
@@ -523,6 +526,7 @@ var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
   { key: "toDo", label: "To Do", kind: "text" },
+  { key: "runToDo", label: "Run To Do", kind: "text", derived: true },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
   { key: "niche", label: "Niche", kind: "relation", rel: "niches" },
@@ -707,8 +711,10 @@ function buildFilterOptions() {
 }
 
 function buildBulkFieldOptions() {
+  // Derived columns (Run To Do) are read-only views of another record's
+  // field — they are not row properties, so bulk edit must not offer them.
   document.getElementById('bulkField').innerHTML =
-    '<option value="">— pick a field —</option>' + COLUMNS.map(function (col) {
+    '<option value="">— pick a field —</option>' + COLUMNS.filter(function (col) { return !col.derived; }).map(function (col) {
       return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
     }).join('');
 }
@@ -723,6 +729,7 @@ function buildWhereFieldOptions() {
 
 // --- display / filter / sort -------------------------------------------------
 function displayValue(row, col) {
+  if (col.key === "runToDo") return (row.run || []).map(function (id) { return runToDos[id] || ""; }).filter(function (s) { return s; }).join(", ");
   if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
   if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
   if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
@@ -828,6 +835,13 @@ function cellHtml(row, col) {
   if (col.key === "toDo") {
     // The To Do cell is a link into the To Do modal (row-level edit).
     return '<a href="#" class="todo-link' + (v ? '' : ' todo-empty') + '" onclick="openToDoModal(\'row\', \'' + row.id + '\');return false;">' + (v ? esc(v) : "To do") + '</a>';
+  }
+  if (col.key === "runToDo") {
+    // Run-level To Do, shown on every row of the run: the cell is a link
+    // into the To Do modal in run scope (saves through updateRunToDo).
+    var runId = (row.run || [])[0] || "";
+    if (!runId) return '<span class="missing">—</span>';
+    return '<a href="#" class="todo-link' + (v ? '' : ' todo-empty') + '" title="Open this run\'s To Do" onclick="openToDoModal(\'run\', \'' + runId + '\');return false;">' + (v ? esc(v) : "To do") + '</a>';
   }
   if (col.key === "status") {
     // Status column only: Development orange, Publish yellow, Published
@@ -2679,6 +2693,18 @@ function todoItems() {
   });
   return items;
 }
+var todoCollapsedRuns = {}; // run group key (hub|niche|run) -> true while that run is collapsed on the To Do tab
+function toggleToDoRun(k) {
+  if (todoCollapsedRuns[k]) delete todoCollapsedRuns[k]; else todoCollapsedRuns[k] = true;
+  renderToDoTab();
+}
+function todoSetAllRuns(collapsed) {
+  var keys = {};
+  todoItems().forEach(function (it) { keys[it.hub + "|" + it.niche + "|" + it.run] = true; });
+  todoCollapsedRuns = {};
+  if (collapsed) Object.keys(keys).forEach(function (k) { todoCollapsedRuns[k] = true; });
+  renderToDoTab();
+}
 function renderToDoTab() {
   var box = document.getElementById('todoList');
   var count = document.getElementById('todoCount');
@@ -2705,8 +2731,9 @@ function renderToDoTab() {
     var parts = k.split("|");
     if (parts[0] !== lastHub) { html += '<div class="todo-grp">Hub: ' + esc(nm(hubNames, parts[0])) + '</div>'; lastHub = parts[0]; lastNiche = null; }
     if (parts[1] !== lastNiche) { html += '<div class="todo-grp lvl2">Niche: ' + esc(nm(nicheNames, parts[1])) + '</div>'; lastNiche = parts[1]; }
-    html += '<div class="todo-grp lvl3">Run: ' + esc(nm(runNames, parts[2])) + '</div>';
-    byKey[k].forEach(function (it) {
+    var collapsed = !!todoCollapsedRuns[k];
+    html += '<div class="todo-grp lvl3" title="Collapse / expand this run" onclick="toggleToDoRun(\'' + k + '\')">' + (collapsed ? '▸' : '▾') + ' Run: ' + esc(nm(runNames, parts[2])) + ' (' + byKey[k].length + ')</div>';
+    if (!collapsed) byKey[k].forEach(function (it) {
       html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + esc(it.text) + '</span><button type="button" class="ghost" onclick="openToDoModal(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
     });
   });
@@ -2948,6 +2975,8 @@ document.getElementById('todoRefresh').addEventListener('click', async function 
   refreshToDoAddForm();
   renderToDoTab();
 });
+document.getElementById('todoCollapseRuns').addEventListener('click', function () { todoSetAllRuns(true); });
+document.getElementById('todoExpandRuns').addEventListener('click', function () { todoSetAllRuns(false); });
 document.getElementById('todoAddBtn').addEventListener('click', submitToDoAdd);
 document.getElementById('todoAddHub').addEventListener('change', refreshToDoAddForm);
 document.getElementById('todoAddTopic').addEventListener('change', refreshToDoAddForm);
