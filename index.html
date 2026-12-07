@@ -914,20 +914,21 @@ function groupRowHtml(group) {
   var arrow = expanded ? "▾" : "▸";
   var label = group.value === "" ? "— (empty)" : group.value;
   var n = group.rows.length;
-  var text = arrow + " " + group.col.label + ": " + label + " — " + n + " row" + (n === 1 ? "" : "s");
   var indent = 10 + group.depth * 24;
-  // Run group headers also carry the run's To Do link (run headers only —
-  // other groupings have no run to point at). The link stops propagation
-  // so it opens the modal instead of toggling the group.
-  var runLink = "";
+  // On a Run group header, the run name itself is the To Do link: clicking
+  // the title opens the run's To Do modal (run headers only — other
+  // groupings have no run to point at). The To Do text is NOT printed in
+  // the heading. The link stops propagation so it opens the modal instead
+  // of toggling the group; clicking anywhere else on the header toggles.
+  var labelHtml = esc(label);
   if (group.col.key === "run") {
     var runId = groupRunId(group);
     if (runId) {
-      var rt = runToDos[runId] || "";
-      runLink = ' — <a href="#" class="todo-link" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + (rt ? "To Do: " + esc(rt) : "To Do") + '</a>';
+      labelHtml = '<a href="#" class="todo-link" title="Open this run\'s To Do" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + esc(label) + '</a>';
     }
   }
-  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + runLink + '</td></tr>';
+  var text = arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s");
+  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
 }
 
 function renderGroups(groups) {
