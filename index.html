@@ -21,6 +21,20 @@
   a { color: #2fae5f; }
   .live-note { font-size: 14px; color: #8a978d; margin: 8px 0; }
   .live-note.err { color: #f6ad55; }
+  /* Page tabs (Content / Links) */
+  .page-tabs { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .page-tab {
+    font-family: inherit; font-size: 14px; padding: 6px 16px; cursor: pointer;
+    background: transparent; color: #8a978d; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .page-tab.active { background: #0f7a3a; color: #fff; border-color: #0f7a3a; }
+  /* Links tab: one link per row, nothing else. */
+  .link-row {
+    padding: 7px 10px; border-bottom: 1px solid #232a25;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .link-row a { color: #a8d5b0; text-decoration: none; font-size: 13px; }
+  .link-row a:hover { text-decoration: underline; }
   .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
   .filters input[type="text"], .filters select {
     font-family: inherit; font-size: 14px; padding: 8px 10px;
@@ -209,6 +223,11 @@
   </span>
   <div id="verNew" onclick="verUpdate()" style="display:none;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:#f6ad55;color:#1a1a1a;font-size:12px;cursor:pointer;">⬆ A newer version of this page is out — tap to update</div>
 
+  <div class="page-tabs">
+    <button id="tabBtnContent" class="page-tab active" type="button">Content</button>
+    <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
+  </div>
+  <div id="contentTab">
   <h1>all output</h1>
   <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Sorting groups rows under each value — click a group header to expand it. Ctrl+click adds another sort level, Alt+click removes one. Read-only until you apply a bulk edit — that writes back to Notion.</p>
   <div id="outStatus" class="live-note">Loading content…</div>
@@ -254,6 +273,7 @@
       <select id="bulkRunSel" style="display:none"></select>
       <select id="bulkParentSel" style="display:none"></select>
       <select id="bulkStyleSel" style="display:none"></select>
+      <select id="bulkNicheSel" style="display:none"></select>
       <input id="bulkOptInput" type="text" list="bulkOpts" style="display:none" placeholder="Pick or type a value">
       <datalist id="bulkOpts"></datalist>
       <label><input id="bulkClear" type="checkbox"> Clear this field</label>
@@ -275,6 +295,17 @@
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
+  </div>
+  </div><!-- /contentTab -->
+
+  <div id="linksTab" style="display:none">
+    <h1>links</h1>
+    <p class="lede">Every saved link, newest first — the same list the old dash Links tab showed. New saves land here on their own.</p>
+    <div class="filters">
+      <span id="linksCount" class="live-note" style="margin:0"></span>
+      <button id="linksRefresh" class="ghost" type="button">↺ Refresh</button>
+    </div>
+    <div id="linksRows"></div>
   </div>
 
   <div id="addModal" class="modal-overlay">
@@ -313,6 +344,10 @@
       <div class="field">
         <label for="writeStyle">Writing style</label>
         <select id="writeStyle"></select>
+      </div>
+      <div class="field">
+        <label for="writeNiche">Niche</label>
+        <select id="writeNiche"></select>
       </div>
       <div class="write-mode">
         <button id="writeModeWrite" class="active">Write</button>
@@ -365,12 +400,13 @@
 var WORKER_URL = "https://new-dash.trailnotes2026.workers.dev/";
 var PIN_KEY = "newDashPin";
 
-// The 19 content columns. kind drives the bulk-edit input and the sort.
+// The 20 content columns. kind drives the bulk-edit input and the sort.
 // rel: which list supplies the names for a relation column.
 // opts: which getContent option list supplies a select column.
-// Style is the last column: it is a relation to the Styles DB (a writing
-// style, independent of Type). Type is NOT a table column — it lives in
-// the Add-new modal and the Write modal only.
+// Style is a relation to the Styles DB (a writing style, independent of
+// Type). Niche is the last column: a relation to the Niches DB (a sub-hub —
+// a keyword + audience override of the hub). Type is NOT a table column —
+// it lives in the Add-new modal and the Write modal only.
 var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
@@ -390,7 +426,8 @@ var COLUMNS = [
   { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
   { key: "deadline", label: "Deadline", kind: "date" },
-  { key: "style", label: "Style", kind: "relation", rel: "styles" }
+  { key: "style", label: "Style", kind: "relation", rel: "styles" },
+  { key: "niche", label: "Niche", kind: "relation", rel: "niches" }
 ];
 var PROP_NAME = {
   name: "Name", hub: "Hub", run: "Run", audience: "Audience",
@@ -399,14 +436,15 @@ var PROP_NAME = {
   description: "Description", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
   assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do",
-  style: "Style"
+  style: "Style", niche: "Niche"
 };
-var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkOptInput"];
+var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkOptInput"];
 
-// The 20 content fields for the Add-new modal, in Notion property order.
+// The 21 content fields for the Add-new modal, in Notion property order.
 // kind drives the input; rel/opts drive the datalist (same names as COLUMNS).
 // Type is the 19th field — it is a relation to the Type DB, not a table column.
 // Style is the 20th — a relation to the Styles DB, independent of Type.
+// Niche is the 21st — a relation to the Niches DB (the sub-hub).
 var MODAL_FIELDS = [
   { key: "name", label: "Name", prop: "Name", kind: "text", required: true },
   { key: "status", label: "Status", prop: "Status", kind: "select", opts: "statusOptions" },
@@ -427,10 +465,11 @@ var MODAL_FIELDS = [
   { key: "deadline", label: "Deadline", prop: "Deadline", kind: "date" },
   { key: "toDo", label: "To Do", prop: "To Do", kind: "longtext" },
   { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" },
-  { key: "style", label: "Style", prop: "Style", kind: "relation", rel: "styles" }
+  { key: "style", label: "Style", prop: "Style", kind: "relation", rel: "styles" },
+  { key: "niche", label: "Niche", prop: "Niche", kind: "relation", rel: "niches" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {};
+var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -512,6 +551,11 @@ async function loadAll() {
       styleNames = {}; styleRows = {};
       (styles.styles || []).forEach(function (s) { styleNames[s.id] = s.name; styleRows[s.id] = s; });
     } catch (e) { styleNames = {}; styleRows = {}; } // older worker without getStyles: Style pickers stay empty
+    try {
+      var niches = await workerCall("getNiches", {});
+      nicheNames = {}; nicheRows = {};
+      (niches.niches || []).forEach(function (n) { nicheNames[n.id] = n.name; nicheRows[n.id] = n; });
+    } catch (e) { nicheNames = {}; nicheRows = {}; } // older worker without getNiches: Niche pickers stay empty
     buildFilterOptions();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
@@ -554,6 +598,7 @@ function displayValue(row, col) {
   if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
   if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
   if (col.key === "style") return (row.style || []).map(function (id) { return styleNames[id] || id; }).join(", ");
+  if (col.key === "niche") return (row.niche || []).map(function (id) { return nicheNames[id] || id; }).join(", ");
   return row[col.key] || "";
 }
 
@@ -576,14 +621,16 @@ function currentFiltered() {
     if (COLUMNS.some(function (col) {
       return String(displayValue(row, col)).toLowerCase().indexOf(q) !== -1;
     })) return true;
-    // Type and Style are not table columns for every purpose here — Type
-    // has no column at all — so also match on their resolved NAMES: a
-    // search for "short video" finds that type's rows, and "wordle"
-    // finds the rows carrying that writing style.
+    // Type is not a table column at all, so also match on the resolved
+    // NAMES of Type, Style and Niche: a search for "short video" finds
+    // that type's rows, "wordle" finds the rows carrying that writing
+    // style, and "east bay" finds the rows in that niche.
     var typeName = (row.type && row.type[0] && typeNames[row.type[0]]) || "";
     if (typeName.toLowerCase().indexOf(q) !== -1) return true;
     var styleName = (row.style && row.style[0] && styleNames[row.style[0]]) || "";
-    return styleName.toLowerCase().indexOf(q) !== -1;
+    if (styleName.toLowerCase().indexOf(q) !== -1) return true;
+    var nicheName = (row.niche && row.niche[0] && nicheNames[row.niche[0]]) || "";
+    return nicheName.toLowerCase().indexOf(q) !== -1;
   });
 }
 
@@ -925,6 +972,10 @@ function renderBulkValueInput() {
     var ss = document.getElementById('bulkStyleSel');
     ss.innerHTML = Object.keys(styleNames).map(function (id) { return '<option value="' + id + '">' + esc(styleNames[id]) + '</option>'; }).join('');
     ss.style.display = "";
+  } else if (col.kind === "relation" && col.rel === "niches") {
+    var ns = document.getElementById('bulkNicheSel');
+    ns.innerHTML = Object.keys(nicheNames).map(function (id) { return '<option value="' + id + '">' + esc(nicheNames[id]) + '</option>'; }).join('');
+    ns.style.display = "";
   } else if (col.kind === "select") {
     var opts = col.opts === "assetTypeOptions" ? assetTypeOptions : statusOptions;
     document.getElementById('bulkOpts').innerHTML = opts.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('');
@@ -947,6 +998,7 @@ function readBulkValue(col) {
     if (col.rel === "hubs") return document.getElementById('bulkHubSel').value;
     if (col.rel === "runs") return document.getElementById('bulkRunSel').value;
     if (col.rel === "styles") return document.getElementById('bulkStyleSel').value;
+    if (col.rel === "niches") return document.getElementById('bulkNicheSel').value;
     return document.getElementById('bulkParentSel').value;
   }
   if (col.kind === "select") return document.getElementById('bulkOptInput').value;
@@ -1247,11 +1299,11 @@ function addAcField(key) {
 // The modal's select/relation fields (plus Audience) autocomplete from the
 // live values. Typing filters the dropdown; picking a match fills the field.
 // When the typed value matches nothing, an "Add new: <value>" row appears
-// (Hub/Run/Type/Style/Status/Asset Type only) — picking it flags the field
+// (Hub/Run/Type/Style/Niche/Status/Asset Type only) — picking it flags the field
 // as new (shown with a + New badge) and the worker creates that value as
-// part of the same createContent call — except Style, whose flagged-new
-// name is created first through the createStyle action (styles have their
-// own database and their own create route). Parent Asset has no add-new: a non-matching
+// part of the same createContent call — except Style and Niche, whose flagged-new
+// names are created first through the createStyle / createNiche actions (they have their
+// own databases and their own create routes). Parent Asset has no add-new: a non-matching
 // value is left blank with a note. Audience is suggestions only.
 var addNewFlags = {}; // modal field key -> true when the value is flagged new
 var acNewValue = {}; // modal field key -> the flagged-new value
@@ -1266,6 +1318,7 @@ function addAcList(f) {
     if (f.rel === "content") return allRows.map(function (r) { return r.name; });
     if (f.rel === "types") return Object.keys(typeNames).map(function (id) { return typeNames[id]; });
     if (f.rel === "styles") return Object.keys(styleNames).map(function (id) { return styleNames[id]; });
+    if (f.rel === "niches") return Object.keys(nicheNames).map(function (id) { return nicheNames[id]; });
   }
   if (f.key === "audience") {
     var seen = {};
@@ -1278,7 +1331,7 @@ function addAcList(f) {
   return null;
 }
 function addAcAllowNew(f) {
-  // Hub, Run, Type, Style, Status, Asset Type can be created; Parent Asset
+  // Hub, Run, Type, Style, Niche, Status, Asset Type can be created; Parent Asset
   // and Audience cannot (a stray parent row helps nobody; Audience is free text).
   if (f.kind === "select") return true;
   if (f.kind === "relation") return f.rel !== "content";
@@ -1505,8 +1558,25 @@ async function submitAdd() {
       delete props.Style;
       delete form.createNew.Style;
     }
+    // A Niche flagged as new is created FIRST through the createNiche
+    // action, mirroring Style — with the hub the modal resolved for the
+    // new row (props.Hub is the hub's name; the worker resolves it, or
+    // the id, against the Hubs DB), and the new row then carries the
+    // niche by id. An existing Niche stays in props and the worker
+    // resolves it by name, like Type.
+    var nicheIdToPass = null;
+    if (props.Niche && form.createNew.Niche) {
+      var ncBody = { name: props.Niche };
+      if (props.Hub) ncBody.hubId = props.Hub;
+      var nc = await workerCall("createNiche", ncBody, pin);
+      nicheIdToPass = nc.id;
+      if (nc.created) extraCreated.push("Niche “" + (nc.name || props.Niche) + "”");
+      delete props.Niche;
+      delete form.createNew.Niche;
+    }
     var callBody = { properties: props, createNew: form.createNew };
     if (styleIdToPass) callBody.styleId = styleIdToPass;
+    if (nicheIdToPass) callBody.nicheId = nicheIdToPass;
     var res = await workerCall("createContent", callBody, pin);
     newRowId = res.rowId;
     closeAddModal();
@@ -1609,6 +1679,7 @@ var writeRowId = null;
 var writeMode = "write"; // "write" | "repurpose"
 var writeTypeId = null; // picked Type row id
 var writeStyleId = ""; // picked Style row id ("" = no style); pre-picked from the row's saved Style
+var writeNicheId = ""; // picked Niche row id ("" = no niche); pre-picked from the row's saved Niche
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
 var writeImageUrl = null; // R2 URL of the generated post image, or null
@@ -1624,7 +1695,7 @@ function writeFieldKind(prop) {
 function writeEssentialFor(typeId) {
   var t = typeRows[typeId];
   if (!t || !t.contentFields) return [];
-  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Style": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
+  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Style": 1, "Niche": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
   return t.contentFields.filter(function (f) { return !skip[f]; });
 }
 function renderWriteEssential() {
@@ -1720,7 +1791,7 @@ function postViewValue(row, prop) {
   for (var i = 0; i < MODAL_FIELDS.length; i++) if (MODAL_FIELDS[i].prop === prop) f = MODAL_FIELDS[i];
   if (!f) return "";
   if (f.kind === "relation") {
-    var names = f.rel === "hubs" ? hubNames : f.rel === "runs" ? runNames : f.rel === "types" ? typeNames : f.rel === "styles" ? styleNames : rowNames;
+    var names = f.rel === "hubs" ? hubNames : f.rel === "runs" ? runNames : f.rel === "types" ? typeNames : f.rel === "styles" ? styleNames : f.rel === "niches" ? nicheNames : rowNames;
     return (row[f.key] || []).map(function (id) { return names[id] || id; }).join(", ");
   }
   return row[f.key] == null ? "" : String(row[f.key]);
@@ -1867,6 +1938,19 @@ function openWriteModal(rowId) {
   var curStyle = (row.style && row.style[0]) || "";
   writeStyleId = (curStyle && styleRows[curStyle]) ? curStyle : "";
   ssel.value = writeStyleId;
+  // The Niche picker sits under the Style picker: it opens on the row's
+  // saved Niche ("" = no niche). Changing it only re-points the pick —
+  // the niche's keywords and audience join the NEXT Generate (replacing
+  // the hub's), and Save carries it to the row (or onto the new row, in
+  // Repurpose).
+  var nsel = document.getElementById('writeNiche');
+  var nids = Object.keys(nicheRows);
+  nsel.innerHTML = '<option value="">— no niche —</option>' + nids.map(function (id) {
+    return '<option value="' + id + '">' + esc(nicheRows[id].name) + '</option>';
+  }).join('');
+  var curNiche = (row.niche && row.niche[0]) || "";
+  writeNicheId = (curNiche && nicheRows[curNiche]) ? curNiche : "";
+  nsel.value = writeNicheId;
   writeEssential = writeEssentialFor(writeTypeId);
   renderWriteEssential();
   renderWriteDraft();
@@ -1884,6 +1968,7 @@ function closeWriteModal() {
   writeDraft = null;
   writeImageUrl = null;
   writeStyleId = "";
+  writeNicheId = "";
 }
 function onWriteTypeChange() {
   writeTypeId = document.getElementById('writeType').value || null;
@@ -1899,6 +1984,11 @@ function onWriteStyleChange() {
   // Style only steers the writer's rules and the save — no draft reset
   // (unlike a Type change, which changes the fields themselves).
   writeStyleId = document.getElementById('writeStyle').value || "";
+}
+function onWriteNicheChange() {
+  // Niche only steers the writer's keywords/audience and the save — no
+  // draft reset (unlike a Type change, which changes the fields).
+  writeNicheId = document.getElementById('writeNiche').value || "";
 }
 function readWriteDraft() {
   var fields = {};
@@ -1923,6 +2013,7 @@ async function generateWrite() {
   try {
     var wbody = { rowId: writeRowId, type: writeTypeId, mode: writeMode, prompt: prompt };
     if (writeStyleId) wbody.styleId = writeStyleId; // omitted when no style is picked
+    if (writeNicheId) wbody.nicheId = writeNicheId; // omitted when no niche is picked
     var res = await workerCall("writeRow", wbody, pin);
     writeDraft = res.fields;
     writeEssential = res.essentialFields || writeEssential;
@@ -1953,6 +2044,7 @@ async function saveWrite() {
     var payload = { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields };
     if (writeImageUrl) payload.imageUrl = writeImageUrl; // omitted entirely when no image was generated
     if (writeStyleId) payload.styleId = writeStyleId; // the picked style saves onto the row (or the new row, in Repurpose)
+    if (writeNicheId) payload.nicheId = writeNicheId; // the picked niche saves onto the row (or the new row, in Repurpose)
     var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
     closeWriteModal();
@@ -1971,11 +2063,48 @@ async function saveWrite() {
   }
 }
 
+// --- page tabs (Content / Links) --------------------------------------------
+// The Links tab is just the saved links in rows — the old dash Links tab's
+// list, read live from the Saved Posts database through the worker
+// (getLinks), so new saves show up on their own. Loaded on first open.
+var linksLoaded = false;
+
+function showDashTab(name) {
+  var links = name === "links";
+  document.getElementById('contentTab').style.display = links ? "none" : "";
+  document.getElementById('linksTab').style.display = links ? "" : "none";
+  document.getElementById('tabBtnContent').classList.toggle('active', !links);
+  document.getElementById('tabBtnLinks').classList.toggle('active', links);
+  if (links && !linksLoaded) loadLinksTab();
+}
+
+async function loadLinksTab() {
+  var box = document.getElementById('linksRows');
+  var count = document.getElementById('linksCount');
+  count.textContent = "Loading links…";
+  box.innerHTML = "";
+  try {
+    var data = await workerCall("getLinks", {});
+    var links = data.links || [];
+    linksLoaded = true;
+    count.textContent = links.length + " links";
+    box.innerHTML = links.map(function (u) {
+      return '<div class="link-row"><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></div>';
+    }).join("");
+  } catch (e) {
+    count.textContent = "";
+    box.innerHTML = '<div class="live-note err">Could not load links — ' + esc(e.message) + '</div>';
+  }
+}
+
 // --- floating notes ---------------------------------------------------------
 // One raw text field, stored in the worker's KV store (getNotes /
 // saveNotes) — NOT localStorage, so the same notes show on every device.
-// Typing auto-saves (debounced ~1s); the Save button saves at once; closing
-// the panel flushes any pending save first so typed text is never dropped.
+// Typing auto-saves (debounced ~1s) and the status line says so; the Save
+// button saves at once; closing the panel flushes any pending save first.
+// The save is also flushed when the tab is hidden, and a keepalive save +
+// leave-prompt guard the last keystrokes if the page is closed or reloaded
+// inside the debounce window — typed text is never dropped silently.
 var notesTimer = null;   // pending auto-save debounce timer
 var notesDirty = false;  // the textarea holds text not yet confirmed saved
 var notesSaving = false; // a saveNotes call is in flight
@@ -1995,7 +2124,7 @@ async function openNotes() {
     var data = await workerCall("getNotes", {});
     ta.value = data.text || "";
     notesDirty = false;
-    setNotesStatus("", false);
+    setNotesStatus("Auto-save on — saves as you type", false);
   } catch (e) {
     // Leave the textarea editable (empty) rather than locking Evan out.
     setNotesStatus("Could not load your notes — " + e.message + " You can still type; saving will overwrite what is stored.", true);
@@ -2046,6 +2175,23 @@ async function closeNotes() {
   document.getElementById('notesModal').classList.remove('open');
 }
 
+// Fire-and-forget save that survives the page unloading (fetch keepalive) —
+// used on beforeunload so the last second of typing is not lost when the
+// tab closes or reloads inside the debounce window.
+function flushNotesKeepalive() {
+  if (!notesDirty) return;
+  var pin = gatePin();
+  if (!pin) return;
+  try {
+    fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Write-Pin": pin },
+      body: JSON.stringify({ action: "saveNotes", text: document.getElementById('notesText').value }),
+      keepalive: true
+    });
+  } catch (e) {}
+}
+
 // --- init -----------------------------------------------------------------------
 loadColOrder();
 buildBulkFieldOptions();
@@ -2073,6 +2219,7 @@ document.getElementById('addModal').addEventListener('click', function (e) {
 });
 document.getElementById('writeType').addEventListener('change', onWriteTypeChange);
 document.getElementById('writeStyle').addEventListener('change', onWriteStyleChange);
+document.getElementById('writeNiche').addEventListener('change', onWriteNicheChange);
 document.getElementById('writeTabBtnWrite').addEventListener('click', function () { setWriteTab("write"); });
 document.getElementById('writeTabBtnPost').addEventListener('click', function () { setWriteTab("post"); });
 document.getElementById('writeModeWrite').addEventListener('click', function () { setWriteMode("write"); });
@@ -2088,12 +2235,32 @@ document.getElementById('writeModal').addEventListener('click', function (e) {
   if (e.target === this) closeWriteModal();
 });
 document.getElementById('notesBtn').addEventListener('click', openNotes);
+document.getElementById('tabBtnContent').addEventListener('click', function () { showDashTab("content"); });
+document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
+document.getElementById('linksRefresh').addEventListener('click', function () { linksLoaded = false; loadLinksTab(); });
 document.getElementById('notesClose').addEventListener('click', closeNotes);
 document.getElementById('notesSave').addEventListener('click', function () {
   if (notesTimer) { clearTimeout(notesTimer); notesTimer = null; }
   saveNotesNow();
 });
 document.getElementById('notesText').addEventListener('input', onNotesInput);
+document.addEventListener('visibilitychange', function () {
+  // Tab hidden / app switched away with unsaved text — save it now.
+  if (document.visibilityState === 'hidden' && notesDirty) {
+    if (notesTimer) { clearTimeout(notesTimer); notesTimer = null; }
+    saveNotesNow();
+  }
+});
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', function (e) {
+  // Unload with unsaved text: fire the keepalive save, and hold the unload
+  // prompt so the save is not the only thing standing between Evan and a
+  // lost note. Only fires inside the ~1s debounce window.
+  if (notesDirty) {
+    flushNotesKeepalive();
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 document.getElementById('notesModal').addEventListener('click', function (e) {
   if (e.target === this) closeNotes();
 });
