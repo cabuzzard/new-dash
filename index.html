@@ -526,6 +526,19 @@
       </div>
     </div>
   </div>
+
+  <div id="catModal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-label="Edit category record">
+      <h2 id="catTitle">Edit</h2>
+      <p class="sub" id="catSub"></p>
+      <div id="catFields"></div>
+      <div id="catErr" class="err"></div>
+      <div class="actions">
+        <button id="catSave">Save</button>
+        <button id="catCancel" class="ghost">Cancel</button>
+      </div>
+    </div>
+  </div>
   <button id="notesBtn" class="notes-fab" type="button">Notes</button>
 </main>
 <script>
@@ -607,7 +620,7 @@ var MODAL_FIELDS = [
   { key: "topic", label: "Topic", prop: "Topic", kind: "relation", rel: "topics" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
+var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -683,6 +696,7 @@ async function loadAll() {
     statusOptions = data.statusOptions || [];
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
+    runRows = {}; (runs.runs || []).forEach(function (r) { runRows[r.id] = r; });
     runToDos = {}; (runs.runs || []).forEach(function (r) { runToDos[r.id] = r.todo || ""; });
     runHubs = {}; (runs.runs || []).forEach(function (r) { runHubs[r.id] = r.hub || []; });
     runNiches = {}; (runs.runs || []).forEach(function (r) { runNiches[r.id] = r.niche || []; });
@@ -1175,6 +1189,16 @@ function groupRunId(group) {
   return keys.length === 1 ? keys[0] : null;
 }
 
+// The category record a group header points at: the single run / niche /
+// topic shared by every row under the heading (null when the heading
+// mixes several, e.g. a hub grouping over many runs).
+function groupCatId(group, key) {
+  var ids = {};
+  group.rows.forEach(function (row) { (row[key] || []).forEach(function (id) { ids[id] = true; }); });
+  var keys = Object.keys(ids);
+  return keys.length === 1 ? keys[0] : null;
+}
+
 function groupRowHtml(group) {
   var idx = groupPaths.length;
   groupPaths.push(JSON.stringify(group.path));
@@ -1189,16 +1213,16 @@ function groupRowHtml(group) {
   // It stops propagation so ticking it never toggles the group open/shut;
   // its checked/indeterminate state is synced after render.
   var selBox = '<input type="checkbox" class="grp-sel" data-grp="' + idx + '" onclick="event.stopPropagation()" onchange="toggleGroupSelect(' + idx + ', this.checked)" title="Select everything under this heading for bulk edit">';
-  // On a Run group header, the run name itself is the To Do link: clicking
-  // the title opens the run's To Do modal (run headers only — other
-  // groupings have no run to point at). The To Do text is NOT printed in
-  // the heading. The link stops propagation so it opens the modal instead
-  // of toggling the group; clicking anywhere else on the header toggles.
+  // On a Run, Niche or Topic group header, the name itself is a link:
+  // clicking it opens the category editor for that record (name, To Do
+  // and the record's other fields — Evan asked for more than just a To
+  // Do). The link stops propagation so it opens the editor instead of
+  // toggling the group; clicking anywhere else on the header toggles.
   var labelHtml = esc(label);
-  if (group.col.key === "run") {
-    var runId = groupRunId(group);
-    if (runId) {
-      labelHtml = '<a href="#" class="todo-link" title="Open this run\'s To Do" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + esc(label) + '</a>';
+  if (group.col.key === "run" || group.col.key === "niche" || group.col.key === "topic") {
+    var catId = groupCatId(group, group.col.key);
+    if (catId) {
+      labelHtml = '<a href="#" class="todo-link" title="Edit this ' + group.col.key + ' — name, to do and its fields" onclick="event.stopPropagation();openCategoryModal(\'' + group.col.key + '\', \'' + catId + '\');return false;">' + esc(label) + '</a>';
     }
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
@@ -1337,6 +1361,94 @@ async function saveToDoModal() {
     closeToDoModal();
     render(); // the cell / group header now shows the saved text
     if (todoTabLoaded) renderToDoTab(); // keep the To Do tab's list current too
+  } catch (e) {
+    btn.disabled = false;
+    err.textContent = "Could not save — " + e.message;
+  }
+}
+
+// --- category record editor -------------------------------------------------
+// Clicking a run / niche / topic name (a group header, or a run on the To
+// Do tab) opens this editor for the whole record: its name, its To Do and
+// its guidance fields. k = the key on the getRuns/getNiches/getTopics row,
+// prop = the Notion property the worker's updateCategory writes.
+var CAT_FIELD_SPECS = {
+  run: [
+    { k: "name", prop: "Name", label: "Name", input: "text" },
+    { k: "todo", prop: "To Do", label: "To Do", input: "area" },
+    { k: "voice", prop: "Voice", label: "Voice", input: "area" },
+    { k: "method", prop: "Method", label: "Method", input: "area" },
+    { k: "offer", prop: "Offer", label: "Offer", input: "area" },
+    { k: "ctaLink", prop: "CTA Link", label: "CTA Link", input: "url" },
+    { k: "platform", prop: "Platform", label: "Platform", input: "text" },
+    { k: "format", prop: "Format", label: "Format", input: "text" },
+    { k: "title", prop: "Title", label: "Title", input: "text" },
+    { k: "product", prop: "Product", label: "Product", input: "text" },
+    { k: "specOverride", prop: "Spec Override", label: "Spec Override", input: "area" }
+  ],
+  niche: [
+    { k: "name", prop: "Name", label: "Name", input: "text" },
+    { k: "todo", prop: "To Do", label: "To Do", input: "area" },
+    { k: "keywords", prop: "Keywords", label: "Keywords", input: "area" },
+    { k: "audience", prop: "Audience", label: "Audience", input: "area" }
+  ],
+  topic: [
+    { k: "name", prop: "Name", label: "Name", input: "text" },
+    { k: "todo", prop: "To Do", label: "To Do", input: "area" },
+    { k: "keywords", prop: "Keywords", label: "Keywords", input: "area" },
+    { k: "audience", prop: "Audience", label: "Audience", input: "area" }
+  ]
+};
+var catTarget = null;
+
+function catRowFor(kind, id) {
+  if (kind === "run") return runRows[id];
+  if (kind === "niche") return nicheRows[id];
+  return topicRows[id];
+}
+
+function openCategoryModal(kind, id) {
+  var row = catRowFor(kind, id);
+  if (!row) return;
+  catTarget = { kind: kind, id: id };
+  document.getElementById('catTitle').textContent = "Edit " + kind;
+  document.getElementById('catSub').textContent = "The " + kind + " record itself — name, to do and its fields. Saving writes back to Notion.";
+  document.getElementById('catErr').textContent = "";
+  document.getElementById('catFields').innerHTML = CAT_FIELD_SPECS[kind].map(function (f) {
+    var v = esc(row[f.k] || "");
+    var control = f.input === "area"
+      ? '<textarea id="cat_f_' + f.k + '" rows="4">' + v + '</textarea>'
+      : '<input id="cat_f_' + f.k + '" type="' + (f.input === "url" ? "url" : "text") + '" value="' + v + '">';
+    return '<div class="field"><label for="cat_f_' + f.k + '">' + f.label + '</label>' + control + '</div>';
+  }).join('');
+  document.getElementById('catModal').classList.add('open');
+}
+
+function closeCategoryModal() {
+  document.getElementById('catModal').classList.remove('open');
+  catTarget = null;
+}
+
+async function saveCategoryModal() {
+  if (!catTarget) return;
+  var target = catTarget;
+  var err = document.getElementById('catErr');
+  var pin = gatePin();
+  if (!pin) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var fields = {};
+  CAT_FIELD_SPECS[target.kind].forEach(function (f) {
+    fields[f.prop] = document.getElementById('cat_f_' + f.k).value;
+  });
+  if (!fields["Name"].trim()) { err.textContent = "Name cannot be empty."; return; }
+  var btn = document.getElementById('catSave');
+  btn.disabled = true;
+  try {
+    await workerCall("updateCategory", { kind: target.kind, id: target.id, fields: fields }, pin);
+    btn.disabled = false;
+    closeCategoryModal();
+    await loadAll(); // a rename ripples across headers and pickers — refresh everything
+    render();
+    if (todoTabLoaded) renderToDoTab();
   } catch (e) {
     btn.disabled = false;
     err.textContent = "Could not save — " + e.message;
@@ -2917,7 +3029,8 @@ function renderToDoTab() {
     html += '<div class="todo-grp lvl3" title="Collapse / expand this run" onclick="toggleToDoRun(\'' + k + '\')">' + (collapsed ? '▸' : '▾') + ' Run: ' + esc(nm(runNames, parts[2])) + ' (' + byKey[k].length + ')</div>';
     if (!collapsed) byKey[k].forEach(function (it) {
       var textHtml = it.text ? esc(it.text) : '<span style="color:#8a978c">No to do yet</span>';
-      html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + textHtml + '</span><button type="button" class="ghost" onclick="openToDoModal(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
+      var opener = it.kind === 'run' ? 'openCategoryModal' : 'openToDoModal';
+      html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + textHtml + '</span><button type="button" class="ghost" onclick="' + opener + '(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
     });
   });
   box.innerHTML = html;
@@ -3192,6 +3305,8 @@ document.getElementById('notesModal').addEventListener('click', function (e) {
   if (e.target === this) closeNotes();
 });
 document.getElementById('todoSave').addEventListener('click', saveToDoModal);
+document.getElementById('catSave').addEventListener('click', saveCategoryModal);
+document.getElementById('catCancel').addEventListener('click', closeCategoryModal);
 document.getElementById('todoCancel').addEventListener('click', closeToDoModal);
 document.getElementById('todoModal').addEventListener('click', function (e) {
   if (e.target === this) closeToDoModal();
