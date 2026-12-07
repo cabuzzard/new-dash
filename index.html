@@ -211,6 +211,21 @@
     max-width: none; user-select: none;
   }
   table.out tr.grp td:hover { background: #22301f; }
+  table.out tr.grp td input.grp-sel { width: 15px; height: 15px; accent-color: #2fae5f; cursor: pointer; vertical-align: -2px; margin-right: 7px; }
+  .write-addnew { display: flex; gap: 8px; margin-top: 6px; }
+  .write-addnew input { flex: 1; }
+  .write-addnew-toggle { font-size: 12px; padding: 1px 7px; margin-left: 8px; }
+  .todo-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 4px; }
+  .todo-add .field { min-width: 150px; }
+  .todo-add .todo-add-text { flex: 1; min-width: 220px; }
+  .todo-add .todo-add-btn { min-width: 0; }
+  .todo-grp { font-weight: 700; margin: 16px 0 4px; color: #a8d5b0; }
+  .todo-grp.lvl2 { margin-left: 22px; font-size: 14px; }
+  .todo-grp.lvl3 { margin-left: 44px; font-size: 13px; color: #b9c4bb; }
+  .todo-item { display: flex; gap: 10px; align-items: baseline; margin: 3px 0 3px 66px; }
+  .todo-item .todo-what { color: #8a978c; font-size: 13px; white-space: nowrap; }
+  .todo-item .todo-text { flex: 1; white-space: pre-wrap; }
+  .todo-item button { flex: none; }
 </style>
 </head>
 <body>
@@ -234,6 +249,7 @@
   <div class="page-tabs">
     <button id="tabBtnContent" class="page-tab active" type="button">Content</button>
     <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
+    <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -323,6 +339,42 @@
     <div id="linksRows"></div>
   </div>
 
+  <div id="todoTab" style="display:none">
+    <h1>to do</h1>
+    <p class="lede">Every To Do on the board — the runs' own To Dos and every post's To Do — in order of hub, then niche, then run. Edit any of them right here.</p>
+    <div class="todo-add">
+      <div class="field">
+        <label for="todoAddHub">Hub</label>
+        <select id="todoAddHub"></select>
+      </div>
+      <div class="field">
+        <label for="todoAddTopic">Topic</label>
+        <select id="todoAddTopic"></select>
+      </div>
+      <div class="field">
+        <label for="todoAddNiche">Niche</label>
+        <select id="todoAddNiche"></select>
+      </div>
+      <div class="field">
+        <label for="todoAddRun">Run</label>
+        <select id="todoAddRun"></select>
+      </div>
+      <div class="field todo-add-text">
+        <label for="todoAddText">To do</label>
+        <textarea id="todoAddText" rows="2" placeholder="What needs doing…"></textarea>
+      </div>
+      <div class="field todo-add-btn">
+        <button id="todoAddBtn" type="button">Add</button>
+      </div>
+    </div>
+    <div id="todoAddErr" class="err"></div>
+    <div class="filters">
+      <span id="todoCount" class="live-note" style="margin:0"></span>
+      <button id="todoRefresh" class="ghost" type="button">↺ Refresh</button>
+    </div>
+    <div id="todoList"></div>
+  </div>
+
   <div id="addModal" class="modal-overlay">
     <div class="modal" role="dialog" aria-label="Add new content row">
       <h2>Add new row</h2>
@@ -353,20 +405,44 @@
       </div>
       <div id="writeTabWrite">
       <div class="field">
-        <label for="writeType">Post type</label>
+        <label for="writeType">Post type <button type="button" class="ghost write-addnew-toggle" data-kind="type">+ Add new</button></label>
         <select id="writeType"></select>
+        <div class="write-addnew" id="writeAddNew_type" style="display:none">
+          <input id="writeAddNewInput_type" type="text" placeholder="New post type name">
+          <button type="button" id="writeAddNewBtn_type">Add</button>
+        </div>
       </div>
       <div class="field">
-        <label for="writeStyle">Writing style</label>
+        <label for="writeStyle">Writing style <button type="button" class="ghost write-addnew-toggle" data-kind="style">+ Add new</button></label>
         <select id="writeStyle"></select>
+        <div class="write-addnew" id="writeAddNew_style" style="display:none">
+          <input id="writeAddNewInput_style" type="text" placeholder="New style name">
+          <button type="button" id="writeAddNewBtn_style">Add</button>
+        </div>
       </div>
       <div class="field">
-        <label for="writeNiche">Niche</label>
+        <label for="writeNiche">Niche <button type="button" class="ghost write-addnew-toggle" data-kind="niche">+ Add new</button></label>
         <select id="writeNiche"></select>
+        <div class="write-addnew" id="writeAddNew_niche" style="display:none">
+          <input id="writeAddNewInput_niche" type="text" placeholder="New niche name">
+          <button type="button" id="writeAddNewBtn_niche">Add</button>
+        </div>
       </div>
       <div class="field">
-        <label for="writeTopic">Topic</label>
+        <label for="writeTopic">Topic <button type="button" class="ghost write-addnew-toggle" data-kind="topic">+ Add new</button></label>
         <select id="writeTopic"></select>
+        <div class="write-addnew" id="writeAddNew_topic" style="display:none">
+          <input id="writeAddNewInput_topic" type="text" placeholder="New topic name">
+          <button type="button" id="writeAddNewBtn_topic">Add</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="writeRun">Run <button type="button" class="ghost write-addnew-toggle" data-kind="run">+ Add new</button></label>
+        <select id="writeRun"></select>
+        <div class="write-addnew" id="writeAddNew_run" style="display:none">
+          <input id="writeAddNewInput_run" type="text" placeholder="New run name">
+          <button type="button" id="writeAddNewBtn_run">Add</button>
+        </div>
       </div>
       <div class="write-mode">
         <button id="writeModeWrite" class="active">Write</button>
@@ -509,7 +585,7 @@ var MODAL_FIELDS = [
   { key: "topic", label: "Topic", prop: "Topic", kind: "relation", rel: "topics" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, runToDos = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
+var allRows = [], hubNames = {}, runNames = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -523,6 +599,7 @@ function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true, xc: t
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
+var groupRowIds = []; // render-time index -> the group's row ids (for the header select box); rebuilt with groupPaths
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
 var filtered = [];
 
@@ -585,6 +662,8 @@ async function loadAll() {
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
     runToDos = {}; (runs.runs || []).forEach(function (r) { runToDos[r.id] = r.todo || ""; });
+    runHubs = {}; (runs.runs || []).forEach(function (r) { runHubs[r.id] = r.hub || []; });
+    runNiches = {}; (runs.runs || []).forEach(function (r) { runNiches[r.id] = r.niche || []; });
     rowNames = {}; allRows.forEach(function (r) { rowNames[r.id] = r.name; });
     try {
       var types = await workerCall("getTypes", {});
@@ -910,11 +989,17 @@ function groupRunId(group) {
 function groupRowHtml(group) {
   var idx = groupPaths.length;
   groupPaths.push(JSON.stringify(group.path));
+  groupRowIds.push(group.rows.map(function (r) { return r.id; }));
   var expanded = !!expandedGroups[JSON.stringify(group.path)];
   var arrow = expanded ? "▾" : "▸";
   var label = group.value === "" ? "— (empty)" : group.value;
   var n = group.rows.length;
   var indent = 10 + group.depth * 24;
+  // The header's select box multi-selects everything within the heading
+  // (all of the group's rows, nested subgroups included) for bulk edit.
+  // It stops propagation so ticking it never toggles the group open/shut;
+  // its checked/indeterminate state is synced after render.
+  var selBox = '<input type="checkbox" class="grp-sel" data-grp="' + idx + '" onclick="event.stopPropagation()" onchange="toggleGroupSelect(' + idx + ', this.checked)" title="Select everything under this heading for bulk edit">';
   // On a Run group header, the run name itself is the To Do link: clicking
   // the title opens the run's To Do modal (run headers only — other
   // groupings have no run to point at). The To Do text is NOT printed in
@@ -927,8 +1012,34 @@ function groupRowHtml(group) {
       labelHtml = '<a href="#" class="todo-link" title="Open this run\'s To Do" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + esc(label) + '</a>';
     }
   }
-  var text = arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s");
+  var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s");
   return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
+}
+
+// Select (on) or deselect (off) every row inside a group heading — the
+// heading's rows include everything nested under it.
+function toggleGroupSelect(idx, on) {
+  var ids = groupRowIds[idx];
+  if (!ids) return;
+  ids.forEach(function (id) {
+    if (on) selected[id] = true; else delete selected[id];
+  });
+  render();
+}
+
+// After a render, each group header's select box shows its group's state:
+// ticked when every row under the heading is selected, dash (indeterminate)
+// when only some are.
+function syncGroupSelChecks() {
+  if (!document.querySelectorAll) return;
+  var boxes = document.querySelectorAll('input.grp-sel');
+  boxes.forEach(function (box) {
+    var ids = groupRowIds[Number(box.getAttribute('data-grp'))] || [];
+    var sel = 0;
+    ids.forEach(function (id) { if (selected[id]) sel++; });
+    box.checked = ids.length > 0 && sel === ids.length;
+    box.indeterminate = sel > 0 && sel < ids.length;
+  });
 }
 
 function renderGroups(groups) {
@@ -1035,6 +1146,7 @@ async function saveToDoModal() {
     btn.disabled = false;
     closeToDoModal();
     render(); // the cell / group header now shows the saved text
+    if (todoTabLoaded) renderToDoTab(); // keep the To Do tab's list current too
   } catch (e) {
     btn.disabled = false;
     err.textContent = "Could not save — " + e.message;
@@ -1066,12 +1178,14 @@ function render() {
   filtered.sort(compareRows);
   renderHeader();
   groupPaths = [];
+  groupRowIds = [];
   var body = document.getElementById('outBody');
   if (sortLevels.length === 0) {
     body.innerHTML = filtered.map(rowHtml).join('');
   } else {
     body.innerHTML = renderGroups(buildGroups(filtered, 0, [])).join('');
   }
+  syncGroupSelChecks();
   document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
   var selCount = Object.keys(selected).length;
   document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
@@ -1924,6 +2038,8 @@ var writeTypeId = null; // picked Type row id
 var writeStyleId = ""; // picked Style row id ("" = no style); pre-picked from the row's saved Style
 var writeNicheId = ""; // picked Niche row id ("" = no niche); pre-picked from the row's saved Niche
 var writeTopicId = ""; // picked Topic row id ("" = no topic); pre-picked from the row's saved Topic
+var writeRunId = ""; // picked Run row id ("" = no run); pre-picked from the row's saved Run
+var writeRowHubId = ""; // the open row's hub id — scopes the Run picker and the add-new creates
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
 var writeImageUrl = null; // R2 URL of the generated post image, or null
@@ -2138,7 +2254,7 @@ function updateWriteGenerate() {
   var btn = document.getElementById('writeGenerate');
   btn.disabled = !(writeTypeId && prompt);
   btn.textContent = writeMode === "repurpose" ? "Repurpose" : "Write";
-  document.getElementById('writeSave').style.display = writeDraft ? "" : "none";
+  document.getElementById('writeSave').style.display = (writeDraft || writeClassChanged()) ? "" : "none";
 }
 function setWriteMode(mode) {
   writeMode = mode;
@@ -2162,51 +2278,40 @@ function openWriteModal(rowId) {
   document.getElementById('writeCopyIdRow').style.display = "none";
   document.getElementById('writeTitle').textContent = "Write: " + row.name;
   document.getElementById('writeSub').textContent = "The idea: “" + row.name + "”. Pick a post type, tell the writer what to aim at, review the draft, then save.";
-  var sel = document.getElementById('writeType');
-  var ids = Object.keys(typeRows);
-  sel.innerHTML = '<option value="">— pick a post type —</option>' + ids.map(function (id) {
-    return '<option value="' + id + '">' + esc(typeRows[id].name) + '</option>';
-  }).join('');
   var current = (row.type && row.type[0]) || "";
   writeTypeId = (current && typeRows[current]) ? current : "";
-  sel.value = writeTypeId;
+  buildWriteTypeSelect();
   // The Style picker sits beside the Type picker: it opens on the row's
   // saved Style ("" = no style). Changing it only re-points the pick —
   // the style's rules join the NEXT Generate, and Save carries it to the
   // row (or onto the new row, in Repurpose).
-  var ssel = document.getElementById('writeStyle');
-  var sids = Object.keys(styleRows);
-  ssel.innerHTML = '<option value="">— no style —</option>' + sids.map(function (id) {
-    return '<option value="' + id + '">' + esc(styleRows[id].name) + '</option>';
-  }).join('');
   var curStyle = (row.style && row.style[0]) || "";
   writeStyleId = (curStyle && styleRows[curStyle]) ? curStyle : "";
-  ssel.value = writeStyleId;
+  buildWriteStyleSelect();
   // The Niche picker sits under the Style picker: it opens on the row's
   // saved Niche ("" = no niche). Changing it only re-points the pick —
   // the niche's keywords and audience join the NEXT Generate (replacing
   // the hub's), and Save carries it to the row (or onto the new row, in
   // Repurpose).
-  var nsel = document.getElementById('writeNiche');
-  var nids = Object.keys(nicheRows);
-  nsel.innerHTML = '<option value="">— no niche —</option>' + nids.map(function (id) {
-    return '<option value="' + id + '">' + esc(nicheRows[id].name) + '</option>';
-  }).join('');
   var curNiche = (row.niche && row.niche[0]) || "";
   writeNicheId = (curNiche && nicheRows[curNiche]) ? curNiche : "";
-  nsel.value = writeNicheId;
+  buildWriteNicheSelect();
   // The Topic picker sits under the Niche picker: it opens on the row's
   // saved Topic ("" = no topic). Changing it only re-points the pick —
   // the topic carries no writer override, and Save carries it to the
   // row (or onto the new row, in Repurpose).
-  var tsel = document.getElementById('writeTopic');
-  var tids = Object.keys(topicRows);
-  tsel.innerHTML = '<option value="">— no topic —</option>' + tids.map(function (id) {
-    return '<option value="' + id + '">' + esc(topicRows[id].name) + '</option>';
-  }).join('');
   var curTopic = (row.topic && row.topic[0]) || "";
   writeTopicId = (curTopic && topicRows[curTopic]) ? curTopic : "";
-  tsel.value = writeTopicId;
+  buildWriteTopicSelect();
+  // The Run picker sits under the Topic picker: it opens on the row's
+  // saved Run and lists the runs of the row's hub (the row's current run
+  // always shows). Changing it moves the post: the writer follows the
+  // NEW run's guidance, and Save carries the new run to the row.
+  writeRowHubId = (row.hub && row.hub[0]) || "";
+  var curRun = (row.run && row.run[0]) || "";
+  writeRunId = (curRun && runNames[curRun]) ? curRun : "";
+  buildWriteRunSelect();
+  hideWriteAddNews();
   writeEssential = writeEssentialFor(writeTypeId);
   renderWriteEssential();
   renderWriteDraft();
@@ -2226,6 +2331,8 @@ function closeWriteModal() {
   writeStyleId = "";
   writeNicheId = "";
   writeTopicId = "";
+  writeRunId = "";
+  writeRowHubId = "";
 }
 function onWriteTypeChange() {
   writeTypeId = document.getElementById('writeType').value || null;
@@ -2241,16 +2348,187 @@ function onWriteStyleChange() {
   // Style only steers the writer's rules and the save — no draft reset
   // (unlike a Type change, which changes the fields themselves).
   writeStyleId = document.getElementById('writeStyle').value || "";
+  updateWriteGenerate();
 }
 function onWriteNicheChange() {
   // Niche only steers the writer's keywords/audience and the save — no
   // draft reset (unlike a Type change, which changes the fields).
   writeNicheId = document.getElementById('writeNiche').value || "";
+  updateWriteGenerate();
 }
 function onWriteTopicChange() {
   // Topic only re-points the row's Topic on save — it carries no writer
   // override, so no draft reset (unlike a Type change).
   writeTopicId = document.getElementById('writeTopic').value || "";
+  updateWriteGenerate();
+}
+function onWriteRunChange() {
+  // Run re-points the post: the writer follows the NEW run's guidance on
+  // the next Generate, and Save carries the new run to the row. No draft
+  // reset (unlike a Type change, which changes the fields).
+  writeRunId = document.getElementById('writeRun').value || "";
+  updateWriteGenerate();
+}
+
+// --- write modal pickers ------------------------------------------------------
+// Each picker is rebuilt from its registry by its builder (openWriteModal
+// and the add-new flow both use them). The Run picker lists the runs of
+// the open row's hub; the row's current run always shows.
+function buildWriteTypeSelect() {
+  var sel = document.getElementById('writeType');
+  sel.innerHTML = '<option value="">— pick a post type —</option>' + Object.keys(typeRows).map(function (id) {
+    return '<option value="' + id + '">' + esc(typeRows[id].name) + '</option>';
+  }).join('');
+  sel.value = writeTypeId || "";
+}
+function buildWriteStyleSelect() {
+  var sel = document.getElementById('writeStyle');
+  sel.innerHTML = '<option value="">— no style —</option>' + Object.keys(styleRows).map(function (id) {
+    return '<option value="' + id + '">' + esc(styleRows[id].name) + '</option>';
+  }).join('');
+  sel.value = writeStyleId || "";
+}
+function buildWriteNicheSelect() {
+  var sel = document.getElementById('writeNiche');
+  sel.innerHTML = '<option value="">— no niche —</option>' + Object.keys(nicheRows).map(function (id) {
+    return '<option value="' + id + '">' + esc(nicheRows[id].name) + '</option>';
+  }).join('');
+  sel.value = writeNicheId || "";
+}
+function buildWriteTopicSelect() {
+  var sel = document.getElementById('writeTopic');
+  sel.innerHTML = '<option value="">— no topic —</option>' + Object.keys(topicRows).map(function (id) {
+    return '<option value="' + id + '">' + esc(topicRows[id].name) + '</option>';
+  }).join('');
+  sel.value = writeTopicId || "";
+}
+function buildWriteRunSelect() {
+  var sel = document.getElementById('writeRun');
+  var ids = Object.keys(runNames).filter(function (id) {
+    if (id === writeRunId) return true; // the current pick always shows
+    if (!writeRowHubId) return true;
+    var hubs = runHubs[id] || [];
+    return !hubs.length || hubs.indexOf(writeRowHubId) !== -1;
+  });
+  sel.innerHTML = '<option value="">— no run —</option>' + ids.map(function (id) {
+    return '<option value="' + id + '">' + esc(runNames[id]) + '</option>';
+  }).join('');
+  sel.value = writeRunId || "";
+}
+
+// --- write modal add-new ------------------------------------------------------
+// Every dropdown in the modal carries a "+ Add new": type a name, Add,
+// and the worker creates it (createType / createStyle / createNiche /
+// createTopic / createRun — niche, topic and run are created under the
+// open row's hub), the picker gains it, and it becomes the pick. A name
+// that already exists resolves to the existing entry (the worker dedupes).
+var WRITE_ADDNEW = {
+  type: { action: "createType", label: "post type" },
+  style: { action: "createStyle", label: "style" },
+  niche: { action: "createNiche", label: "niche", hub: true },
+  topic: { action: "createTopic", label: "topic", hub: true },
+  run: { action: "createRun", label: "run", hub: true },
+};
+function hideWriteAddNews() {
+  Object.keys(WRITE_ADDNEW).forEach(function (kind) {
+    var box = document.getElementById('writeAddNew_' + kind);
+    if (box) box.style.display = "none";
+    var input = document.getElementById('writeAddNewInput_' + kind);
+    if (input) input.value = "";
+  });
+}
+function toggleWriteAddNew(kind) {
+  var box = document.getElementById('writeAddNew_' + kind);
+  if (!box) return;
+  var show = box.style.display === "none";
+  box.style.display = show ? "" : "none";
+  if (show) {
+    var input = document.getElementById('writeAddNewInput_' + kind);
+    if (input) input.focus();
+  }
+}
+async function submitWriteAddNew(kind) {
+  var cfg = WRITE_ADDNEW[kind];
+  var errEl = document.getElementById('writeErr');
+  var input = document.getElementById('writeAddNewInput_' + kind);
+  var name = (input.value || "").trim();
+  if (!name) { errEl.textContent = "Type the new " + cfg.label + "'s name first."; return; }
+  var pin = gatePin();
+  if (!pin) { errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var btn = document.getElementById('writeAddNewBtn_' + kind);
+  btn.disabled = true;
+  try {
+    var body = { name: name };
+    if (cfg.hub && writeRowHubId) body.hubId = writeRowHubId;
+    var res = await workerCall(cfg.action, body, pin);
+    var hubArr = writeRowHubId ? [writeRowHubId] : [];
+    if (kind === "type") {
+      typeRows[res.id] = { id: res.id, name: res.name, description: "", contentFields: [], designSpec: "", writingRules: "" };
+      typeNames[res.id] = res.name;
+      writeTypeId = res.id;
+      buildWriteTypeSelect();
+      writeEssential = writeEssentialFor(writeTypeId);
+      writeDraft = null;
+      writeImageUrl = null;
+      renderWriteEssential();
+      renderWriteDraft();
+    } else if (kind === "style") {
+      styleRows[res.id] = { id: res.id, name: res.name, description: "", writingRules: "" };
+      styleNames[res.id] = res.name;
+      writeStyleId = res.id;
+      buildWriteStyleSelect();
+    } else if (kind === "niche") {
+      nicheRows[res.id] = { id: res.id, name: res.name, hub: hubArr, keywords: "", audience: "", topic: [] };
+      nicheNames[res.id] = res.name;
+      writeNicheId = res.id;
+      buildWriteNicheSelect();
+    } else if (kind === "topic") {
+      topicRows[res.id] = { id: res.id, name: res.name, hub: hubArr, keywords: "", audience: "" };
+      topicNames[res.id] = res.name;
+      writeTopicId = res.id;
+      buildWriteTopicSelect();
+    } else if (kind === "run") {
+      runNames[res.id] = res.name;
+      runToDos[res.id] = "";
+      runHubs[res.id] = hubArr;
+      runNiches[res.id] = [];
+      writeRunId = res.id;
+      buildWriteRunSelect();
+    }
+    document.getElementById('writeAddNew_' + kind).style.display = "none";
+    input.value = "";
+    errEl.textContent = (res.created ? "Added " : "Already exists — picked ") + "the " + cfg.label + " “" + res.name + "”.";
+    updateWriteGenerate();
+  } catch (e) {
+    errEl.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// The open row, looked up by the modal's row id.
+function writeRowObj() {
+  for (var i = 0; i < allRows.length; i++) if (allRows[i].id === writeRowId) return allRows[i];
+  return null;
+}
+// True when any classification pick (Type / Style / Niche / Topic / Run)
+// differs from the open row's saved values — the modal then offers Save
+// even without a draft, and Save writes ONLY those picks (through
+// updateContent, the plain property editor — no Status or Type side
+// effects beyond the picks themselves). Write mode only: Repurpose
+// always needs a draft.
+function writeClassChanged() {
+  if (writeMode !== "write" || !writeRowId) return false;
+  var row = writeRowObj();
+  if (!row) return false;
+  var cur = function (arr) { return (arr && arr[0]) || ""; };
+  return (writeTypeId || "") !== cur(row.type)
+    || writeStyleId !== cur(row.style)
+    || writeNicheId !== cur(row.niche)
+    || writeTopicId !== cur(row.topic)
+    || writeRunId !== cur(row.run);
 }
 function readWriteDraft() {
   var fields = {};
@@ -2277,6 +2555,7 @@ async function generateWrite() {
     if (writeStyleId) wbody.styleId = writeStyleId; // omitted when no style is picked
     if (writeNicheId) wbody.nicheId = writeNicheId; // omitted when no niche is picked
     if (writeTopicId) wbody.topicId = writeTopicId; // omitted when no topic is picked (writeRow ignores it; saveRow applies it)
+    if (writeRunId) wbody.runId = writeRunId; // the picked run steers the writer (its guidance + CTA), like the row's own run would
     var res = await workerCall("writeRow", wbody, pin);
     writeDraft = res.fields;
     writeEssential = res.essentialFields || writeEssential;
@@ -2296,19 +2575,51 @@ async function generateWrite() {
 }
 async function saveWrite() {
   var errEl = document.getElementById('writeErr');
-  if (!writeDraft) { errEl.textContent = "Run the writer first — there is no draft to save yet."; return; }
-  var fields = readWriteDraft();
+  if (!writeDraft && !writeClassChanged()) { errEl.textContent = "Run the writer first — there is no draft to save yet."; return; }
   var pin = gatePin();
   if (!pin) { errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
   var btn = document.getElementById('writeSave');
   btn.disabled = true;
   errEl.textContent = "Saving…";
+  // No draft, but a classification pick changed: save ONLY the picks,
+  // through updateContent (the plain property editor — the same path the
+  // bulk editor uses). No Status change, no writer fields touched.
+  if (!writeDraft) {
+    try {
+      var row = writeRowObj();
+      var cur = function (arr) { return (arr && arr[0]) || ""; };
+      var props = {};
+      if ((writeTypeId || "") !== cur(row.type) && writeTypeId) props.Type = [writeTypeId];
+      if (writeStyleId !== cur(row.style)) props.Style = writeStyleId ? [writeStyleId] : "";
+      if (writeNicheId !== cur(row.niche)) props.Niche = writeNicheId ? [writeNicheId] : "";
+      if (writeTopicId !== cur(row.topic)) props.Topic = writeTopicId ? [writeTopicId] : "";
+      if (writeRunId !== cur(row.run)) props.Run = writeRunId ? [writeRunId] : "";
+      var savedRowId = writeRowId;
+      await workerCall("updateContent", { rowId: savedRowId, properties: props }, pin);
+      closeWriteModal();
+      await loadAll();
+      if (!revealRow(savedRowId)) {
+        var st2 = document.getElementById('outStatus');
+        st2.textContent = "Saved the changes — the row is hidden by the current filters; clear filters to see it.";
+        st2.className = "live-note";
+      }
+    } catch (e) {
+      errEl.textContent = (e.status === 403)
+        ? "Wrong PIN — reload the page and enter your PIN at the gate."
+        : e.message;
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+  var fields = readWriteDraft();
   try {
     var payload = { rowId: writeRowId, type: writeTypeId, mode: writeMode, fields: fields };
     if (writeImageUrl) payload.imageUrl = writeImageUrl; // omitted entirely when no image was generated
     if (writeStyleId) payload.styleId = writeStyleId; // the picked style saves onto the row (or the new row, in Repurpose)
     if (writeNicheId) payload.nicheId = writeNicheId; // the picked niche saves onto the row (or the new row, in Repurpose)
     if (writeTopicId) payload.topicId = writeTopicId; // the picked topic saves onto the row (or the new row, in Repurpose)
+    if (writeRunId) payload.runId = writeRunId; // the picked run: Write moves the post; Repurpose lands the new row in it
     var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
     closeWriteModal();
@@ -2327,19 +2638,141 @@ async function saveWrite() {
   }
 }
 
-// --- page tabs (Content / Links) --------------------------------------------
-// The Links tab is just the saved links in rows — the old dash Links tab's
-// list, read live from the Saved Posts database through the worker
-// (getLinks), so new saves show up on their own. Loaded on first open.
+// --- page tabs (Content / Links / To Do) --------------------------------------
 var linksLoaded = false;
+var todoTabLoaded = false;
 
 function showDashTab(name) {
-  var links = name === "links";
-  document.getElementById('contentTab').style.display = links ? "none" : "";
-  document.getElementById('linksTab').style.display = links ? "" : "none";
-  document.getElementById('tabBtnContent').classList.toggle('active', !links);
-  document.getElementById('tabBtnLinks').classList.toggle('active', links);
-  if (links && !linksLoaded) loadLinksTab();
+  document.getElementById('contentTab').style.display = name === "content" ? "" : "none";
+  document.getElementById('linksTab').style.display = name === "links" ? "" : "none";
+  document.getElementById('todoTab').style.display = name === "todo" ? "" : "none";
+  document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
+  document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
+  document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
+  if (name === "links" && !linksLoaded) loadLinksTab();
+  if (name === "todo" && !todoTabLoaded) {
+    todoTabLoaded = true;
+    refreshToDoAddForm();
+    renderToDoTab();
+  }
+}
+
+// --- to do tab ------------------------------------------------------------------
+// Every To Do in one list: each run's own To Do (the Runs DB field) and
+// every content row's To Do, ordered Hub -> Niche -> Run with group
+// headings. Editing an item reuses the To Do modal (row scope saves
+// through updateContent, run scope through updateRunToDo). Add new
+// creates a content row (Status Idea) carrying the typed To Do under the
+// picked Hub / Topic / Niche / Run — the picks go to createContent by
+// name, like the Add-new modal's.
+function todoItems() {
+  var items = [];
+  Object.keys(runNames).forEach(function (runId) {
+    var t = (runToDos[runId] || "").trim();
+    if (!t) return;
+    items.push({ kind: "run", id: runId, hub: (runHubs[runId] || [])[0] || "", niche: (runNiches[runId] || [])[0] || "", run: runId, label: "Run: " + runNames[runId], text: t });
+  });
+  allRows.forEach(function (r) {
+    var t = (r.toDo || "").trim();
+    if (!t) return;
+    items.push({ kind: "row", id: r.id, hub: (r.hub || [])[0] || "", niche: (r.niche || [])[0] || "", run: (r.run || [])[0] || "", label: r.name || "(untitled)", text: t });
+  });
+  return items;
+}
+function renderToDoTab() {
+  var box = document.getElementById('todoList');
+  var count = document.getElementById('todoCount');
+  var items = todoItems();
+  count.textContent = items.length + " to do" + (items.length === 1 ? "" : "s");
+  if (!items.length) { box.innerHTML = '<div class="empty">No To Dos yet — add one above.</div>'; return; }
+  var nm = function (map, id) { return id ? (map[id] || "—") : "— (none)"; };
+  var byKey = {};
+  items.forEach(function (it) {
+    var k = it.hub + "|" + it.niche + "|" + it.run;
+    (byKey[k] = byKey[k] || []).push(it);
+  });
+  var keys = Object.keys(byKey).sort(function (a, b) {
+    var pa = a.split("|"), pb = b.split("|");
+    for (var i = 0; i < 3; i++) {
+      var c = nm([hubNames, nicheNames, runNames][i], pa[i]).localeCompare(nm([hubNames, nicheNames, runNames][i], pb[i]));
+      if (c) return c;
+    }
+    return 0;
+  });
+  var html = "";
+  var lastHub = null, lastNiche = null;
+  keys.forEach(function (k) {
+    var parts = k.split("|");
+    if (parts[0] !== lastHub) { html += '<div class="todo-grp">Hub: ' + esc(nm(hubNames, parts[0])) + '</div>'; lastHub = parts[0]; lastNiche = null; }
+    if (parts[1] !== lastNiche) { html += '<div class="todo-grp lvl2">Niche: ' + esc(nm(nicheNames, parts[1])) + '</div>'; lastNiche = parts[1]; }
+    html += '<div class="todo-grp lvl3">Run: ' + esc(nm(runNames, parts[2])) + '</div>';
+    byKey[k].forEach(function (it) {
+      html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + esc(it.text) + '</span><button type="button" class="ghost" onclick="openToDoModal(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
+    });
+  });
+  box.innerHTML = html;
+}
+function todoAddOptions(selId, pairs) {
+  var sel = document.getElementById(selId);
+  var prev = sel.value;
+  sel.innerHTML = '<option value="">— none —</option>' + pairs.map(function (p) {
+    return '<option value="' + p[0] + '">' + esc(p[1]) + '</option>';
+  }).join('');
+  if (prev && pairs.some(function (p) { return p[0] === prev; })) sel.value = prev;
+}
+// The add form's pickers cascade: Topic / Niche / Run narrow to the
+// picked Hub (a niche also narrows to the picked Topic when it has one).
+function refreshToDoAddForm() {
+  todoAddOptions('todoAddHub', Object.keys(hubNames).map(function (id) { return [id, hubNames[id]]; }));
+  var hubId = document.getElementById('todoAddHub').value || "";
+  todoAddOptions('todoAddTopic', Object.keys(topicRows).filter(function (id) {
+    var h = topicRows[id].hub || [];
+    return !hubId || !h.length || h.indexOf(hubId) !== -1;
+  }).map(function (id) { return [id, topicRows[id].name]; }));
+  var topicId = document.getElementById('todoAddTopic').value || "";
+  todoAddOptions('todoAddNiche', Object.keys(nicheRows).filter(function (id) {
+    var n = nicheRows[id];
+    if (hubId && (n.hub || []).length && (n.hub || []).indexOf(hubId) === -1) return false;
+    if (topicId && (n.topic || []).length && (n.topic || []).indexOf(topicId) === -1) return false;
+    return true;
+  }).map(function (id) { return [id, nicheRows[id].name]; }));
+  todoAddOptions('todoAddRun', Object.keys(runNames).filter(function (id) {
+    var h = runHubs[id] || [];
+    return !hubId || !h.length || h.indexOf(hubId) !== -1;
+  }).map(function (id) { return [id, runNames[id]]; }));
+}
+async function submitToDoAdd() {
+  var errEl = document.getElementById('todoAddErr');
+  var text = (document.getElementById('todoAddText').value || "").trim();
+  if (!text) { errEl.textContent = "Type the To Do first."; return; }
+  var pin = gatePin();
+  if (!pin) { errEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var hubId = document.getElementById('todoAddHub').value || "";
+  var topicId = document.getElementById('todoAddTopic').value || "";
+  var nicheId = document.getElementById('todoAddNiche').value || "";
+  var runId = document.getElementById('todoAddRun').value || "";
+  var props = { Name: text.split("\n")[0].slice(0, 120), Status: "Idea", "To Do": text };
+  if (hubId) props.Hub = hubNames[hubId];
+  if (topicId) props.Topic = topicRows[topicId].name;
+  if (nicheId) props.Niche = nicheNames[nicheId];
+  if (runId) props.Run = runNames[runId];
+  var btn = document.getElementById('todoAddBtn');
+  btn.disabled = true;
+  errEl.textContent = "Adding…";
+  try {
+    await workerCall("createContent", { properties: props }, pin);
+    document.getElementById('todoAddText').value = "";
+    errEl.textContent = "";
+    await loadAll();
+    refreshToDoAddForm();
+    renderToDoTab();
+  } catch (e) {
+    errEl.textContent = (e.status === 403)
+      ? "Wrong PIN — reload the page and enter your PIN at the gate."
+      : e.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 async function loadLinksTab() {
@@ -2485,6 +2918,13 @@ document.getElementById('writeType').addEventListener('change', onWriteTypeChang
 document.getElementById('writeStyle').addEventListener('change', onWriteStyleChange);
 document.getElementById('writeNiche').addEventListener('change', onWriteNicheChange);
 document.getElementById('writeTopic').addEventListener('change', onWriteTopicChange);
+document.getElementById('writeRun').addEventListener('change', onWriteRunChange);
+if (document.querySelectorAll) document.querySelectorAll('.write-addnew-toggle').forEach(function (b) {
+  b.addEventListener('click', function () { toggleWriteAddNew(b.getAttribute('data-kind')); });
+});
+Object.keys(WRITE_ADDNEW).forEach(function (kind) {
+  document.getElementById('writeAddNewBtn_' + kind).addEventListener('click', function () { submitWriteAddNew(kind); });
+});
 document.getElementById('writeTabBtnWrite').addEventListener('click', function () { setWriteTab("write"); });
 document.getElementById('writeTabBtnPost').addEventListener('click', function () { setWriteTab("post"); });
 document.getElementById('writeModeWrite').addEventListener('click', function () { setWriteMode("write"); });
@@ -2502,6 +2942,15 @@ document.getElementById('writeModal').addEventListener('click', function (e) {
 document.getElementById('notesBtn').addEventListener('click', openNotes);
 document.getElementById('tabBtnContent').addEventListener('click', function () { showDashTab("content"); });
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
+document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
+document.getElementById('todoRefresh').addEventListener('click', async function () {
+  await loadAll();
+  refreshToDoAddForm();
+  renderToDoTab();
+});
+document.getElementById('todoAddBtn').addEventListener('click', submitToDoAdd);
+document.getElementById('todoAddHub').addEventListener('change', refreshToDoAddForm);
+document.getElementById('todoAddTopic').addEventListener('change', refreshToDoAddForm);
 document.getElementById('linksRefresh').addEventListener('click', function () { linksLoaded = false; loadLinksTab(); });
 document.getElementById('notesClose').addEventListener('click', closeNotes);
 document.getElementById('notesSave').addEventListener('click', function () {
