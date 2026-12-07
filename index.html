@@ -526,7 +526,6 @@ var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
   { key: "toDo", label: "To Do", kind: "text" },
-  { key: "runToDo", label: "Run To Do", kind: "text", derived: true },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
   { key: "niche", label: "Niche", kind: "relation", rel: "niches" },
@@ -711,10 +710,8 @@ function buildFilterOptions() {
 }
 
 function buildBulkFieldOptions() {
-  // Derived columns (Run To Do) are read-only views of another record's
-  // field — they are not row properties, so bulk edit must not offer them.
   document.getElementById('bulkField').innerHTML =
-    '<option value="">— pick a field —</option>' + COLUMNS.filter(function (col) { return !col.derived; }).map(function (col) {
+    '<option value="">— pick a field —</option>' + COLUMNS.map(function (col) {
       return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
     }).join('');
 }
@@ -729,7 +726,6 @@ function buildWhereFieldOptions() {
 
 // --- display / filter / sort -------------------------------------------------
 function displayValue(row, col) {
-  if (col.key === "runToDo") return (row.run || []).map(function (id) { return runToDos[id] || ""; }).filter(function (s) { return s; }).join(", ");
   if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
   if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
   if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
@@ -835,13 +831,6 @@ function cellHtml(row, col) {
   if (col.key === "toDo") {
     // The To Do cell is a link into the To Do modal (row-level edit).
     return '<a href="#" class="todo-link' + (v ? '' : ' todo-empty') + '" onclick="openToDoModal(\'row\', \'' + row.id + '\');return false;">' + (v ? esc(v) : "To do") + '</a>';
-  }
-  if (col.key === "runToDo") {
-    // Run-level To Do, shown on every row of the run: the cell is a link
-    // into the To Do modal in run scope (saves through updateRunToDo).
-    var runId = (row.run || [])[0] || "";
-    if (!runId) return '<span class="missing">—</span>';
-    return '<a href="#" class="todo-link' + (v ? '' : ' todo-empty') + '" title="Open this run\'s To Do" onclick="openToDoModal(\'run\', \'' + runId + '\');return false;">' + (v ? esc(v) : "To do") + '</a>';
   }
   if (col.key === "status") {
     // Status column only: Development orange, Publish yellow, Published
@@ -2682,8 +2671,9 @@ function showDashTab(name) {
 function todoItems() {
   var items = [];
   Object.keys(runNames).forEach(function (runId) {
+    // Every run is listed, To Do or not — the run level stays visible on
+    // the tab and a blank run can take a To Do through its Edit button.
     var t = (runToDos[runId] || "").trim();
-    if (!t) return;
     items.push({ kind: "run", id: runId, hub: (runHubs[runId] || [])[0] || "", niche: (runNiches[runId] || [])[0] || "", run: runId, label: "Run: " + runNames[runId], text: t });
   });
   allRows.forEach(function (r) {
@@ -2709,7 +2699,8 @@ function renderToDoTab() {
   var box = document.getElementById('todoList');
   var count = document.getElementById('todoCount');
   var items = todoItems();
-  count.textContent = items.length + " to do" + (items.length === 1 ? "" : "s");
+  var withText = items.filter(function (it) { return it.text; }).length;
+  count.textContent = withText + " to do" + (withText === 1 ? "" : "s") + " · " + Object.keys(runNames).length + " runs";
   if (!items.length) { box.innerHTML = '<div class="empty">No To Dos yet — add one above.</div>'; return; }
   var nm = function (map, id) { return id ? (map[id] || "—") : "— (none)"; };
   var byKey = {};
@@ -2734,7 +2725,8 @@ function renderToDoTab() {
     var collapsed = !!todoCollapsedRuns[k];
     html += '<div class="todo-grp lvl3" title="Collapse / expand this run" onclick="toggleToDoRun(\'' + k + '\')">' + (collapsed ? '▸' : '▾') + ' Run: ' + esc(nm(runNames, parts[2])) + ' (' + byKey[k].length + ')</div>';
     if (!collapsed) byKey[k].forEach(function (it) {
-      html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + esc(it.text) + '</span><button type="button" class="ghost" onclick="openToDoModal(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
+      var textHtml = it.text ? esc(it.text) : '<span style="color:#8a978c">No to do yet</span>';
+      html += '<div class="todo-item"><span class="todo-what">' + esc(it.label) + '</span><span class="todo-text">' + textHtml + '</span><button type="button" class="ghost" onclick="openToDoModal(\'' + it.kind + '\', \'' + it.id + '\')">Edit</button></div>';
     });
   });
   box.innerHTML = html;
