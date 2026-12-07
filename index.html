@@ -125,7 +125,13 @@
   table.out td a.name-link:hover { text-decoration: underline; }
   /* To Do cells and Run group headers open the To Do modal. */
   table.out td a.todo-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
-  .grp-td-count { float: right; color: #8a978c; font-weight: 400; }
+  /* The TD count sticks to the visible right edge of the table: the
+     heading cell spans the table's full (scrollable) width, so a plain
+     float would park the count at the far end, off-screen. Sticky keeps
+     it pinned to the right of what is on screen; the background matches
+     the heading row so it slides over the heading text cleanly. */
+  .grp-td-count { float: right; position: sticky; right: 10px; background: #1a211c; padding-left: 12px; color: #8a978c; font-weight: 400; }
+  table.out tr.grp td:hover .grp-td-count { background: #22301f; }
   table.out td a.todo-link:hover { text-decoration: underline; }
   table.out td a.todo-link.todo-empty { color: #8a978d; }
   table.out tr.grp td a.todo-link { color: #a8d5b0; }
