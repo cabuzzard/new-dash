@@ -204,6 +204,12 @@
   }
   table.out th:first-child { cursor: default; }
   table.out th:hover { color: #a8d5b0; }
+  table.out th.col-group-th { background: #223d27; color: #cfe6d2; }
+  table.out th.col-group-th:hover { color: #ffffff; }
+  table.out th.grp-member { background: rgba(127, 185, 138, 0.10); }
+  .grp-x { background: none; border: none; color: #b9c4bb; cursor: pointer; font-size: 13px; padding: 0 2px; text-transform: none; }
+  .grp-x:hover { color: #ffffff; }
+  table.out td.grp-cell { color: #8a978c; text-align: center; }
   table.out td { max-width: 280px; white-space: nowrap; overflow: hidden; }
   table.out td.missing { color: #8a978d; }
   table.out tr.sel { background: #1e2b1f; }
@@ -268,6 +274,7 @@
     <button id="fltClear" class="ghost">Clear filters</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
+    <button id="colGroupAdd" class="ghost" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
     <button id="sortBtn" class="ghost" title="Sort levels — tap to add, remove, or flip them">Sort</button>
     <button id="addNewBtn">+ Add new</button>
   </div>
@@ -854,8 +861,19 @@ function cellHtml(row, col) {
 function renderHeader() {
   var allChecked = filtered.length > 0 && filtered.every(function (r) { return selected[r.id]; });
   var html = '<th><input type="checkbox" onchange="toggleAll(this.checked)"' + (allChecked ? ' checked' : '') + '></th>';
-  html += COLUMNS.map(function (col) {
-    return '<th draggable="true" data-colkey="' + col.key + '"' +
+  html += currentSlots().map(function (slot) {
+    if (slot.type === "group") {
+      var g = slot.group;
+      return '<th class="col-group-th" data-grp="' + g.id + '"' +
+        ' ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)"' +
+        ' ondrop="onGroupDrop(event,\'' + g.id + '\')"' +
+        ' onclick="toggleColGroup(\'' + g.id + '\')" ondblclick="renameColGroup(\'' + g.id + '\')"' +
+        ' title="Column group — click to ' + (g.collapsed ? 'expand' : 'collapse') + ', double-click to rename, drag column headers here to add them">' +
+        (g.collapsed ? '▸ ' : '▾ ') + esc(g.name) + ' (' + g.cols.length + ')' +
+        ' <button type="button" class="grp-x" title="Remove this group (its columns come back)" onclick="event.stopPropagation();removeColGroup(\'' + g.id + '\')">×</button></th>';
+    }
+    var col = slot.col;
+    return '<th draggable="true" data-colkey="' + col.key + '"' + (slot.group ? ' class="grp-member"' : '') +
       ' ondragstart="onColDragStart(event,\'' + col.key + '\')"' +
       ' ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)"' +
       ' ondrop="onColDrop(event,\'' + col.key + '\')" ondragend="onColDragEnd()"' +
@@ -936,10 +954,19 @@ function onColDragLeave(ev) {
 function onColDrop(ev, targetKey) {
   ev.preventDefault();
   if (!dragColKey || dragColKey === targetKey) { dragColKey = null; return; }
+  // Column-group membership follows the drop: dropping a grouped column
+  // onto a header outside its group pulls it out; dropping a plain column
+  // onto a grouped header joins that group. Dropping within the same
+  // group just reorders inside it.
+  var dragGroup = groupOfCol(dragColKey);
+  var targetGroup = groupOfCol(targetKey);
+  if (dragGroup && dragGroup !== targetGroup) setColGroup(dragColKey, null);
+  if (!dragGroup && targetGroup) setColGroup(dragColKey, targetGroup);
   moveColumn(dragColKey, targetKey);
   dragColKey = null;
   suppressHeaderClick = true;
   setTimeout(function () { suppressHeaderClick = false; }, 150);
+  saveColGroups();
   render();
 }
 
@@ -954,6 +981,138 @@ function onColDragEnd() {
 function headerClick(key, ev) {
   if (suppressHeaderClick) { suppressHeaderClick = false; return; }
   sortBy(key, ev);
+}
+
+// --- column groups -------------------------------------------------------------
+// A column group is a named bundle of columns that renders as ONE handle
+// column in the table. "+ Add group" creates one (it starts empty, at the
+// right end); drag column headers onto its header to add them, or onto a
+// member header of another group. Click the group header to collapse it —
+// its member columns hide and the table narrows — or expand it again.
+// Dragging a member onto a header outside its group pulls it back out.
+// The × on the group header removes the group (its columns come back as
+// plain columns); double-click renames. Membership and collapse state
+// persist in localStorage; the column order itself still lives in COLUMNS
+// / newDashColOrder — a group renders where its first member sits in that
+// order, its members clustered behind the handle.
+var COL_GROUPS_KEY = "newDashColGroups";
+var colGroups = []; // {id, name, cols: [keys], collapsed: bool}
+var colGroupSeq = 0;
+var renderSlots = null; // displaySlots() cached for the render in flight
+
+function saveColGroups() {
+  try { localStorage.setItem(COL_GROUPS_KEY, JSON.stringify(colGroups)); } catch (e) {}
+}
+
+function loadColGroups() {
+  try {
+    var saved = JSON.parse(localStorage.getItem(COL_GROUPS_KEY) || "null");
+    if (!Array.isArray(saved)) return;
+    var valid = {};
+    COLUMNS.forEach(function (c) { valid[c.key] = true; });
+    var used = {};
+    saved.forEach(function (g) {
+      if (!g || !g.id || !Array.isArray(g.cols)) return;
+      var cols = g.cols.filter(function (k) {
+        if (!valid[k] || used[k]) return false;
+        used[k] = true;
+        return true;
+      });
+      colGroups.push({ id: String(g.id), name: String(g.name || "Group"), cols: cols, collapsed: !!g.collapsed });
+      var m = /^g(\d+)$/.exec(g.id);
+      if (m) colGroupSeq = Math.max(colGroupSeq, Number(m[1]));
+    });
+  } catch (e) {}
+}
+
+function groupOfCol(key) {
+  for (var i = 0; i < colGroups.length; i++) if (colGroups[i].cols.indexOf(key) !== -1) return colGroups[i];
+  return null;
+}
+
+function colGroupById(id) {
+  for (var i = 0; i < colGroups.length; i++) if (colGroups[i].id === id) return colGroups[i];
+  return null;
+}
+
+function setColGroup(key, group) {
+  var cur = groupOfCol(key);
+  if (cur === group) return;
+  if (cur) cur.cols = cur.cols.filter(function (k) { return k !== key; });
+  if (group) group.cols.push(key);
+}
+
+// The table's display slots, in order: a plain column renders as itself; a
+// group renders as one handle slot where its first member sits in COLUMNS,
+// followed (when expanded) by its member columns in COLUMNS order. A group
+// with no members yet has no anchor member — it renders at the end.
+function displaySlots() {
+  var slots = [];
+  var emitted = {};
+  COLUMNS.forEach(function (col) {
+    var g = groupOfCol(col.key);
+    if (!g) { slots.push({ type: "col", col: col }); return; }
+    if (emitted[g.id]) return;
+    emitted[g.id] = true;
+    slots.push({ type: "group", group: g });
+    if (!g.collapsed) {
+      COLUMNS.forEach(function (c2) {
+        if (g.cols.indexOf(c2.key) !== -1) slots.push({ type: "col", col: c2, group: g });
+      });
+    }
+  });
+  colGroups.forEach(function (g) {
+    if (!emitted[g.id] && !g.cols.length) slots.push({ type: "group", group: g });
+  });
+  return slots;
+}
+
+function currentSlots() { return renderSlots || displaySlots(); }
+
+function addColGroup() {
+  colGroupSeq++;
+  var name = window.prompt("Name for the new column group:", "Group " + colGroupSeq);
+  if (name === null) { colGroupSeq--; return; }
+  colGroups.push({ id: "g" + colGroupSeq, name: (name || "").trim() || ("Group " + colGroupSeq), cols: [], collapsed: false });
+  saveColGroups();
+  render();
+}
+
+function toggleColGroup(id) {
+  if (suppressHeaderClick) { suppressHeaderClick = false; return; }
+  var g = colGroupById(id);
+  if (!g) return;
+  g.collapsed = !g.collapsed;
+  saveColGroups();
+  render();
+}
+
+function removeColGroup(id) {
+  colGroups = colGroups.filter(function (g) { return g.id !== id; });
+  saveColGroups();
+  render();
+}
+
+function renameColGroup(id) {
+  var g = colGroupById(id);
+  if (!g) return;
+  var name = window.prompt("Rename column group:", g.name);
+  if (name === null) return;
+  g.name = (name || "").trim() || g.name;
+  saveColGroups();
+  render();
+}
+
+function onGroupDrop(ev, groupId) {
+  ev.preventDefault();
+  var g = colGroupById(groupId);
+  if (!dragColKey || !g) { dragColKey = null; return; }
+  setColGroup(dragColKey, g);
+  dragColKey = null;
+  suppressHeaderClick = true;
+  setTimeout(function () { suppressHeaderClick = false; }, 150);
+  saveColGroups();
+  render();
 }
 
 // --- dynamic headers (grouping) ----------------------------------------------
@@ -1033,7 +1192,7 @@ function groupRowHtml(group) {
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
     + '<span class="grp-td-count">TD (' + groupToDoCount(group) + ')</span>';
-  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
+  return '<tr class="grp"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
 }
 
 // Select (on) or deselect (off) every row inside a group heading — the
@@ -1174,7 +1333,10 @@ async function saveToDoModal() {
 }
 
 function rowHtml(row) {
-  var tds = COLUMNS.map(function (col) { return '<td>' + cellHtml(row, col) + '</td>'; }).join('');
+  var tds = currentSlots().map(function (slot) {
+    if (slot.type === "group") return '<td class="grp-cell">' + (slot.group.collapsed ? '···' : '') + '</td>';
+    return '<td>' + cellHtml(row, slot.col) + '</td>';
+  }).join('');
   var checked = selected[row.id] ? ' checked' : '';
   var classes = [];
   if (selected[row.id]) classes.push('sel');
@@ -1196,6 +1358,7 @@ function liftNotesFab() {
 function render() {
   filtered = currentFiltered();
   filtered.sort(compareRows);
+  renderSlots = displaySlots();
   renderHeader();
   groupPaths = [];
   groupRowIds = [];
@@ -2927,6 +3090,7 @@ function flushNotesKeepalive() {
 
 // --- init -----------------------------------------------------------------------
 loadColOrder();
+loadColGroups();
 buildBulkFieldOptions();
 buildWhereFieldOptions();
 buildAddForm();
@@ -3048,6 +3212,7 @@ document.getElementById('fltClear').addEventListener('click', function () {
 });
 document.getElementById('grpExpand').addEventListener('click', expandAll);
 document.getElementById('grpCollapse').addEventListener('click', collapseAll);
+document.getElementById('colGroupAdd').addEventListener('click', addColGroup);
 document.getElementById('bulkField').addEventListener('change', renderBulkValueInput);
 document.getElementById('bulkClear').addEventListener('change', function () {
   var dis = document.getElementById('bulkClear').checked;
