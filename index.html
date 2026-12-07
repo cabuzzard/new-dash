@@ -125,6 +125,7 @@
   table.out td a.name-link:hover { text-decoration: underline; }
   /* To Do cells and Run group headers open the To Do modal. */
   table.out td a.todo-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
+  .grp-td-count { float: right; color: #8a978c; font-weight: 400; }
   table.out td a.todo-link:hover { text-decoration: underline; }
   table.out td a.todo-link.todo-empty { color: #8a978d; }
   table.out tr.grp td a.todo-link { color: #a8d5b0; }
@@ -980,6 +981,21 @@ function buildGroups(rows, depth, pathValues) {
   return groups;
 }
 
+// The heading's TD count: every item under the heading that carries a
+// To Do counts 1 — the group's rows with a To Do, plus the To Do of each
+// distinct run those rows belong to (a run's own To Do counts once per
+// heading it appears under).
+function groupToDoCount(group) {
+  var n = 0;
+  var runIds = {};
+  group.rows.forEach(function (row) {
+    if ((row.toDo || "").trim()) n++;
+    (row.run || []).forEach(function (id) { runIds[id] = true; });
+  });
+  Object.keys(runIds).forEach(function (id) { if ((runToDos[id] || "").trim()) n++; });
+  return n;
+}
+
 // The single run a group belongs to, when its rows agree on one —
 // used to point a Run group header's To Do link at that run.
 function groupRunId(group) {
@@ -1015,7 +1031,8 @@ function groupRowHtml(group) {
       labelHtml = '<a href="#" class="todo-link" title="Open this run\'s To Do" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + esc(label) + '</a>';
     }
   }
-  var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s");
+  var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
+    + '<span class="grp-td-count">TD (' + groupToDoCount(group) + ')</span>';
   return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
 }
 
