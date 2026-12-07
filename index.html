@@ -256,6 +256,11 @@
   <div id="sortPanel" class="sort-panel">
     <div id="sortLevels"></div>
     <div class="lvl">
+      <span class="fname">Groups</span>
+      <button class="ghost" onclick="sortPanelExpand()" title="Expand the groups at the levels checked Expand/Collapse">Expand</button>
+      <button class="ghost" onclick="sortPanelCollapse()" title="Collapse the groups at the levels checked Expand/Collapse">Collapse</button>
+    </div>
+    <div class="lvl">
       <select id="sortAddField"></select>
       <button id="sortAddDir" class="ghost" title="Direction for the new level">↑ Asc</button>
       <button id="sortAddBtn">Add level</button>
@@ -514,7 +519,7 @@ var sortAddDir = 1; // direction for the next sort level added from the panel
 // Levels default to header: true (today's behavior); the sort panel's
 // per-level checkbox can turn a level's headers off while its ordering
 // stays in force.
-function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true }, { key: "run", dir: 1, header: true }]; }
+function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true, xc: true }, { key: "run", dir: 1, header: true, xc: true }]; }
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
@@ -721,10 +726,10 @@ function sortBy(key, ev) {
     for (var i = 0; i < sortLevels.length; i++) {
       if (sortLevels[i].key === key) { sortLevels[i].dir = -sortLevels[i].dir; found = true; }
     }
-    if (!found) sortLevels.push({ key: key, dir: 1, header: true });
+    if (!found) sortLevels.push({ key: key, dir: 1, header: true, xc: true });
   } else {
     if (sortLevels.length === 1 && sortLevels[0].key === key) sortLevels[0].dir = -sortLevels[0].dir;
-    else sortLevels = [{ key: key, dir: 1, header: true }];
+    else sortLevels = [{ key: key, dir: 1, header: true, xc: true }];
   }
   render();
 }
@@ -1328,14 +1333,16 @@ function renderSortPanel() {
   if (sortLevels.length === 0) {
     box.innerHTML = '<div class="empty">No sort — rows are in database order. Add a level below.</div>';
   } else {
-    box.innerHTML = '<div class="sort-cap">Header = make the group headers for that level. Uncheck to keep the level\'s order with no headers.</div>' + sortLevels.map(function (l, i) {
+    box.innerHTML = '<div class="sort-cap">Header = make the group headers for that level. Uncheck to keep the level\'s order with no headers. Expand/Collapse = the Expand and Collapse buttons below act on that level.</div>' + sortLevels.map(function (l, i) {
       var col = columnByKey(l.key);
       var dirLabel = l.dir === 1 ? "↑ Asc" : "↓ Desc";
       var hdrChecked = l.header !== false ? ' checked' : '';
+      var xcChecked = l.xc !== false ? ' checked' : '';
       return '<div class="lvl"><span class="num">' + (i + 1) + '.</span>' +
         '<span class="fname">' + esc(col.label) + '</span>' +
         '<button class="ghost dir" onclick="sortPanelToggle(' + i + ')">' + dirLabel + '</button>' +
         '<label class="hdrchk" title="Make the header for this level — uncheck to sort by it without group headers"><input type="checkbox" class="sort-hdr" onchange="sortPanelHeaderToggle(' + i + ', this.checked)"' + hdrChecked + '> Header</label>' +
+        '<label class="hdrchk" title="The Expand and Collapse buttons below act on this level — uncheck to leave this level\'s groups as they are"><input type="checkbox" class="sort-xc" onchange="sortPanelXcToggle(' + i + ', this.checked)"' + xcChecked + '> Expand/Collapse</label>' +
         '<button class="ghost" onclick="sortPanelRemove(' + i + ')" title="Remove this level">×</button></div>';
     }).join('');
   }
@@ -1381,6 +1388,56 @@ function sortPanelHeaderToggle(i, checked) {
   renderSortPanel();
 }
 
+// The per-level "Expand/Collapse" checkbox: checked (the default) means
+// the panel's Expand and Collapse buttons act on that level; unchecked
+// leaves that level's groups exactly as they are.
+function sortPanelXcToggle(i, checked) {
+  if (!sortLevels[i]) return;
+  sortLevels[i].xc = !!checked;
+  renderSortPanel();
+}
+
+// The depths (sort-level indexes) the panel's Expand/Collapse buttons act on.
+function xcDepths() {
+  var s = {};
+  sortLevels.forEach(function (l, i) { if (l.xc !== false) s[i] = true; });
+  return s;
+}
+
+function collectGroups(groups, out) {
+  groups.forEach(function (g) {
+    out.push(g);
+    if (g.children) collectGroups(g.children, out);
+  });
+  return out;
+}
+
+// Expand the groups at the checked levels. A group only shows when its
+// ancestors are expanded too, so expanding a level also expands the
+// ancestors of its groups — the checked level becomes visible.
+function sortPanelExpand() {
+  if (!sortLevels.length) return;
+  var depths = xcDepths();
+  if (!Object.keys(depths).length) return;
+  collectGroups(buildGroups(filtered, 0, []), []).forEach(function (g) {
+    if (!depths[g.depth]) return;
+    for (var k = 1; k <= g.path.length; k++) expandedGroups[JSON.stringify(g.path.slice(0, k))] = true;
+  });
+  render();
+}
+
+// Collapse the groups at the checked levels. Deeper groups keep their
+// state — re-expanding the level brings them back as they were.
+function sortPanelCollapse() {
+  if (!sortLevels.length) return;
+  var depths = xcDepths();
+  if (!Object.keys(depths).length) return;
+  collectGroups(buildGroups(filtered, 0, []), []).forEach(function (g) {
+    if (depths[g.depth]) delete expandedGroups[JSON.stringify(g.path)];
+  });
+  render();
+}
+
 function sortPanelRemove(i) {
   if (i < 0 || i >= sortLevels.length) return;
   sortLevels.splice(i, 1);
@@ -1395,7 +1452,7 @@ function sortPanelAdd() {
   for (var i = 0; i < sortLevels.length; i++) {
     if (sortLevels[i].key === key) { sortLevels[i].dir = sortAddDir; found = true; }
   }
-  if (!found) sortLevels.push({ key: key, dir: sortAddDir, header: true });
+  if (!found) sortLevels.push({ key: key, dir: sortAddDir, header: true, xc: true });
   render();
   renderSortPanel();
 }
