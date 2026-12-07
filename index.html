@@ -120,6 +120,11 @@
   /* Name cells open the Write/Repurpose modal. */
   table.out td a.name-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
   table.out td a.name-link:hover { text-decoration: underline; }
+  /* To Do cells and Run group headers open the To Do modal. */
+  table.out td a.todo-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
+  table.out td a.todo-link:hover { text-decoration: underline; }
+  table.out td a.todo-link.todo-empty { color: #8a978d; }
+  table.out tr.grp td a.todo-link { color: #a8d5b0; }
   /* Write/Repurpose modal. */
   .modal .field select {
     width: 100%; font-family: inherit; font-size: 14px; padding: 8px 10px;
@@ -394,6 +399,21 @@
       </div>
     </div>
   </div>
+  <div id="todoModal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-label="Edit to do">
+      <h2 id="todoTitle">To do</h2>
+      <p class="sub" id="todoSub"></p>
+      <div class="field">
+        <label for="todoText">To Do</label>
+        <textarea id="todoText" rows="4"></textarea>
+      </div>
+      <div id="todoErr" class="err"></div>
+      <div class="actions">
+        <button id="todoSave">Save</button>
+        <button id="todoCancel" class="ghost">Cancel</button>
+      </div>
+    </div>
+  </div>
   <button id="notesBtn" class="notes-fab" type="button">Notes</button>
 </main>
 <script>
@@ -469,7 +489,7 @@ var MODAL_FIELDS = [
   { key: "niche", label: "Niche", prop: "Niche", kind: "relation", rel: "niches" }
 ];
 
-var allRows = [], hubNames = {}, runNames = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {};
+var allRows = [], hubNames = {}, runNames = {}, runToDos = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {};
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -540,6 +560,7 @@ async function loadAll() {
     statusOptions = data.statusOptions || [];
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
+    runToDos = {}; (runs.runs || []).forEach(function (r) { runToDos[r.id] = r.todo || ""; });
     rowNames = {}; allRows.forEach(function (r) { rowNames[r.id] = r.name; });
     try {
       var types = await workerCall("getTypes", {});
@@ -690,6 +711,10 @@ function cellHtml(row, col) {
   if (col.key === "name") {
     return v ? '<a href="#" class="name-link" onclick="openWriteModal(\'' + row.id + '\');return false;">' + esc(v) + '</a>' : '<span class="missing">—</span>';
   }
+  if (col.key === "toDo") {
+    // The To Do cell is a link into the To Do modal (row-level edit).
+    return '<a href="#" class="todo-link' + (v ? '' : ' todo-empty') + '" onclick="openToDoModal(\'row\', \'' + row.id + '\');return false;">' + (v ? esc(v) : "To do") + '</a>';
+  }
   if (col.key === "status") {
     // Status column only: Development orange, Publish yellow, Published
     // green. Idea (and anything else) keeps the plain rendering.
@@ -838,6 +863,15 @@ function buildGroups(rows, depth, pathValues) {
   return groups;
 }
 
+// The single run a group belongs to, when its rows agree on one —
+// used to point a Run group header's To Do link at that run.
+function groupRunId(group) {
+  var ids = {};
+  group.rows.forEach(function (row) { (row.run || []).forEach(function (id) { ids[id] = true; }); });
+  var keys = Object.keys(ids);
+  return keys.length === 1 ? keys[0] : null;
+}
+
 function groupRowHtml(group) {
   var idx = groupPaths.length;
   groupPaths.push(JSON.stringify(group.path));
@@ -847,7 +881,18 @@ function groupRowHtml(group) {
   var n = group.rows.length;
   var text = arrow + " " + group.col.label + ": " + label + " — " + n + " row" + (n === 1 ? "" : "s");
   var indent = 10 + group.depth * 24;
-  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + '</td></tr>';
+  // Run group headers also carry the run's To Do link (run headers only —
+  // other groupings have no run to point at). The link stops propagation
+  // so it opens the modal instead of toggling the group.
+  var runLink = "";
+  if (group.col.key === "run") {
+    var runId = groupRunId(group);
+    if (runId) {
+      var rt = runToDos[runId] || "";
+      runLink = ' — <a href="#" class="todo-link" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + runId + '\');return false;">' + (rt ? "To Do: " + esc(rt) : "To Do") + '</a>';
+    }
+  }
+  return '<tr class="grp"><td colspan="' + (COLUMNS.length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + esc(text) + runLink + '</td></tr>';
 }
 
 function renderGroups(groups) {
@@ -886,6 +931,69 @@ function expandAll() {
 function collapseAll() {
   expandedGroups = {};
   render();
+}
+
+// --- to do modal ---------------------------------------------------------------
+// One small modal edits a To Do in two scopes: a content row's (its "To Do"
+// property, saved through updateContent — the same path the bulk editor
+// uses) or a run's (the Runs DB "To Do" property, saved through the
+// worker's updateRunToDo). The row's To Do cell and the Run group headers
+// link here. Saves use the PIN from the gate, like every other write.
+var todoTarget = null; // {kind: "row"|"run", id}
+
+function openToDoModal(kind, id) {
+  todoTarget = { kind: kind, id: id };
+  var title = document.getElementById('todoTitle');
+  var sub = document.getElementById('todoSub');
+  var text = document.getElementById('todoText');
+  document.getElementById('todoErr').textContent = "";
+  if (kind === "run") {
+    title.textContent = "Run to do";
+    sub.textContent = "For the run: " + (runNames[id] || id);
+    text.value = runToDos[id] || "";
+  } else {
+    var row = null;
+    allRows.forEach(function (r) { if (r.id === id) row = r; });
+    title.textContent = "To do";
+    sub.textContent = row ? "For the row: " + (row.name || id) : "";
+    text.value = row ? (row.toDo || "") : "";
+  }
+  document.getElementById('todoModal').classList.add('open');
+  text.focus();
+}
+
+function closeToDoModal() {
+  document.getElementById('todoModal').classList.remove('open');
+  todoTarget = null;
+}
+
+async function saveToDoModal() {
+  if (!todoTarget) return;
+  var target = todoTarget;
+  var err = document.getElementById('todoErr');
+  // No PIN prompt on save: use the PIN entered at the gate.
+  var pin = gatePin();
+  if (!pin) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var value = document.getElementById('todoText').value;
+  var btn = document.getElementById('todoSave');
+  btn.disabled = true;
+  try {
+    if (target.kind === "run") {
+      var rres = await workerCall("updateRunToDo", { runId: target.id, todo: value }, pin);
+      runToDos[target.id] = rres.todo != null ? rres.todo : value;
+    } else {
+      var props = {}; props["To Do"] = value;
+      var cres = await workerCall("updateContent", { rowId: target.id, properties: props }, pin);
+      var saved = (cres.written && cres.written["To Do"] != null) ? cres.written["To Do"] : value;
+      allRows.forEach(function (r) { if (r.id === target.id) r.toDo = saved; });
+    }
+    btn.disabled = false;
+    closeToDoModal();
+    render(); // the cell / group header now shows the saved text
+  } catch (e) {
+    btn.disabled = false;
+    err.textContent = "Could not save — " + e.message;
+  }
 }
 
 function rowHtml(row) {
@@ -2263,6 +2371,14 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 });
 document.getElementById('notesModal').addEventListener('click', function (e) {
   if (e.target === this) closeNotes();
+});
+document.getElementById('todoSave').addEventListener('click', saveToDoModal);
+document.getElementById('todoCancel').addEventListener('click', closeToDoModal);
+document.getElementById('todoModal').addEventListener('click', function (e) {
+  if (e.target === this) closeToDoModal();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && document.getElementById('todoModal').classList.contains('open')) closeToDoModal();
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('notesModal').classList.contains('open')) closeNotes();
