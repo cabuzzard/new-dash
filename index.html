@@ -199,16 +199,21 @@
   .modal.notes-modal .notes-status { font-size: 14px; color: #8a978d; min-height: 20px; margin-top: 8px; }
   .modal.notes-modal .notes-status.err { color: #f6ad55; }
   .modal .field textarea#writePrompt { min-height: 80px; }
-  table.out { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 2600px; }
+  /* Fixed layout: the table is exactly as wide as its container — never
+     beyond the borders. Columns share the width; hiding columns (column
+     groups) gives the rest more room. (Was min-width: 2600px, which forced
+     the table past the screen no matter how many columns were hidden.) */
+  table.out { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
   table.out th, table.out td {
     text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
     vertical-align: top;
   }
   table.out th {
     color: #7fb98a; font-weight: 600; font-size: 13px; letter-spacing: .06em;
-    text-transform: uppercase; white-space: nowrap; cursor: pointer; user-select: none;
+    text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; user-select: none;
   }
-  table.out th:first-child { cursor: default; }
+  table.out th:first-child { cursor: default; width: 34px; }
+  table.out th.col-group-th { width: 170px; }
   table.out th:hover { color: #a8d5b0; }
   table.out th.col-group-th { background: #223d27; color: #cfe6d2; }
   table.out th.col-group-th:hover { color: #ffffff; }
@@ -216,7 +221,7 @@
   .grp-x { background: none; border: none; color: #b9c4bb; cursor: pointer; font-size: 13px; padding: 0 2px; text-transform: none; }
   .grp-x:hover { color: #ffffff; }
   table.out td.grp-cell { color: #8a978c; text-align: center; }
-  table.out td { max-width: 280px; white-space: nowrap; overflow: hidden; }
+  table.out td { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.out td.missing { color: #8a978d; }
   table.out tr.sel { background: #1e2b1f; }
   table.out tr.grp td {
