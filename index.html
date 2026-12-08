@@ -3922,8 +3922,9 @@ function renderSiteDesigner() {
     html += '<h3 style="margin:20px 0 6px">' + esc(phase) + '</h3>';
     SD_STEPS.filter(function (x) { return x.ph === pi; }).forEach(function (step) {
       var done = !!st.done[step.n];
-      html += '<div style="background:#fffdf8; border:1px solid ' + (done ? '#b9cfae' : '#ddd6c4') + '; border-radius:10px; padding:12px 14px; margin:0 0 10px">';
-      html += '<p style="margin:0 0 4px"><strong>Step ' + step.n + ' — ' + esc(step.t) + '</strong> &nbsp;<label style="font-size:13px"><input type="checkbox" data-sddone="' + step.n + '"' + (done ? ' checked' : '') + '> Done</label></p>';
+      html += '<div style="border:1px solid ' + (done ? '#b9cfae' : '#ddd6c4') + '; border-radius:10px; padding:10px 14px; margin:0 0 10px">';
+      html += '<p data-sdhead="' + step.n + '" style="margin:0; cursor:pointer"><span data-sdarrow="' + step.n + '">&#9656;</span> <strong>Step ' + step.n + ' — ' + esc(step.t) + '</strong> &nbsp;<label style="font-size:13px"><input type="checkbox" data-sddone="' + step.n + '"' + (done ? ' checked' : '') + '> Done</label></p>';
+      html += '<div data-sdbody="' + step.n + '" style="display:none; margin-top:8px">';
       html += '<p style="margin:0 0 6px">' + esc(step.i) + '</p>';
       if (step.l) html += '<p style="margin:0 0 6px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
       step.f.forEach(function (fd) {
@@ -3946,10 +3947,22 @@ function renderSiteDesigner() {
           html += '<p style="margin:0 0 4px"><label style="font-size:13px; color:#605c53">' + esc(label) + '</label><br><input type="text" data-sdfield="' + key + '" value="' + esc(st.fields[key] || "") + '" style="width:97%"></p>';
         }
       });
-      html += '</div>';
+      html += '</div></div>';
     });
   });
   wrap.innerHTML = html;
+  wrap.querySelectorAll('[data-sdhead]').forEach(function (head) {
+    head.addEventListener('click', function (e) {
+      if (e.target && e.target.type === 'checkbox') return;
+      var n = head.getAttribute('data-sdhead');
+      var body = wrap.querySelector('[data-sdbody="' + n + '"]');
+      var arrow = head.querySelector('[data-sdarrow]');
+      if (!body) return;
+      var open = body.style.display !== 'none';
+      body.style.display = open ? 'none' : '';
+      if (arrow) arrow.innerHTML = open ? '&#9656;' : '&#9662;';
+    });
+  });
   wrap.querySelectorAll('[data-sddone]').forEach(function (cb) {
     cb.addEventListener('change', function () {
       var n = cb.getAttribute('data-sddone');
