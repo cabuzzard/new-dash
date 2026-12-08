@@ -368,6 +368,10 @@
     <p style="margin:0 0 8px"><span id="hubBuildCount" class="live-note" style="margin:0"></span> <span id="hubBuildSaveNote" class="live-note" style="margin:0"></span></p>
     <div id="hubBuildWrap" style="overflow-x:auto"></div>
     <p class="live-note" style="margin:8px 0 0">Keywords, soul, voice, audience, design, main CTA, offers, topicals and accounts fill in from the databases. The rest are marks — click a cell to cycle — → ✓ → ~ → —. ✓ = done, ~ = partial. Click the Hub Build header to collapse the group.</p>
+    <h3 style="margin:20px 0 4px">Keyword recommender</h3>
+    <p class="live-note" style="margin:0 0 6px">The hub's keywords, each with its search intent and hub relevance, and a verdict. Gates in your order: relevance and intent first, volume second — the volume column fills in when the metrics bridge from the old keyword engine is built. Click a verdict to override it: Main → Spoke → Supporting → Drop → back to Auto.</p>
+    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <h2 style="margin:24px 0 6px">runs</h2>
     <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
     <div id="checklistWrap" style="overflow-x:auto"></div>
@@ -413,7 +417,7 @@
 
 
   <div id="designerTab" style="display:none">
-    <p class="live-note" style="margin:2px 0 8px">The hub design process, step by step: keywords first — one main keyword, 3 to 5 spokes — then identity, the full site layout, and the complete design system spec. Pick a hub: each hub keeps its own copy, and everything saves as you go.</p>
+    <p class="live-note" style="margin:2px 0 8px">The hub design process, step by step: identity, the full site layout, and the complete design system spec. The keyword structure comes from the keyword recommender in the Hub Build section. Pick a hub: each hub keeps its own copy, and everything saves as you go.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="sdHubSel"></select></label> &nbsp;<span id="sdProgress" class="live-note"></span> &nbsp;<button id="sdSpecBtn" class="ghost" type="button">Full spec</button> &nbsp;<span id="sdSaveNote" class="live-note"></span></p>
     <div id="sdWrap"><p class="live-note">Loading…</p></div>
     <div id="sdSpec" style="display:none; margin-top:12px">
@@ -3151,6 +3155,7 @@ async function loadChecklist() {
   }
   renderHubBuild();
   renderChecklist();
+  kwInit();
 }
 
 function checklistColumns() {
@@ -3842,43 +3847,123 @@ document.getElementById('writeModal').addEventListener('click', function (e) {
 });
 document.getElementById('notesBtn').addEventListener('click', openNotes);
 
+// --- keyword recommender (hub build section) ---
+var kwOverrides = {}, kwLoaded = false, kwHubId = "";
+function kwIntent(kw) {
+  var k = " " + kw.toLowerCase() + " ";
+  if (/\b(not working|problem|problems|mistake|mistakes|broken|fix|repair|help with|frustrat|struggl|leak|damage)\b/.test(k)) return "Pain";
+  if (/\b(buy|price|pricing|cost|quote|hire|near me|book|order|for hire|cheap)\b/.test(k)) return "Transactional";
+  if (/\b(best|vs|versus|alternative|review|reviews|company|companies|firm|firms|agency|services|service|consulting|consultant|for [a-z])\b/.test(k)) return "Commercial";
+  if (/\b(what|how|why|guide|tips|tutorial|examples|ideas|meaning)\b/.test(k)) return "Informational";
+  if (/\b(ai|service|services|consulting|design|build|repair|install|management|marketing)\b/.test(k)) return "Commercial";
+  return "Informational";
+}
+function kwCoreTokens(kws) {
+  var stop = { "the": 1, "and": 1, "for": 1, "with": 1, "your": 1, "you": 1, "best": 1, "near": 1, "me": 1, "of": 1, "in": 1, "a": 1, "an": 1, "to": 1, "how": 1, "what": 1, "is": 1 };
+  var freq = {};
+  kws.forEach(function (kw) { kw.toLowerCase().split(/[^a-z0-9]+/).forEach(function (t) { if (t && !stop[t] && t.length > 1) freq[t] = (freq[t] || 0) + 1; }); });
+  return Object.keys(freq).filter(function (t) { return freq[t] >= 2; });
+}
+function kwRelevance(kw, core) {
+  var toks = kw.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  var hits = toks.filter(function (t) { return core.indexOf(t) >= 0; }).length;
+  if (hits >= 2) return "High";
+  if (hits === 1) return "Med";
+  return "Low";
+}
+function kwAutoVerdict(rows) {
+  var mainTaken = false;
+  rows.forEach(function (r) {
+    var buyer = r.intent === "Transactional" || r.intent === "Commercial";
+    if (r.rel === "Low") r.auto = "Drop";
+    else if (buyer && r.rel === "High" && !mainTaken) { r.auto = "Main"; mainTaken = true; }
+    else if (buyer && r.rel !== "Low") r.auto = "Spoke";
+    else r.auto = "Supporting";
+  });
+  if (!mainTaken) rows.forEach(function (r) { if (r.auto === "Spoke") { r.auto = "Main"; mainTaken = true; } });
+}
+async function kwInit() {
+  var sel = document.getElementById('kwHubSel');
+  if (!sel || sel.options.length) { return; }
+  Object.keys(hubNames).sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); }).forEach(function (id) {
+    var o = document.createElement('option'); o.value = id; o.textContent = hubNames[id]; sel.appendChild(o);
+  });
+  sel.addEventListener('change', function () { kwLoad(sel.value); });
+  try { var d = await workerCall("getKwRecommender", {}); kwOverrides = d.state || {}; } catch (e) { kwOverrides = {}; }
+  kwLoaded = true;
+  if (sel.value) kwLoad(sel.value);
+}
+async function kwLoad(hubId) {
+  kwHubId = hubId;
+  var wrap = document.getElementById('kwWrap'), note = document.getElementById('kwNote');
+  wrap.innerHTML = '<p class="live-note">Loading keywords…</p>';
+  try {
+    var d = await workerCall("getResearch", { hubId: hubId });
+    var kwStr = String((d.properties || {})["Keywords"] || "");
+    var kws = [], seen = {};
+    kwStr.split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { var lk = k.toLowerCase(); if (!seen[lk]) { seen[lk] = 1; kws.push(k); } });
+    if (!kws.length) { wrap.innerHTML = '<p class="live-note">No keywords on this hub\'s Research record yet.</p>'; note.textContent = ""; return; }
+    var core = kwCoreTokens(kws);
+    var rows = kws.map(function (k) { return { kw: k, intent: kwIntent(k), rel: kwRelevance(k, core) }; });
+    kwAutoVerdict(rows);
+    var ov = kwOverrides[hubId] || {};
+    var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 2px 0">Keyword</th><th style="text-align:left; padding:2px 10px 2px 0">Intent</th><th style="text-align:left; padding:2px 10px 2px 0">Hub relevance</th><th style="text-align:left; padding:2px 10px 2px 0">Volume</th><th style="text-align:left">Verdict</th></tr>';
+    rows.forEach(function (r) {
+      var v = ov[r.kw] || r.auto, auto = !ov[r.kw];
+      html += '<tr><td style="padding:2px 10px 2px 0">' + esc(r.kw) + '</td><td style="padding:2px 10px 2px 0">' + r.intent + '</td><td style="padding:2px 10px 2px 0">' + r.rel + '</td><td style="padding:2px 10px 2px 0">—</td><td><span data-kwverdict="' + esc(r.kw) + '" title="Click to override" style="cursor:pointer; text-decoration:underline dotted">' + esc(v) + (auto ? '' : ' (set)') + '</span></td></tr>';
+    });
+    html += '</table>';
+    wrap.innerHTML = html;
+    note.textContent = kws.length + ' keywords from the Research record.';
+    wrap.querySelectorAll('[data-kwverdict]').forEach(function (sp) {
+      sp.addEventListener('click', async function () {
+        if (!kwLoaded) return;
+        var kw = sp.getAttribute('data-kwverdict');
+        var cyc = ["Main", "Spoke", "Supporting", "Drop"];
+        if (!kwOverrides[kwHubId]) kwOverrides[kwHubId] = {};
+        var cur = kwOverrides[kwHubId][kw];
+        if (!cur) kwOverrides[kwHubId][kw] = "Main";
+        else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete kwOverrides[kwHubId][kw]; else kwOverrides[kwHubId][kw] = cyc[i + 1]; }
+        sp.textContent = '…';
+        try { await workerCallWithPin("saveKwRecommender", { state: kwOverrides }); note.textContent = 'Verdict saved.'; kwLoad(kwHubId); }
+        catch (e) { note.textContent = 'Save failed: ' + e.message; }
+      });
+    });
+  } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
+}
+
 // --- site designer tab --------------------------------------------------------
-// The 29-step hub design process (Claude Code Club Stage 4, Evan's order:
+// The 24-step hub design process (Claude Code Club Stage 4, Evan's order:
 // keywords first, then identity, then design). Per-hub state — step answers
 // and done flags — lives in the worker's NOTES KV via getSiteDesigner /
 // saveSiteDesigner, so it survives reloads like the hub build marks.
-var SD_PHASES = ["Phase 1 — Keywords first", "Phase 2 — Who it is for", "Phase 3 — Lay out the whole site", "Phase 4 — The design system (the full spec)", "Phase 5 — Build, look, fix, ship", "Phase 6 — Save it where the system reads it"];
+var SD_PHASES = ["Phase 1 — Start", "Phase 2 — Who it is for", "Phase 3 — Lay out the whole site", "Phase 4 — The design system (the full spec)", "Phase 5 — Build, look, fix, ship", "Phase 6 — Save it where the system reads it"];
 var SD_SPEC_LABELS = ["Palette (every color, its hex, and where it is used)", "Typography (display font, body font, mono font, sizes)", "Spacing", "Components", "Image Direction", "Format Recipes", "Avoid (what never to do)", "Register", "Logo", "Motion", "Text Overlay", "Risk", "Layout", "Web Motion", "Accessibility", "Instagram Single Post", "Short Video Background"];
 var SD_STEPS = [
   { n: 1, ph: 0, t: "Pick one hub", i: "Pick one hub. Only one. You design one hub at a time. The picker at the top is your hub — each hub keeps its own copy of everything below.", f: [] },
-  { n: 2, ph: 0, t: "Find the words people type", i: "Run this with AI in the browser. Open the keyword tools. Type in the main thing this hub sells. Write down every word people actually search for. If nobody searches it, it does not count.", l: [["Google Keyword Planner", "https://ads.google.com/home/tools/keyword-planner/"], ["Google Trends", "https://trends.google.com"], ["AlsoAsked", "https://alsoasked.com"], ["AnswerThePublic", "https://answerthepublic.com"]], f: [["words", "Words people search for (one per line)", "area"]] },
-  { n: 3, ph: 0, t: "Pick the ONE main keyword", i: "Look at your list. Pick one main keyword for the whole hub. Pick the one where people want to buy or hire, not just learn. This is the front door of the site.", f: [["main", "Main keyword", "text"]] },
-  { n: 4, ph: 0, t: "Pick 3 to 5 spokes", i: "A spoke is one topic under the hub. Pick 3, 4 or 5 spokes. Each spoke gets its own smaller keyword. If a spoke does not fit under the main keyword, it does not belong in this hub.", f: [["spokes", "", "spokes"]] },
-  { n: 5, ph: 0, t: "Check each spoke is real", i: "For each spoke keyword, open Google Trends. It must be steady or going up, not a one-week spike. Then search it on Google. If page one is all giant companies, pick a smaller, more specific phrase.", l: [["Google Trends", "https://trends.google.com"]], f: [["spokecheck", "Notes from the check", "area"]] },
-  { n: 6, ph: 0, t: "Write the map", i: "The map is: hub, then the main keyword, then the spokes under it. This map is the table of contents for the whole site. Every page you make later comes from this map.", f: [["map", "The map", "area"]] },
-  { n: 7, ph: 1, t: "Soul: two answers", i: "Answer two questions in plain words. What is this hub for? What does it stand for? Two short answers. That is all.", f: [["soulfor", "What it is for", "text"], ["soulstands", "What it stands for", "text"]] },
-  { n: 8, ph: 1, t: "Voice: how it talks", i: "Write how this hub talks. Pick the tone in a few words. Then list words it uses, and words it never uses.", f: [["tone", "Tone", "text"], ["wordsuse", "Words it uses", "area"], ["wordsnever", "Words it never uses", "area"]] },
-  { n: 9, ph: 1, t: "Audience: their words, not yours", i: "Write who this is for. Use the words they type and say, from the keyword questions and from where they talk online. Their words for the problem. Not cleaned up.", f: [["audience", "Who it is for, in their words", "area"]] },
-  { n: 10, ph: 2, t: "Draw the pages", i: "The home page is the hub. It uses the main keyword. Each spoke gets one page. Each page has ONE job and ONE button. Write the page list: page name, its keyword, its one job.", f: [["pages", "Page list (one page per line: name — keyword — its one job)", "area"]] },
-  { n: 11, ph: 2, t: "Each page in 5 moves", i: "Every page is built in 5 moves. Promise: what they get. Problem: what hurts. Proof: why believe it. Bridge: the button. Ask: tell them to click. Write the 5 lines for the home page first, then each spoke page.", f: [["moves", "The 5 moves, page by page", "area"]] },
-  { n: 12, ph: 2, t: "The button goes somewhere real", i: "Every button on every page goes to the same place: your booking link or your phone number. Write the link here. No dead buttons. No buttons that go nowhere.", f: [["button", "The button link", "text"]] },
-  { n: 13, ph: 3, t: "Look at 5 good examples", i: "Open the three design sites. Find 5 looks that fit this kind of business. For each one, write its colors and its fonts. Do not pick yet. Just collect.", l: [["Refero Styles", "https://styles.refero.design"], ["21st.dev", "https://21st.dev"], ["UI Skills", "https://ui-skills.com"]], f: [["looks", "5 looks: colors and fonts for each", "area"]] },
-  { n: 14, ph: 3, t: "Make the first system in Claude Design", i: "Open Claude Design. Show it a look you like. Tell it what this business should feel like — luxury, friendly, modern, your words. It gives you back colors, fonts and spacing. Save what it gives you.", l: [["Claude Design", "https://claude.com/product/claude-design"]], f: [["cdesign", "What Claude Design gave back", "area"]] },
-  { n: 15, ph: 3, t: "Pick ONE look", i: "Pick one look. One style, one set of colors, one set of fonts. Write one sentence: why does this look fit this business? If you cannot say why, do not pick it.", f: [["look", "The look (style, colors, fonts)", "text"], ["lookwhy", "Why it fits", "text"]] },
-  { n: 16, ph: 3, t: "Kill the robot look", i: "Run the taste skill on your look. It takes out the generic AI look: no purple gradients, no boxes inside boxes, nothing that looks made by a robot. Write down what it removed.", l: [["taste-skill", "https://github.com/Leonxlnx/taste-skill"]], f: [["removed", "What got removed", "area"]] },
-  { n: 17, ph: 3, t: "Fix it with sharp words", i: "Run the impeccable skill. It uses design words: polish, bolder, quieter. Fix what it says. Run it again. Stop when one full run finds nothing to fix.", l: [["impeccable", "https://github.com/pbakaus/impeccable"]], f: [["fixes", "Fixes made", "area"]] },
-  { n: 18, ph: 3, t: "Check the rules", i: "Run the Vercel guidelines check. It checks over 100 rules: can people read it, do the forms work, does it load fast. Fix every fail, or write down why you are keeping it.", l: [["Vercel agent-skills", "https://github.com/vercel-labs/agent-skills"]], f: [["rules", "Failed rules and fixes", "area"]] },
-  { n: 19, ph: 3, t: "Lock the colors as JSON", i: "Write your colors as a JSON list, like the starter in the box. This locks the colors. No tool can drift from a locked list.", f: [["palette", "Palette JSON", "palette"]] },
-  { n: 20, ph: 3, t: "Write the Visual DNA", i: "Write one short paragraph that describes the look. Every picture and every page must match this paragraph. If a picture does not match it, the picture is wrong.", f: [["dna", "Visual DNA paragraph", "area"]] },
-  { n: 21, ph: 3, t: "Fill the FULL SPEC — all 17 boxes", i: "Fill every box. A blank box means the design system is not done. This spec is what every page and every picture gets built from.", f: [["spec", "", "spec"]] },
-  { n: 22, ph: 4, t: "Build the home page first", i: "Build the home page in Claude Code, from the spec. Home page first. Spoke pages after. The skills only run inside Claude Code, from the new-dash folder.", f: [["builtlink", "Link to the built page", "text"]] },
-  { n: 23, ph: 4, t: "Look, say what is wrong, repeat", i: "Look at the page. Say what is wrong in plain words: make the button bigger, use a warmer color. Fix it. Look again. Do at least 5 rounds.", f: [["rounds", "Rounds and fixes", "area"]] },
-  { n: 24, ph: 4, t: "Make it feel alive", i: "Add life one move at a time. A button that reacts when you hover. A section that fades in. A short video. One move, look, then the next.", f: [["alive", "Moves added", "area"]] },
-  { n: 25, ph: 4, t: "Make real images", i: "Make the images. Change one thing at a time. Every image must match the Image Direction box in the spec.", f: [["images", "Images made", "area"]] },
-  { n: 26, ph: 4, t: "The 10-second test", i: "Show the page to one real person. Ask: what is this page for, and what do you do next? They must answer in 10 seconds. If they cannot, fix the top of the page.", f: [["t10", "What they said", "area"]] },
-  { n: 27, ph: 4, t: "Publish it live", i: "Put the page live. A live page that is not perfect beats a perfect page nobody can see.", f: [["livelink", "Live link", "text"]] },
-  { n: 28, ph: 5, t: "Approve the spec", i: "Read the Full Spec view top to bottom. It must be right before anything is saved. Nothing is written anywhere until this step is done.", f: [] },
-  { n: 29, ph: 5, t: "Save it and prove it", i: "The spec gets written into the hub's Design record. Then it gets read back to prove it saved. After that, the hub checklist can be marked: Design done, Impeccable done, Guidelines done.", f: [["datesaved", "Date saved", "text"]] }
+  { n: 2, ph: 1, t: "Soul: two answers", i: "Answer two questions in plain words. What is this hub for? What does it stand for? Two short answers. That is all.", f: [["soulfor", "What it is for", "text"], ["soulstands", "What it stands for", "text"]] },
+  { n: 3, ph: 1, t: "Voice: how it talks", i: "Write how this hub talks. Pick the tone in a few words. Then list words it uses, and words it never uses.", f: [["tone", "Tone", "text"], ["wordsuse", "Words it uses", "area"], ["wordsnever", "Words it never uses", "area"]] },
+  { n: 4, ph: 1, t: "Audience: their words, not yours", i: "Write who this is for. Use the words they type and say, from the keyword questions and from where they talk online. Their words for the problem. Not cleaned up.", f: [["audience", "Who it is for, in their words", "area"]] },
+  { n: 5, ph: 2, t: "Draw the pages", i: "The home page is the hub. It uses the main keyword. Each spoke gets one page. Each page has ONE job and ONE button. Write the page list: page name, its keyword, its one job.", f: [["pages", "Page list (one page per line: name — keyword — its one job)", "area"]] },
+  { n: 6, ph: 2, t: "Each page in 5 moves", i: "Every page is built in 5 moves. Promise: what they get. Problem: what hurts. Proof: why believe it. Bridge: the button. Ask: tell them to click. Write the 5 lines for the home page first, then each spoke page.", f: [["moves", "The 5 moves, page by page", "area"]] },
+  { n: 7, ph: 2, t: "The button goes somewhere real", i: "Every button on every page goes to the same place: your booking link or your phone number. Write the link here. No dead buttons. No buttons that go nowhere.", f: [["button", "The button link", "text"]] },
+  { n: 8, ph: 3, t: "Look at 5 good examples", i: "Open the three design sites. Find 5 looks that fit this kind of business. For each one, write its colors and its fonts. Do not pick yet. Just collect.", l: [["Refero Styles", "https://styles.refero.design"], ["21st.dev", "https://21st.dev"], ["UI Skills", "https://ui-skills.com"]], f: [["looks", "5 looks: colors and fonts for each", "area"]] },
+  { n: 9, ph: 3, t: "Make the first system in Claude Design", i: "Open Claude Design. Show it a look you like. Tell it what this business should feel like — luxury, friendly, modern, your words. It gives you back colors, fonts and spacing. Save what it gives you.", l: [["Claude Design", "https://claude.com/product/claude-design"]], f: [["cdesign", "What Claude Design gave back", "area"]] },
+  { n: 10, ph: 3, t: "Pick ONE look", i: "Pick one look. One style, one set of colors, one set of fonts. Write one sentence: why does this look fit this business? If you cannot say why, do not pick it.", f: [["look", "The look (style, colors, fonts)", "text"], ["lookwhy", "Why it fits", "text"]] },
+  { n: 11, ph: 3, t: "Kill the robot look", i: "Run the taste skill on your look. It takes out the generic AI look: no purple gradients, no boxes inside boxes, nothing that looks made by a robot. Write down what it removed.", l: [["taste-skill", "https://github.com/Leonxlnx/taste-skill"]], f: [["removed", "What got removed", "area"]] },
+  { n: 12, ph: 3, t: "Fix it with sharp words", i: "Run the impeccable skill. It uses design words: polish, bolder, quieter. Fix what it says. Run it again. Stop when one full run finds nothing to fix.", l: [["impeccable", "https://github.com/pbakaus/impeccable"]], f: [["fixes", "Fixes made", "area"]] },
+  { n: 13, ph: 3, t: "Check the rules", i: "Run the Vercel guidelines check. It checks over 100 rules: can people read it, do the forms work, does it load fast. Fix every fail, or write down why you are keeping it.", l: [["Vercel agent-skills", "https://github.com/vercel-labs/agent-skills"]], f: [["rules", "Failed rules and fixes", "area"]] },
+  { n: 14, ph: 3, t: "Lock the colors as JSON", i: "Write your colors as a JSON list, like the starter in the box. This locks the colors. No tool can drift from a locked list.", f: [["palette", "Palette JSON", "palette"]] },
+  { n: 15, ph: 3, t: "Write the Visual DNA", i: "Write one short paragraph that describes the look. Every picture and every page must match this paragraph. If a picture does not match it, the picture is wrong.", f: [["dna", "Visual DNA paragraph", "area"]] },
+  { n: 16, ph: 3, t: "Fill the FULL SPEC — all 17 boxes", i: "Fill every box. A blank box means the design system is not done. This spec is what every page and every picture gets built from.", f: [["spec", "", "spec"]] },
+  { n: 17, ph: 4, t: "Build the home page first", i: "Build the home page in Claude Code, from the spec. Home page first. Spoke pages after. The skills only run inside Claude Code, from the new-dash folder.", f: [["builtlink", "Link to the built page", "text"]] },
+  { n: 18, ph: 4, t: "Look, say what is wrong, repeat", i: "Look at the page. Say what is wrong in plain words: make the button bigger, use a warmer color. Fix it. Look again. Do at least 5 rounds.", f: [["rounds", "Rounds and fixes", "area"]] },
+  { n: 19, ph: 4, t: "Make it feel alive", i: "Add life one move at a time. A button that reacts when you hover. A section that fades in. A short video. One move, look, then the next.", f: [["alive", "Moves added", "area"]] },
+  { n: 20, ph: 4, t: "Make real images", i: "Make the images. Change one thing at a time. Every image must match the Image Direction box in the spec.", f: [["images", "Images made", "area"]] },
+  { n: 21, ph: 4, t: "The 10-second test", i: "Show the page to one real person. Ask: what is this page for, and what do you do next? They must answer in 10 seconds. If they cannot, fix the top of the page.", f: [["t10", "What they said", "area"]] },
+  { n: 22, ph: 4, t: "Publish it live", i: "Put the page live. A live page that is not perfect beats a perfect page nobody can see.", f: [["livelink", "Live link", "text"]] },
+  { n: 23, ph: 5, t: "Approve the spec", i: "Read the Full Spec view top to bottom. It must be right before anything is saved. Nothing is written anywhere until this step is done.", f: [] },
+  { n: 24, ph: 5, t: "Save it and prove it", i: "The spec gets written into the hub's Design record. Then it gets read back to prove it saved. After that, the hub checklist can be marked: Design done, Impeccable done, Guidelines done.", f: [["datesaved", "Date saved", "text"]] }
 ];
 var sdState = null;      // {hubId: {done: {n: true}, fields: {key: value}}}
 var sdHubId = null;
@@ -3982,12 +4067,7 @@ function sdSpecText() {
   var st = sdHubState();
   var F = function (k) { return (st.fields[k] || "").trim(); };
   var out = ["SITE SPEC — " + (hubNames[sdHubId] || ""), ""];
-  out.push("MAIN KEYWORD: " + (F("main") || "(not filled in yet)"));
-  out.push("", "SPOKES:");
-  var anySpoke = false;
-  for (var r = 1; r <= 5; r++) { if (F("spoke" + r) || F("skw" + r)) { out.push("- " + F("spoke" + r) + " — keyword: " + F("skw" + r)); anySpoke = true; } }
-  if (!anySpoke) out.push("(none yet)");
-  out.push("", "KEYWORD NOTES:", F("words") || "(none)", "", "THE MAP:", F("map") || "(none)");
+  out.push("KEYWORD STRUCTURE: from the keyword recommender in the Hub Build section (Checklist tab).");
   out.push("", "SOUL:", "For: " + F("soulfor"), "Stands for: " + F("soulstands"));
   out.push("", "VOICE:", "Tone: " + F("tone"), "Uses: " + F("wordsuse"), "Never: " + F("wordsnever"));
   out.push("", "AUDIENCE (their words):", F("audience") || "(none)");
