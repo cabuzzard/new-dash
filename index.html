@@ -302,7 +302,7 @@
       <button id="sortAddBtn">Add level</button>
     </div>
     <div style="display:flex;gap:8px;margin-top:4px;">
-      <button id="sortClearAll" class="ghost" title="Reset to the default sort (Hub, then Run)">Reset</button>
+      <button id="sortClearAll" class="ghost" title="Reset to the default sort (Hub, Topic, Niche, then Run)">Reset</button>
       <button id="sortDone">Done</button>
     </div>
   </div>
@@ -624,13 +624,14 @@ var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, run
 var assetTypeOptions = [], statusOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
-// The default sort: Hub first, then Run, both ascending. A fresh page load
+// The default sort: Hub, then Topic, then Niche, then Run — the full
+// hierarchy, all ascending (Evan's ruling, Dec 7). A fresh page load
 // starts here and the sort panel's Reset returns here. Each level also
 // carries "header": whether that level renders group headers in the table.
 // Levels default to header: true (today's behavior); the sort panel's
 // per-level checkbox can turn a level's headers off while its ordering
 // stays in force.
-function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true, xc: true }, { key: "run", dir: 1, header: true, xc: true }]; }
+function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true, xc: true }, { key: "topic", dir: 1, header: true, xc: true }, { key: "niche", dir: 1, header: true, xc: true }, { key: "run", dir: 1, header: true, xc: true }]; }
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
@@ -1748,7 +1749,7 @@ function onTopScroll() {
 
 // --- sort panel (tap-friendly multi-sort) --------------------------------------
 // The same sortLevels the headers use, edited by tapping: toggle direction,
-// remove a level, add a level, reset to the default (Hub, then Run). The
+// remove a level, add a level, reset to the default (Hub, Topic, Niche, Run). The
 // panel always renders from the
 // live sortLevels, so header Ctrl+clicks show up here too, and render()
 // refreshes the panel while it is open.
