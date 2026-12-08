@@ -1539,7 +1539,7 @@ function renderBulkValueInput() {
     hs.style.display = "";
   } else if (col.kind === "relation" && col.rel === "runs") {
     var rs = document.getElementById('bulkRunSel');
-    rs.innerHTML = Object.keys(runNames).map(function (id) { return '<option value="' + id + '">' + esc(runNames[id]) + '</option>'; }).join('');
+    rs.innerHTML = Object.keys(runNames).map(function (id) { return '<option value="' + id + '">' + esc(runNames[id]) + '</option>'; }).join('') + '<option value="__addnew__">+ Add new…</option>';
     rs.style.display = "";
   } else if (col.kind === "relation" && col.rel === "content") {
     var ps = document.getElementById('bulkParentSel');
@@ -1547,19 +1547,19 @@ function renderBulkValueInput() {
     ps.style.display = "";
   } else if (col.kind === "relation" && col.rel === "styles") {
     var ss = document.getElementById('bulkStyleSel');
-    ss.innerHTML = Object.keys(styleNames).map(function (id) { return '<option value="' + id + '">' + esc(styleNames[id]) + '</option>'; }).join('');
+    ss.innerHTML = Object.keys(styleNames).map(function (id) { return '<option value="' + id + '">' + esc(styleNames[id]) + '</option>'; }).join('') + '<option value="__addnew__">+ Add new…</option>';
     ss.style.display = "";
   } else if (col.kind === "relation" && col.rel === "niches") {
     var ns = document.getElementById('bulkNicheSel');
-    ns.innerHTML = Object.keys(nicheNames).map(function (id) { return '<option value="' + id + '">' + esc(nicheNames[id]) + '</option>'; }).join('');
+    ns.innerHTML = Object.keys(nicheNames).map(function (id) { return '<option value="' + id + '">' + esc(nicheNames[id]) + '</option>'; }).join('') + '<option value="__addnew__">+ Add new…</option>';
     ns.style.display = "";
   } else if (col.kind === "relation" && col.rel === "types") {
     var ts = document.getElementById('bulkTypeSel');
-    ts.innerHTML = Object.keys(typeNames).map(function (id) { return '<option value="' + id + '">' + esc(typeNames[id]) + '</option>'; }).join('');
+    ts.innerHTML = Object.keys(typeNames).map(function (id) { return '<option value="' + id + '">' + esc(typeNames[id]) + '</option>'; }).join('') + '<option value="__addnew__">+ Add new…</option>';
     ts.style.display = "";
   } else if (col.kind === "relation" && col.rel === "topics") {
     var tos = document.getElementById('bulkTopicSel');
-    tos.innerHTML = Object.keys(topicNames).map(function (id) { return '<option value="' + id + '">' + esc(topicNames[id]) + '</option>'; }).join('');
+    tos.innerHTML = Object.keys(topicNames).map(function (id) { return '<option value="' + id + '">' + esc(topicNames[id]) + '</option>'; }).join('') + '<option value="__addnew__">+ Add new…</option>';
     tos.style.display = "";
   } else if (col.kind === "select") {
     var opts = col.opts === "assetTypeOptions" ? assetTypeOptions : statusOptions;
@@ -1593,6 +1593,75 @@ function readBulkValue(col) {
   if (col.kind === "url" || col.kind === "file") return document.getElementById('bulkUrl').value;
   if (col.kind === "longtext") return document.getElementById('bulkLong').value;
   return document.getElementById('bulkText').value;
+}
+
+// The bulk bar's category dropdowns (Run / Style / Niche / Type / Topic)
+// end with a "+ Add new…" entry, same as the Write modal's pickers:
+// picking it asks for a name, the worker creates the record (under the
+// hub every selected row shares, when they share exactly one), the
+// dropdown gains it already picked, and Apply then sets it on the rows.
+// Hub and Parent Asset are not offered here — a hub is a bigger record,
+// and a parent is a full row (the Add new row modal makes those).
+var BULK_ADDNEW = {
+  run: { action: "createRun", label: "run", hub: true },
+  style: { action: "createStyle", label: "style" },
+  niche: { action: "createNiche", label: "niche", hub: true },
+  type: { action: "createType", label: "post type" },
+  topic: { action: "createTopic", label: "topic", hub: true }
+};
+
+async function bulkAddNewCheck(kind, selId) {
+  var sel = document.getElementById(selId);
+  if (!sel || sel.value !== "__addnew__") return;
+  var cfg = BULK_ADDNEW[kind];
+  var statusEl = document.getElementById('bulkStatus');
+  var name = window.prompt("New " + cfg.label + " name:");
+  if (!name || !name.trim()) { renderBulkValueInput(); return; }
+  var pin = gatePin();
+  if (!pin) {
+    statusEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate.";
+    statusEl.className = "live-note err";
+    renderBulkValueInput();
+    return;
+  }
+  var hubId = "";
+  if (cfg.hub) {
+    var hubs = {};
+    allRows.forEach(function (r) { if (selected[r.id]) (r.hub || []).forEach(function (h) { hubs[h] = true; }); });
+    var hk = Object.keys(hubs);
+    if (hk.length === 1) hubId = hk[0];
+  }
+  try {
+    var body = { name: name.trim() };
+    if (hubId) body.hubId = hubId;
+    var res = await workerCall(cfg.action, body, pin);
+    var hubArr = hubId ? [hubId] : [];
+    if (kind === "run") {
+      runNames[res.id] = res.name;
+      runRows[res.id] = { id: res.id, name: res.name, hub: hubArr, niche: [], todo: "", voice: "", method: "", offer: "", ctaLink: "", platform: "", format: "", title: "", product: "", specOverride: "" };
+      runToDos[res.id] = ""; runHubs[res.id] = hubArr; runNiches[res.id] = [];
+    } else if (kind === "style") {
+      styleRows[res.id] = { id: res.id, name: res.name, description: "", writingRules: "" };
+      styleNames[res.id] = res.name;
+    } else if (kind === "niche") {
+      nicheRows[res.id] = { id: res.id, name: res.name, hub: hubArr, keywords: "", audience: "", topic: [], todo: "" };
+      nicheNames[res.id] = res.name;
+    } else if (kind === "type") {
+      typeRows[res.id] = { id: res.id, name: res.name, description: "", contentFields: [], designSpec: "", writingRules: "" };
+      typeNames[res.id] = res.name;
+    } else if (kind === "topic") {
+      topicRows[res.id] = { id: res.id, name: res.name, hub: hubArr, keywords: "", audience: "", todo: "" };
+      topicNames[res.id] = res.name;
+    }
+    renderBulkValueInput();
+    document.getElementById(selId).value = res.id;
+    statusEl.textContent = (res.created ? "Added " : "Already exists — picked ") + "the " + cfg.label + " “" + res.name + "”. Hit Apply to set it on the selected rows.";
+    statusEl.className = "live-note";
+  } catch (e) {
+    statusEl.textContent = "Could not add — " + e.message;
+    statusEl.className = "live-note err";
+    renderBulkValueInput();
+  }
 }
 
 async function applyBulk() {
@@ -3365,6 +3434,9 @@ document.getElementById('grpExpand').addEventListener('click', expandAll);
 document.getElementById('grpCollapse').addEventListener('click', collapseAll);
 document.getElementById('colGroupAdd').addEventListener('click', addColGroup);
 document.getElementById('bulkField').addEventListener('change', renderBulkValueInput);
+[["bulkRunSel", "run"], ["bulkStyleSel", "style"], ["bulkNicheSel", "niche"], ["bulkTypeSel", "type"], ["bulkTopicSel", "topic"]].forEach(function (pair) {
+  document.getElementById(pair[0]).addEventListener('change', function () { bulkAddNewCheck(pair[1], pair[0]); });
+});
 document.getElementById('bulkClear').addEventListener('change', function () {
   var dis = document.getElementById('bulkClear').checked;
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = dis; });
