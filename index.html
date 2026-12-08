@@ -3091,7 +3091,7 @@ function showDashTab(name) {
 // the column order is kept in localStorage. A run is Ready when it has a
 // field-complete post at Publish, Live when one is Published.
 var checklistLogins = null;
-var checklistSort = { key: null, dir: 1 };
+var checklistSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes
 var checklistColOrder = null;
 try { checklistColOrder = JSON.parse(localStorage.getItem('newDashChecklistCols') || 'null'); } catch (e) { checklistColOrder = null; }
 
@@ -3177,12 +3177,15 @@ function renderChecklist() {
   var wrap = document.getElementById('checklistWrap');
   var cols = checklistOrderedColumns();
   var rows = checklistData();
-  if (checklistSort.key) {
-    var k = checklistSort.key, dir = checklistSort.dir;
+  if (checklistSortLevels.length) {
     rows.sort(function (a, b) {
-      var va = a._sort[k], vb = b._sort[k];
-      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
-      return String(va).localeCompare(String(vb)) * dir;
+      for (var li = 0; li < checklistSortLevels.length; li++) {
+        var lv = checklistSortLevels[li];
+        var va = a._sort[lv.key], vb = b._sort[lv.key];
+        var c = (typeof va === "number" && typeof vb === "number") ? (va - vb) : String(va).localeCompare(String(vb));
+        if (c) return c * lv.dir;
+      }
+      return a._sort.hub.localeCompare(b._sort.hub) || a._sort.run.localeCompare(b._sort.run);
     });
   } else {
     rows.sort(function (a, b) { return a._sort.hub.localeCompare(b._sort.hub) || a._sort.run.localeCompare(b._sort.run); });
@@ -3190,7 +3193,8 @@ function renderChecklist() {
   var readyCount = rows.filter(function (r) { return r.stage === "Ready" || r.stage === "Live"; }).length;
   var html = '<table><thead><tr>';
   cols.forEach(function (c) {
-    var arrow = checklistSort.key === c.key ? ' <span class="ck-arrow">' + (checklistSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '';
+    var lvIdx = -1; for (var li2 = 0; li2 < checklistSortLevels.length; li2++) if (checklistSortLevels[li2].key === c.key) lvIdx = li2;
+    var arrow = lvIdx >= 0 ? ' <span class="ck-arrow">' + (checklistSortLevels[lvIdx].dir === 1 ? "\u25b2" : "\u25bc") + (checklistSortLevels.length > 1 ? (lvIdx + 1) + "" : "") + '</span>' : '';
     html += '<th draggable="true" data-ckcol="' + c.key + '">' + esc(c.label) + arrow + '</th>';
   });
   html += '</tr></thead><tbody>';
@@ -3201,14 +3205,19 @@ function renderChecklist() {
   });
   html += '</tbody></table>';
   wrap.innerHTML = html;
-  document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort; drag a header to move the column.";
+  document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort, Ctrl+click to add a level, Alt+click to remove one; drag a header to move the column.";
   var dragKey = null, suppressClick = false;
   wrap.querySelectorAll('th[data-ckcol]').forEach(function (th) {
     var key = th.getAttribute('data-ckcol');
-    th.addEventListener('click', function () {
+    th.addEventListener('click', function (e) {
       if (suppressClick) return;
-      if (checklistSort.key === key) checklistSort.dir = -checklistSort.dir;
-      else checklistSort = { key: key, dir: 1 };
+      if (e.altKey) { checklistSortLevels = checklistSortLevels.filter(function (l) { return l.key !== key; }); }
+      else if (e.ctrlKey || e.metaKey) {
+        var ex = null; checklistSortLevels.forEach(function (l) { if (l.key === key) ex = l; });
+        if (ex) ex.dir = -ex.dir; else checklistSortLevels.push({ key: key, dir: 1 });
+      }
+      else if (checklistSortLevels.length === 1 && checklistSortLevels[0].key === key) checklistSortLevels[0].dir = -checklistSortLevels[0].dir;
+      else checklistSortLevels = [{ key: key, dir: 1 }];
       renderChecklist();
     });
     th.addEventListener('dragstart', function (e) {
@@ -3244,7 +3253,7 @@ function renderChecklist() {
 // worker to the hubbuild KV key. Headers sort and drag like the run table.
 var hubBuildData = null;
 var hubBuildMarks = {};
-var hbSort = { key: null, dir: 1 };
+var hbSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes
 var hbOrder = null;
 var hbCollapsed = false;
 try { hbOrder = JSON.parse(localStorage.getItem('newDashHubBuildCols') || 'null'); } catch (e) { hbOrder = null; }
@@ -3292,21 +3301,29 @@ function renderHubBuild() {
     cols.forEach(function (c) { cells[c.key] = hbCell(hubId, c); if (cells[c.key].done) done++; });
     return { id: hubId, name: hubNames[hubId] || "", cells: cells, done: done };
   });
-  if (hbSort.key) {
-    var k = hbSort.key, dir = hbSort.dir;
+  if (hbSortLevels.length) {
     rows.sort(function (a, b) {
-      if (k === "hub") return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) * dir;
-      return (a.cells[k].sort - b.cells[k].sort) * dir || a.name.localeCompare(b.name);
+      for (var li = 0; li < hbSortLevels.length; li++) {
+        var lv = hbSortLevels[li], c;
+        if (lv.key === "hub") c = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+        else c = a.cells[lv.key].sort - b.cells[lv.key].sort;
+        if (c) return c * lv.dir;
+      }
+      return a.name.localeCompare(b.name);
     });
   } else rows.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  function hbArrow(key) {
+    for (var ai = 0; ai < hbSortLevels.length; ai++) if (hbSortLevels[ai].key === key) return ' <span class="ck-arrow">' + (hbSortLevels[ai].dir === 1 ? "\u25b2" : "\u25bc") + (hbSortLevels.length > 1 ? (ai + 1) + "" : "") + '</span>';
+    return '';
+  }
   var total = HB_COLS.length;
   var html = '<table><thead>';
   if (hbCollapsed) {
     html += '<tr><th data-hbhub="1">Hub</th><th class="hb-group" id="hbGroupHead">Hub Build \u25b8</th></tr></thead><tbody>';
     rows.forEach(function (r) { html += '<tr><td><strong>' + esc(r.name) + '</strong></td><td>' + r.done + '/' + total + ' checks</td></tr>'; });
   } else {
-    html += '<tr><th rowspan="2" data-hbhub="1">Hub' + (hbSort.key === "hub" ? ' <span class="ck-arrow">' + (hbSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '') + '</th><th class="hb-group" id="hbGroupHead" colspan="' + cols.length + '">Hub Build \u25be</th></tr><tr>';
-    cols.forEach(function (c) { html += '<th draggable="true" data-hbcol="' + c.key + '">' + esc(c.label) + (hbSort.key === c.key ? ' <span class="ck-arrow">' + (hbSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '') + '</th>'; });
+    html += '<tr><th rowspan="2" data-hbhub="1">Hub' + hbArrow("hub") + '</th><th class="hb-group" id="hbGroupHead" colspan="' + cols.length + '">Hub Build \u25be</th></tr><tr>';
+    cols.forEach(function (c) { html += '<th draggable="true" data-hbcol="' + c.key + '">' + esc(c.label) + hbArrow(c.key) + '</th>'; });
     html += '</tr></thead><tbody>';
     rows.forEach(function (r) {
       html += '<tr><td><strong>' + esc(r.name) + '</strong></td>';
@@ -3328,18 +3345,24 @@ function renderHubBuild() {
     try { localStorage.setItem('newDashHubBuildCollapsed', hbCollapsed ? '1' : '0'); } catch (e) {}
     renderHubBuild();
   });
-  var hubTh = wrap.querySelector('th[data-hbhub]');
-  if (hubTh) hubTh.addEventListener('click', function () {
-    if (hbSort.key === "hub") hbSort.dir = -hbSort.dir; else hbSort = { key: "hub", dir: 1 };
+  function hbClick(key, e) {
+    if (e.altKey) { hbSortLevels = hbSortLevels.filter(function (l) { return l.key !== key; }); }
+    else if (e.ctrlKey || e.metaKey) {
+      var ex = null; hbSortLevels.forEach(function (l) { if (l.key === key) ex = l; });
+      if (ex) ex.dir = -ex.dir; else hbSortLevels.push({ key: key, dir: 1 });
+    }
+    else if (hbSortLevels.length === 1 && hbSortLevels[0].key === key) hbSortLevels[0].dir = -hbSortLevels[0].dir;
+    else hbSortLevels = [{ key: key, dir: 1 }];
     renderHubBuild();
-  });
+  }
+  var hubTh = wrap.querySelector('th[data-hbhub]');
+  if (hubTh) hubTh.addEventListener('click', function (e) { hbClick("hub", e); });
   var dragKey = null, suppressClick = false;
   wrap.querySelectorAll('th[data-hbcol]').forEach(function (th) {
     var key = th.getAttribute('data-hbcol');
-    th.addEventListener('click', function () {
+    th.addEventListener('click', function (e) {
       if (suppressClick) return;
-      if (hbSort.key === key) hbSort.dir = -hbSort.dir; else hbSort = { key: key, dir: 1 };
-      renderHubBuild();
+      hbClick(key, e);
     });
     th.addEventListener('dragstart', function (e) { dragKey = key; suppressClick = true; th.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', key); } catch (err) {} });
     th.addEventListener('dragend', function () { th.classList.remove('dragging'); setTimeout(function () { suppressClick = false; }, 0); });
