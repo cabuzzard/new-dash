@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Run Format — hand a run to the dash</title>
+<style>
+  body { margin:0; background:#f4f2ec; color:#22201c; font-family:"Hanken Grotesk", system-ui, sans-serif; line-height:1.55; }
+  main { max-width:820px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:30px; margin:0 0 6px; }
+  h2 { font-size:20px; margin:34px 0 8px; }
+  .lede { font-size:17px; color:#454138; }
+  code { background:#eae6d9; padding:1px 6px; border-radius:5px; font-size:.92em; }
+  pre { background:#22201c; color:#f4f2ec; padding:16px; border-radius:10px; overflow-x:auto; font-size:13px; line-height:1.5; }
+  .card { background:#fffdf8; border:1px solid #ddd6c4; border-radius:10px; padding:16px 18px; margin:14px 0; }
+  button.copy { background:#c9531f; color:#fff; border:0; border-radius:7px; padding:7px 14px; font-size:14px; cursor:pointer; }
+  button.copy:active { transform:translateY(1px); }
+  table { border-collapse:collapse; width:100%; font-size:14.5px; }
+  td, th { border-bottom:1px solid #e2ded3; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; }
+  a { color:#35526b; }
+  .small { font-size:13.5px; color:#605c53; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The content run format</h1>
+  <p class="lede">A <strong>run</strong> is one batch of content in Evan's system: a set of posts or videos around one offer, inside one hub. If you are writing a plan for Evan — or you are an AI helping a writer — hand it over in this format and it goes straight into his dashboard as a run with one row per piece. No reformatting, nothing lost.</p>
+
+  <h2>The fastest way: let your AI do it</h2>
+  <div class="card">
+    <p style="margin-top:0">Paste this to your AI, then give it your plan:</p>
+    <p><code id="llmLine">Read https://cabuzzard.github.io/new-dash/run-format.json and output my plan as one JSON object in exactly that format. Output only the JSON.</code></p>
+    <p style="margin-bottom:0"><button class="copy" data-copy="llmLine">Copy the instruction</button> &nbsp;<a href="run-format.json">Open the format file (JSON)</a></p>
+  </div>
+  <p>Send the JSON it gives you back to Evan. That is the whole handoff.</p>
+
+  <h2>What a run looks like</h2>
+  <p>One JSON object with two parts: <code>run</code> (the batch itself) and <code>rows</code> (the pieces in it).</p>
+  <table>
+    <tr><th colspan="2">run</th></tr>
+    <tr><td><code>name</code></td><td>Required. The run's name — a series, campaign or collection, not a single post.</td></tr>
+    <tr><td><code>hub</code></td><td>Required. Exactly one of: Surf Vacations, Sunflower Acres, Build Watcher, Home Services, Creative Flow Guitar, AI Implementation, Mountainwize, The Care Gap, Sustainable Aquarium, Multifamily Acquisitions, Construction Project Management, Medicare Services Consulting</td></tr>
+    <tr><td><code>offer</code></td><td>What this run sells, one or two sentences. No invented prices.</td></tr>
+    <tr><td><code>toDo</code></td><td>The next actions for working the run, in order.</td></tr>
+    <tr><td><code>dueDate</code></td><td>When the run should be worked, as YYYY-MM-DD.</td></tr>
+    <tr><td><code>topic</code> / <code>niche</code></td><td>Optional, only if the plan names one inside the hub.</td></tr>
+    <tr><th colspan="2">each row</th></tr>
+    <tr><td><code>name</code></td><td>Required. The piece's title or headline.</td></tr>
+    <tr><td><code>description</code></td><td>1–2 sentences, under 160 characters, the idea only.</td></tr>
+    <tr><td><code>body</code></td><td>The working brief: hook, concept, structure, script or shot list.</td></tr>
+    <tr><td><code>type</code></td><td>One of: facebook posts, instagram posts, diagram post, short video, seo post, web page, newsletter, listing, sub page</td></tr>
+    <tr><td><code>status</code></td><td><code>Idea</code>, or <code>Development</code> if the piece is already partly made. Never Publish or Published.</td></tr>
+    <tr><td><code>assetType</code></td><td><code>single post</code> (default) or <code>Topical - SEO Post</code>.</td></tr>
+  </table>
+
+  <h2>The rules</h2>
+  <ul>
+      <li>Output only the JSON object. No commentary before or after it.</li>
+      <li>run.name is the name of the whole run (a series, campaign or collection), not a single post.</li>
+      <li>run.hub must be exactly one of the hub names in enums.hubs. Pick the hub the content belongs to.</li>
+      <li>Each element of rows is one piece of content. A repeatable concept is one row. A series episode is its own row, named &#x27;&lt;Series Name&gt; — Ep &lt;n&gt;: &lt;Episode Title&gt;&#x27;.</li>
+      <li>row.description is 1-2 sentences, under 160 characters, the idea only. No links, no prices, no production notes in the description; those go in body.</li>
+      <li>row.body is the working brief for that piece: the hook, the concept, the structure, and any script or shot list, in plain text.</li>
+      <li>Never invent prices, links, phone numbers, client names, results or testimonials. If a price is a guess or a test, write the words &#x27;test price&#x27; next to it in the body.</li>
+      <li>row.type must be one of enums.types. Video concepts are &#x27;short video&#x27;. A maintained marketplace listing is &#x27;listing&#x27;. A page on the hub website is &#x27;sub page&#x27;.</li>
+      <li>row.status is &#x27;Idea&#x27; unless the piece is already partly made, then &#x27;Development&#x27;. Never use &#x27;Publish&#x27; or &#x27;Published&#x27;.</li>
+      <li>Dates use YYYY-MM-DD.</li>
+  </ul>
+
+  <h2>Blank template</h2>
+  <pre id="tpl">{
+  &quot;run&quot;: {
+    &quot;name&quot;: &quot;&quot;,
+    &quot;hub&quot;: &quot;&quot;,
+    &quot;offer&quot;: &quot;&quot;,
+    &quot;toDo&quot;: &quot;&quot;,
+    &quot;dueDate&quot;: &quot;&quot;
+  },
+  &quot;rows&quot;: [
+    {
+      &quot;name&quot;: &quot;&quot;,
+      &quot;description&quot;: &quot;&quot;,
+      &quot;body&quot;: &quot;&quot;,
+      &quot;type&quot;: &quot;short video&quot;,
+      &quot;status&quot;: &quot;Idea&quot;,
+      &quot;assetType&quot;: &quot;single post&quot;
+    }
+  ]
+}</pre>
+  <p><button class="copy" data-copy="tpl">Copy the template</button></p>
+
+  <h2>A real example</h2>
+  <p>This is the start of the Botanical Giants run (cardoon flowers, Sunflower Acres hub), built from a plan handed over in this format:</p>
+  <pre id="ex">{
+  &quot;run&quot;: {
+    &quot;dueDate&quot;: &quot;2026-12-14&quot;,
+    &quot;hub&quot;: &quot;Sunflower Acres&quot;,
+    &quot;name&quot;: &quot;Botanical Giants&quot;,
+    &quot;offer&quot;: &quot;Botanical Giants — the Sunflower Acres specialty floral collection: dried cardoon stems and oversized specimens as natural botanical sculpture. Tagline: Extraordinary flowers. Grown by nature.&quot;,
+    &quot;toDo&quot;: &quot;Film Ep 1 (measure the tallest plant and biggest flower head) and the 20-second sales video first; the ten concepts repeat off each harvest. Set the real harvest-drop prices before anything is listed.&quot;
+  },
+  &quot;rows&quot;: [
+    {
+      &quot;assetType&quot;: &quot;single post&quot;,
+      &quot;body&quot;: &quot;Curiosity generator: Scale. Repeatable every harvest — find a bigger flower, measure it on camera, beat the last one.&quot;,
+      &quot;description&quot;: &quot;Scale is the hook: a giant cardoon flower measured against a fist, on camera.&quot;,
+      &quot;name&quot;: &quot;I Grow Flowers Bigger Than Your Fist&quot;,
+      &quot;status&quot;: &quot;Idea&quot;,
+      &quot;type&quot;: &quot;short video&quot;
+    },
+    {
+      &quot;assetType&quot;: &quot;single post&quot;,
+      &quot;body&quot;: &quot;The Giant Flower Experiment, episode 1. Measure the tallest plant and the largest flower head. This sets the number every later episode tries to beat.&quot;,
+      &quot;description&quot;: &quot;Series opener: measure the tallest plant and the largest flower head on the farm.&quot;,
+      &quot;name&quot;: &quot;The Giant Flower Experiment — Ep 1: How Big Can They Get?&quot;,
+      &quot;status&quot;: &quot;Idea&quot;,
+      &quot;type&quot;: &quot;short video&quot;
+    }
+  ]
+}</pre>
+  <p><button class="copy" data-copy="ex">Copy the example</button></p>
+
+  <p class="small">Questions about the format: the machine-readable version is <a href="run-format.json">run-format.json</a> on this same site.</p>
+</main>
+<script>
+  document.querySelectorAll('button.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById(b.getAttribute('data-copy')).textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = b.textContent.replace('Copied', b.getAttribute('data-copy') === 'llmLine' ? 'Copy the instruction' : 'Copy'); }, 1200);
+    });
+  });
+</script>
+</body>
+</html>
