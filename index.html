@@ -369,10 +369,9 @@
       #checklistTab table { border-collapse:collapse; width:100%; font-size:13.5px; }
       #checklistTab th, #checklistTab td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
       #checklistTab th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; white-space:nowrap; }
-      .ck-chip { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; line-height:1.5; white-space:nowrap; }
-      .ck-ok { background:#e2f2e4; color:#1d6b2a; }
-      .ck-part { background:#fdf0d7; color:#8a5a00; }
-      .ck-miss { background:#f3e2e2; color:#8c2f2f; }
+      #checklistTab th { cursor:pointer; user-select:none; }
+      #checklistTab th.dragging { opacity:.4; }
+      #checklistTab th .ck-arrow { font-size:10px; }
     </style>
   </div>
 
@@ -3079,11 +3078,15 @@ function showDashTab(name) {
 
 
 // --- checklist tab --------------------------------------------------------------
-// One row per run, one column per hurdle to publication. Stages are computed
-// live from the runs, content, niches, topics and the Logins DB: a hurdle is
-// done (green), partly there (amber) or missing (red). A run is Ready when it
-// has a field-complete post at Publish, Live when one is Published.
+// One row per run, one column per hurdle to publication, stages computed live
+// from the runs, content, niches, topics and the Logins DB. Plain text, no
+// chips. Headers click to sort (click again to reverse) and drag to reorder;
+// the column order is kept in localStorage. A run is Ready when it has a
+// field-complete post at Publish, Live when one is Published.
 var checklistLogins = null;
+var checklistSort = { key: null, dir: 1 };
+var checklistColOrder = null;
+try { checklistColOrder = JSON.parse(localStorage.getItem('newDashChecklistCols') || 'null'); } catch (e) { checklistColOrder = null; }
 
 async function loadChecklist() {
   if (!checklistLogins) {
@@ -3093,10 +3096,26 @@ async function loadChecklist() {
   renderChecklist();
 }
 
-function ckChip(kind, text) { return '<span class="ck-chip ck-' + kind + '">' + esc(text) + '</span>'; }
+function checklistColumns() {
+  return [
+    { key: "run", label: "Run" }, { key: "hub", label: "Hub" }, { key: "topic", label: "Topic" },
+    { key: "niche", label: "Niche" }, { key: "todo", label: "To Do" }, { key: "login", label: "Login" },
+    { key: "guidance", label: "Guidance" }, { key: "posts", label: "Posts" },
+    { key: "complete", label: "Complete" }, { key: "stage", label: "Stage" }
+  ];
+}
 
-function renderChecklist() {
-  var wrap = document.getElementById('checklistWrap');
+function checklistOrderedColumns() {
+  var cols = checklistColumns();
+  if (!checklistColOrder || !checklistColOrder.length) return cols;
+  var byKey = {}; cols.forEach(function (c) { byKey[c.key] = c; });
+  var out = [];
+  checklistColOrder.forEach(function (k) { if (byKey[k]) { out.push(byKey[k]); delete byKey[k]; } });
+  cols.forEach(function (c) { if (byKey[c.key]) out.push(c); });
+  return out;
+}
+
+function checklistData() {
   var req = ["platformTitle", "body", "postCaption", "hashtags", "altText", "imageDirection"];
   function isComplete(r) {
     for (var i = 0; i < req.length; i++) { if (!((r[req[i]] || "") + "").trim()) return false; }
@@ -3104,18 +3123,11 @@ function renderChecklist() {
   }
   var byRun = {};
   allRows.forEach(function (r) { (r.run || []).forEach(function (rid) { (byRun[rid] = byRun[rid] || []).push(r); }); });
-  var runs = Object.keys(runRows).map(function (id) { return runRows[id]; });
-  runs.sort(function (a, b) {
-    var ha = hubNames[(a.hub || [])[0]] || "", hb = hubNames[(b.hub || [])[0]] || "";
-    return ha.localeCompare(hb) || (a.name || "").localeCompare(b.name || "");
-  });
-  var readyCount = 0;
-  var html = '<table><thead><tr><th>Run</th><th>Hub</th><th>Topic</th><th>Niche</th><th>To Do</th><th>Login</th><th>Guidance</th><th>Posts</th><th>Complete</th><th>Stage</th></tr></thead><tbody>';
-  runs.forEach(function (run) {
+  var out = [];
+  Object.keys(runRows).forEach(function (id) {
+    var run = runRows[id];
     var hubId = (run.hub || [])[0] || "";
-    var hubName = hubNames[hubId] || "";
     var nicheId = (run.niche || [])[0] || "";
-    var nicheName = nicheId ? (nicheNames[nicheId] || "") : "";
     var topicName = "";
     if (nicheId && nicheRows[nicheId] && (nicheRows[nicheId].topic || []).length) topicName = topicNames[nicheRows[nicheId].topic[0]] || "";
     var posts = byRun[run.id] || [];
@@ -3127,31 +3139,87 @@ function renderChecklist() {
     var g = 0; gFields.forEach(function (f) { if (((run[f] || "") + "").trim()) g++; });
     var direct = checklistLogins.filter(function (l) { return (l.runs || []).indexOf(run.id) >= 0; });
     var hubOnly = checklistLogins.filter(function (l) { return hubId && (l.hub || []).indexOf(hubId) >= 0; });
-    var loginCell;
-    if (direct.length) loginCell = ckChip("ok", direct.map(function (l) { return (l.platform === "Instagram" ? "IG " : "FB ") + l.name; }).join(", "));
-    else if (hubOnly.length) loginCell = ckChip("part", "Hub only");
-    else loginCell = ckChip("miss", "None");
-    var stage, stageKind;
-    if (published > 0) { stage = "Live"; stageKind = "ok"; }
-    else if (atPublish > 0) { stage = "Ready"; stageKind = "ok"; }
-    else if (complete > 0) { stage = "Almost"; stageKind = "part"; }
-    else if (posts.length > 0) { stage = "Building"; stageKind = "part"; }
-    else { stage = "Empty"; stageKind = "miss"; }
-    if (stage === "Ready" || stage === "Live") readyCount++;
-    html += '<tr><td><strong>' + esc(run.name || "") + '</strong></td>'
-      + '<td>' + (hubName ? ckChip("ok", hubName) : ckChip("miss", "None")) + '</td>'
-      + '<td>' + (topicName ? ckChip("ok", topicName) : ckChip("miss", "None")) + '</td>'
-      + '<td>' + (nicheName ? ckChip("ok", nicheName) : ckChip("miss", "None")) + '</td>'
-      + '<td>' + (((run.todo || "") + "").trim() ? ckChip("ok", "Set") : ckChip("miss", "None")) + '</td>'
-      + '<td>' + loginCell + '</td>'
-      + '<td>' + (g === 8 ? ckChip("ok", "8/8") : g > 0 ? ckChip("part", g + "/8") : ckChip("miss", "0/8")) + '</td>'
-      + '<td>' + (posts.length ? ckChip("part", posts.length + "") : ckChip("miss", "0")) + '</td>'
-      + '<td>' + (complete ? ckChip("ok", complete + "") : ckChip("miss", "0")) + '</td>'
-      + '<td>' + ckChip(stageKind, stage) + '</td></tr>';
+    var loginText, loginRank;
+    if (direct.length) { loginText = direct.map(function (l) { return (l.platform === "Instagram" ? "IG " : "FB ") + l.name; }).join(", "); loginRank = 2; }
+    else if (hubOnly.length) { loginText = "Hub only"; loginRank = 1; }
+    else { loginText = "\u2014"; loginRank = 0; }
+    var stage, stageRank;
+    if (published > 0) { stage = "Live"; stageRank = 4; }
+    else if (atPublish > 0) { stage = "Ready"; stageRank = 3; }
+    else if (complete > 0) { stage = "Almost"; stageRank = 2; }
+    else if (posts.length > 0) { stage = "Building"; stageRank = 1; }
+    else { stage = "Empty"; stageRank = 0; }
+    var hasTodo = !!((run.todo || "") + "").trim();
+    out.push({
+      run: run.name || "", hub: hubNames[hubId] || "\u2014", topic: topicName || "\u2014", niche: nicheId ? (nicheNames[nicheId] || "\u2014") : "\u2014",
+      todo: hasTodo ? "Set" : "\u2014", login: loginText, guidance: g + "/8",
+      posts: posts.length + "", complete: complete + "", stage: stage,
+      _sort: { run: (run.name || "").toLowerCase(), hub: (hubNames[hubId] || "").toLowerCase(), topic: topicName.toLowerCase(), niche: (nicheId ? (nicheNames[nicheId] || "") : "").toLowerCase(), todo: hasTodo ? 1 : 0, login: loginRank, guidance: g, posts: posts.length, complete: complete, stage: stageRank }
+    });
+  });
+  return out;
+}
+
+function renderChecklist() {
+  var wrap = document.getElementById('checklistWrap');
+  var cols = checklistOrderedColumns();
+  var rows = checklistData();
+  if (checklistSort.key) {
+    var k = checklistSort.key, dir = checklistSort.dir;
+    rows.sort(function (a, b) {
+      var va = a._sort[k], vb = b._sort[k];
+      if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+      return String(va).localeCompare(String(vb)) * dir;
+    });
+  } else {
+    rows.sort(function (a, b) { return a._sort.hub.localeCompare(b._sort.hub) || a._sort.run.localeCompare(b._sort.run); });
+  }
+  var readyCount = rows.filter(function (r) { return r.stage === "Ready" || r.stage === "Live"; }).length;
+  var html = '<table><thead><tr>';
+  cols.forEach(function (c) {
+    var arrow = checklistSort.key === c.key ? ' <span class="ck-arrow">' + (checklistSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '';
+    html += '<th draggable="true" data-ckcol="' + c.key + '">' + esc(c.label) + arrow + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+  rows.forEach(function (r) {
+    html += '<tr>';
+    cols.forEach(function (c) { html += '<td>' + (c.key === "run" ? '<strong>' + esc(r.run) + '</strong>' : esc(r[c.key])) + '</td>'; });
+    html += '</tr>';
   });
   html += '</tbody></table>';
   wrap.innerHTML = html;
-  document.getElementById('checklistCount').textContent = runs.length + " runs \u2014 " + readyCount + " ready or live.";
+  document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort; drag a header to move the column.";
+  var dragKey = null, suppressClick = false;
+  wrap.querySelectorAll('th[data-ckcol]').forEach(function (th) {
+    var key = th.getAttribute('data-ckcol');
+    th.addEventListener('click', function () {
+      if (suppressClick) return;
+      if (checklistSort.key === key) checklistSort.dir = -checklistSort.dir;
+      else checklistSort = { key: key, dir: 1 };
+      renderChecklist();
+    });
+    th.addEventListener('dragstart', function (e) {
+      dragKey = key; suppressClick = true; th.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', key); } catch (err) {}
+    });
+    th.addEventListener('dragend', function () { th.classList.remove('dragging'); setTimeout(function () { suppressClick = false; }, 0); });
+    th.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+    th.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (!dragKey || dragKey === key) return;
+      var order = checklistOrderedColumns().map(function (c) { return c.key; });
+      order.splice(order.indexOf(dragKey), 1);
+      var at = order.indexOf(key);
+      var rect = th.getBoundingClientRect();
+      if (e.clientX > rect.left + rect.width / 2) at += 1;
+      order.splice(at, 0, dragKey);
+      checklistColOrder = order;
+      try { localStorage.setItem('newDashChecklistCols', JSON.stringify(order)); } catch (err) {}
+      dragKey = null;
+      renderChecklist();
+    });
+  });
 }
 
 // --- to do tab ------------------------------------------------------------------
