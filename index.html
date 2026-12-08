@@ -372,9 +372,9 @@
     <p class="live-note" style="margin:0 0 6px">Keywords in rows, sortable columns. Level is the strategy level: 1 = the hub's main keyword ground, 2 = spoke keywords, 3 = supporting. Existing keywords are listed with the topic they belong to; recommended keywords (already sitting in the hub's topics and niches, not yet in the main set) are shown too. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. The volume column fills in when the metrics bridge from the old keyword engine is built.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
-    <p style="margin:12px 0 4px"><strong>Insert keyword ideas</strong> — one per line. Run them and the results enter the table with level, topic, intent and relevance worked out.</p>
+    <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
     <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
-    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run ideas into the table</button></p>
+    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run keyword run</button></p>
     <h2 style="margin:24px 0 6px">runs</h2>
     <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
     <div id="checklistWrap" style="overflow-x:auto"></div>
@@ -3889,14 +3889,16 @@ function kwLevelAuto(intent, rel, source) {
 }
 function kwHubState(hubId) {
   var st = kwState[hubId];
-  if (!st || typeof st !== "object") { st = { levels: {}, ideas: [] }; kwState[hubId] = st; return st; }
+  if (!st || typeof st !== "object") { st = { levels: {}, ideas: [], oldTopics: [], runKws: [] }; kwState[hubId] = st; return st; }
   if (!st.levels) {
     var lv = {};
     Object.keys(st).forEach(function (k) { if (k !== "ideas") { var v = st[k]; lv[k] = v === "Main" ? "1" : v === "Spoke" ? "2" : v === "Supporting" ? "3" : "Drop"; } });
-    st = { levels: lv, ideas: Array.isArray(st.ideas) ? st.ideas : [] };
+    st = { levels: lv, ideas: Array.isArray(st.ideas) ? st.ideas : [], oldTopics: Array.isArray(st.oldTopics) ? st.oldTopics : [], runKws: Array.isArray(st.runKws) ? st.runKws : [] };
     kwState[hubId] = st;
   }
   if (!Array.isArray(st.ideas)) st.ideas = [];
+  if (!Array.isArray(st.oldTopics)) st.oldTopics = [];
+  if (!Array.isArray(st.runKws)) st.runKws = [];
   return st;
 }
 async function kwSaveState() {
@@ -3941,6 +3943,8 @@ async function kwLoad(hubId) {
       topicVocab.push({ name: label, kws: ks });
       ks.forEach(function (k) { var lk = k.toLowerCase(); if (!assign[lk]) assign[lk] = label; });
     });
+    var st0 = kwHubState(hubId);
+    st0.oldTopics.forEach(function (ot) { (ot.keywords || []).forEach(function (k) { var lk = k.toLowerCase(); if (!assign[lk]) assign[lk] = ot.topic; }); });
     var mainSet = {};
     mainKws.forEach(function (k) { mainSet[k.toLowerCase()] = 1; });
     var recKws = [];
@@ -3964,13 +3968,26 @@ async function kwLoad(hubId) {
       var ov = st.levels[kw.toLowerCase()];
       return { kw: kw, intent: intent, rel: rel, topic: topic || assign[kw.toLowerCase()] || (source === "Idea" ? suggestTopic(kw) : (source === "Existing" ? "Main set" : "—")), source: source, auto: auto, level: ov || auto, isOv: !!ov };
     }
-    var rows = [];
-    mainKws.forEach(function (k) { rows.push(mkRow(k, "Existing", null)); });
-    recKws.forEach(function (r) { rows.push(mkRow(r.kw, "Recommended", r.from)); });
-    st.ideas.forEach(function (k) { if (!mainSet[k.toLowerCase()]) rows.push(mkRow(k, "Idea", null)); });
+    var rows = [], inTable = {};
+    mainKws.forEach(function (k) { rows.push(mkRow(k, "Existing", null)); inTable[k.toLowerCase()] = 1; });
+    st.oldTopics.forEach(function (ot) {
+      (ot.keywords || []).forEach(function (k) {
+        var lk = k.toLowerCase();
+        if (inTable[lk]) return;
+        inTable[lk] = 1;
+        var intent = ot.intent === "Buyer" ? "Commercial" : ot.intent === "Transactional" ? "Transactional" : kwIntent(k);
+        var rel = kwRelevance(k, core);
+        var auto = ot.status === "Active" ? "2" : "3";
+        var ov = st.levels[lk];
+        rows.push({ kw: k, intent: intent, rel: rel, topic: ot.topic, source: "Existing", auto: auto, level: ov || auto, isOv: !!ov });
+      });
+    });
+    recKws.forEach(function (r) { if (!inTable[r.kw.toLowerCase()]) { rows.push(mkRow(r.kw, "Recommended", r.from)); inTable[r.kw.toLowerCase()] = 1; } });
+    st.runKws.forEach(function (k) { if (!inTable[k.toLowerCase()]) { rows.push(mkRow(k, "Run", null)); inTable[k.toLowerCase()] = 1; } });
+    st.ideas.forEach(function (k) { if (!inTable[k.toLowerCase()]) rows.push(mkRow(k, "Idea", null)); });
     kwRows = rows;
     kwRender();
-    note.textContent = mainKws.length + " in the hub · " + recKws.length + " recommended · " + st.ideas.length + " ideas. Click a column heading to sort.";
+    note.textContent = rows.length + " keywords shown · " + mainKws.length + " in the main set · " + st.oldTopics.length + " old topics listed. Click a column heading to sort.";
   } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
 }
 function kwRender() {
@@ -3991,8 +4008,8 @@ function kwRender() {
   var html = '<table style="border-collapse:collapse; font-size:13px"><tr>' + th("Keyword", "kw") + th("Level", "level") + th("Topic", "topic") + '<th style="text-align:left; padding:2px 10px 4px 0">Volume</th>' + th("Intent", "intent") + th("In hub", "inhub") + '<th style="text-align:left">Shown as</th></tr>';
   rows.forEach(function (r) {
     var inHub = r.source === "Existing" ? "Yes" : r.source === "Recommended" ? "Topic only" : "No";
-    var flag = r.source === "Existing" ? "Existing" : r.source;
-    if (r.source === "Idea") flag += ' <span data-kwremove="' + esc(r.kw) + '" title="Remove idea" style="cursor:pointer">✕</span>';
+    var flag = r.source === "Existing" ? "Existing" : r.source === "Run" ? "Recommended (run)" : r.source;
+    if (r.source === "Idea" || r.source === "Run") flag += ' <span data-kwremove="' + esc(r.kw) + '" data-kwsrc="' + r.source + '" title="Remove" style="cursor:pointer">✕</span>';
     html += '<tr><td style="padding:2px 10px 2px 0">' + esc(r.kw) + '</td><td style="padding:2px 10px 2px 0"><span data-kwlevel="' + esc(r.kw) + '" title="Click to change the level" style="cursor:pointer; text-decoration:underline dotted">' + esc(r.level) + (r.isOv ? ' (set)' : '') + '</span></td><td style="padding:2px 10px 2px 0">' + esc(r.topic) + '</td><td style="padding:2px 10px 2px 0">—</td><td style="padding:2px 10px 2px 0">' + r.intent + '</td><td style="padding:2px 10px 2px 0">' + inHub + '</td><td>' + flag + '</td></tr>';
   });
   html += '</table>';
@@ -4017,7 +4034,8 @@ function kwRender() {
   wrap.querySelectorAll('[data-kwremove]').forEach(function (sp) {
     sp.addEventListener('click', async function () {
       var kw = sp.getAttribute('data-kwremove'), st = kwHubState(kwHubId);
-      st.ideas = st.ideas.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
+      if (sp.getAttribute('data-kwsrc') === "Run") st.runKws = st.runKws.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
+      else st.ideas = st.ideas.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
       delete st.levels[kw.toLowerCase()];
       await kwSaveState();
       kwLoad(kwHubId);
@@ -4027,15 +4045,19 @@ function kwRender() {
 async function kwRunIdeas() {
   var ta = document.getElementById('kwIdeas'), note = document.getElementById('kwNote');
   if (!ta || !kwHubId) return;
-  var ideas = kwSplitList(ta.value);
-  if (!ideas.length) { if (note) note.textContent = "Type at least one idea first."; return; }
+  var seeds = kwSplitList(ta.value);
+  if (!seeds.length) { if (note) note.textContent = "Type at least one seed idea first."; return; }
+  if (note) note.textContent = "Running the keyword run…";
+  var found = [];
+  try { var d = await workerCall("kwRun", { seeds: seeds }); found = d.keywords || []; }
+  catch (e) { if (note) note.textContent = "Run failed: " + e.message; return; }
   var st = kwHubState(kwHubId), have = {};
-  st.ideas.forEach(function (k) { have[k.toLowerCase()] = 1; });
+  st.runKws.forEach(function (k) { have[k.toLowerCase()] = 1; });
   kwRows.forEach(function (r) { have[r.kw.toLowerCase()] = 1; });
   var added = 0;
-  ideas.forEach(function (k) { if (!have[k.toLowerCase()]) { st.ideas.push(k); have[k.toLowerCase()] = 1; added++; } });
+  found.forEach(function (k) { if (!have[k.toLowerCase()]) { st.runKws.push(k); have[k.toLowerCase()] = 1; added++; } });
   ta.value = "";
-  if (note) note.textContent = added ? "Running " + added + " idea(s)…" : "Those are already in the table.";
+  if (note) note.textContent = added ? "Run done — " + added + " new keywords entered the table." : "The run found nothing new for those seeds.";
   if (added) await kwSaveState();
   kwLoad(kwHubId);
 }
