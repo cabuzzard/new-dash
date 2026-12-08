@@ -2644,7 +2644,9 @@ function closeWriteModal() {
   writeRowHubId = "";
 }
 function onWriteTypeChange() {
-  writeTypeId = document.getElementById('writeType').value || null;
+  var v = document.getElementById('writeType').value;
+  if (v === "__addnew__") { document.getElementById('writeType').value = writeTypeId || ""; showWriteAddNew("type"); return; }
+  writeTypeId = v || null;
   writeEssential = writeEssentialFor(writeTypeId);
   writeDraft = null;
   writeImageUrl = null;
@@ -2656,26 +2658,34 @@ function onWriteTypeChange() {
 function onWriteStyleChange() {
   // Style only steers the writer's rules and the save — no draft reset
   // (unlike a Type change, which changes the fields themselves).
-  writeStyleId = document.getElementById('writeStyle').value || "";
+  var v = document.getElementById('writeStyle').value;
+  if (v === "__addnew__") { document.getElementById('writeStyle').value = writeStyleId || ""; showWriteAddNew("style"); return; }
+  writeStyleId = v || "";
   updateWriteGenerate();
 }
 function onWriteNicheChange() {
   // Niche only steers the writer's keywords/audience and the save — no
   // draft reset (unlike a Type change, which changes the fields).
-  writeNicheId = document.getElementById('writeNiche').value || "";
+  var v = document.getElementById('writeNiche').value;
+  if (v === "__addnew__") { document.getElementById('writeNiche').value = writeNicheId || ""; showWriteAddNew("niche"); return; }
+  writeNicheId = v || "";
   updateWriteGenerate();
 }
 function onWriteTopicChange() {
   // Topic only re-points the row's Topic on save — it carries no writer
   // override, so no draft reset (unlike a Type change).
-  writeTopicId = document.getElementById('writeTopic').value || "";
+  var v = document.getElementById('writeTopic').value;
+  if (v === "__addnew__") { document.getElementById('writeTopic').value = writeTopicId || ""; showWriteAddNew("topic"); return; }
+  writeTopicId = v || "";
   updateWriteGenerate();
 }
 function onWriteRunChange() {
   // Run re-points the post: the writer follows the NEW run's guidance on
   // the next Generate, and Save carries the new run to the row. No draft
   // reset (unlike a Type change, which changes the fields).
-  writeRunId = document.getElementById('writeRun').value || "";
+  var v = document.getElementById('writeRun').value;
+  if (v === "__addnew__") { document.getElementById('writeRun').value = writeRunId || ""; showWriteAddNew("run"); return; }
+  writeRunId = v || "";
   updateWriteGenerate();
 }
 
@@ -2687,28 +2697,28 @@ function buildWriteTypeSelect() {
   var sel = document.getElementById('writeType');
   sel.innerHTML = '<option value="">— pick a post type —</option>' + Object.keys(typeRows).map(function (id) {
     return '<option value="' + id + '">' + esc(typeRows[id].name) + '</option>';
-  }).join('');
+  }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeTypeId || "";
 }
 function buildWriteStyleSelect() {
   var sel = document.getElementById('writeStyle');
   sel.innerHTML = '<option value="">— no style —</option>' + Object.keys(styleRows).map(function (id) {
     return '<option value="' + id + '">' + esc(styleRows[id].name) + '</option>';
-  }).join('');
+  }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeStyleId || "";
 }
 function buildWriteNicheSelect() {
   var sel = document.getElementById('writeNiche');
   sel.innerHTML = '<option value="">— no niche —</option>' + Object.keys(nicheRows).map(function (id) {
     return '<option value="' + id + '">' + esc(nicheRows[id].name) + '</option>';
-  }).join('');
+  }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeNicheId || "";
 }
 function buildWriteTopicSelect() {
   var sel = document.getElementById('writeTopic');
   sel.innerHTML = '<option value="">— no topic —</option>' + Object.keys(topicRows).map(function (id) {
     return '<option value="' + id + '">' + esc(topicRows[id].name) + '</option>';
-  }).join('');
+  }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeTopicId || "";
 }
 function buildWriteRunSelect() {
@@ -2721,7 +2731,7 @@ function buildWriteRunSelect() {
   });
   sel.innerHTML = '<option value="">— no run —</option>' + ids.map(function (id) {
     return '<option value="' + id + '">' + esc(runNames[id]) + '</option>';
-  }).join('');
+  }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeRunId || "";
 }
 
@@ -2755,6 +2765,16 @@ function toggleWriteAddNew(kind) {
     var input = document.getElementById('writeAddNewInput_' + kind);
     if (input) input.focus();
   }
+}
+// The dropdowns carry a "+ Add new…" entry of their own (Evan looked for
+// it in the list, not beside the label): picking it opens the add-new box
+// for that picker and restores the previous pick.
+function showWriteAddNew(kind) {
+  var box = document.getElementById('writeAddNew_' + kind);
+  if (!box) return;
+  box.style.display = "";
+  var input = document.getElementById('writeAddNewInput_' + kind);
+  if (input) input.focus();
 }
 async function submitWriteAddNew(kind) {
   var cfg = WRITE_ADDNEW[kind];
@@ -2798,6 +2818,7 @@ async function submitWriteAddNew(kind) {
       buildWriteTopicSelect();
     } else if (kind === "run") {
       runNames[res.id] = res.name;
+      runRows[res.id] = { id: res.id, name: res.name, hub: hubArr, niche: [], todo: "", voice: "", method: "", offer: "", ctaLink: "", platform: "", format: "", title: "", product: "", specOverride: "" };
       runToDos[res.id] = "";
       runHubs[res.id] = hubArr;
       runNiches[res.id] = [];
