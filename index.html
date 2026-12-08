@@ -379,7 +379,24 @@
       #checklistTab th .ck-arrow { font-size:10px; }
       #checklistTab th.hb-group { text-align:center; background:#efeadf; color:#22201c; }
       #checklistTab td.hb-manual { cursor:pointer; }
+      #checklistTab td.ck-todo { cursor:pointer; }
     </style>
+  </div>
+
+
+  <div id="ckTodoModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:200; align-items:center; justify-content:center">
+    <div style="background:#fffdf8; border:1px solid #d8d2c2; border-radius:10px; padding:18px; width:min(520px, 92vw); box-shadow:0 12px 40px rgba(0,0,0,.25)">
+      <h3 id="ckTodoTitle" style="margin:0 0 10px">Run to do</h3>
+      <label style="display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; margin-bottom:4px">To do</label>
+      <textarea id="ckTodoText" rows="5" style="width:100%; box-sizing:border-box; margin-bottom:12px"></textarea>
+      <label style="display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; margin-bottom:4px">Due date</label>
+      <input type="date" id="ckTodoDate" style="margin-bottom:12px">
+      <p id="ckTodoMsg" class="live-note" style="margin:0 0 10px"></p>
+      <p style="margin:0; text-align:right">
+        <button id="ckTodoCancel" class="ghost" type="button">Cancel</button>
+        <button id="ckTodoSave" type="button">Save</button>
+      </p>
+    </div>
   </div>
 
   <div id="todoTab" style="display:none">
@@ -3155,7 +3172,7 @@ function checklistData() {
     var loginText, loginRank;
     if (direct.length) { loginText = direct.map(function (l) { return (l.platform === "Instagram" ? "IG " : "FB ") + l.name; }).join(", "); loginRank = 2; }
     else if (hubOnly.length) { loginText = "Hub only"; loginRank = 1; }
-    else { loginText = "\u2014"; loginRank = 0; }
+    else { loginText = ""; loginRank = 0; }
     var stage, stageRank;
     if (published > 0) { stage = "Live"; stageRank = 4; }
     else if (atPublish > 0) { stage = "Ready"; stageRank = 3; }
@@ -3164,8 +3181,9 @@ function checklistData() {
     else { stage = "Empty"; stageRank = 0; }
     var hasTodo = !!((run.todo || "") + "").trim();
     out.push({
-      run: run.name || "", hub: hubNames[hubId] || "\u2014", topic: topicName || "\u2014", niche: nicheId ? (nicheNames[nicheId] || "\u2014") : "\u2014",
-      todo: hasTodo ? "Set" : "\u2014", login: loginText, guidance: g + "/8",
+      id: run.id,
+      run: run.name || "", hub: hubNames[hubId] || "", topic: topicName || "", niche: nicheId ? (nicheNames[nicheId] || "") : "",
+      todo: hasTodo ? "Set" + (run.dueDate ? " \u00b7 " + ckShortDate(run.dueDate) : "") : "", login: loginText, guidance: g + "/8",
       posts: posts.length + "", complete: complete + "", stage: stage,
       _sort: { run: (run.name || "").toLowerCase(), hub: (hubNames[hubId] || "").toLowerCase(), topic: topicName.toLowerCase(), niche: (nicheId ? (nicheNames[nicheId] || "") : "").toLowerCase(), todo: hasTodo ? 1 : 0, login: loginRank, guidance: g, posts: posts.length, complete: complete, stage: stageRank }
     });
@@ -3200,12 +3218,15 @@ function renderChecklist() {
   html += '</tr></thead><tbody>';
   rows.forEach(function (r) {
     html += '<tr>';
-    cols.forEach(function (c) { html += '<td>' + (c.key === "run" ? '<strong>' + esc(r.run) + '</strong>' : esc(r[c.key])) + '</td>'; });
+    cols.forEach(function (c) {
+      if (c.key === "todo") html += '<td class="ck-todo" data-cktodo="' + r.id + '" title="Click to edit the to do">' + esc(r.todo) + '</td>';
+      else html += '<td>' + (c.key === "run" ? '<strong>' + esc(r.run) + '</strong>' : esc(r[c.key])) + '</td>';
+    });
     html += '</tr>';
   });
   html += '</tbody></table>';
   wrap.innerHTML = html;
-  document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort, Ctrl+click to add a level, Alt+click to remove one; drag a header to move the column.";
+  document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort, Ctrl+click to add a level, Alt+click to remove one; drag a header to move the column. Click a To Do cell to edit it.";
   var dragKey = null, suppressClick = false;
   wrap.querySelectorAll('th[data-ckcol]').forEach(function (th) {
     var key = th.getAttribute('data-ckcol');
@@ -3242,7 +3263,45 @@ function renderChecklist() {
       renderChecklist();
     });
   });
+  wrap.querySelectorAll('td[data-cktodo]').forEach(function (td) {
+    td.addEventListener('click', function () { openRunTodoModal(td.getAttribute('data-cktodo')); });
+  });
 }
+
+// --- run to do editor (checklist) ---------------------------------------------
+function ckShortDate(iso) {
+  if (!iso) return "";
+  var d = new Date(iso + "T12:00:00");
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+var ckTodoRunId = null;
+function openRunTodoModal(runId) {
+  var run = runRows[runId]; if (!run) return;
+  ckTodoRunId = runId;
+  document.getElementById('ckTodoTitle').textContent = "To do \u2014 " + (run.name || "run");
+  document.getElementById('ckTodoText').value = run.todo || "";
+  document.getElementById('ckTodoDate').value = run.dueDate || "";
+  document.getElementById('ckTodoMsg').textContent = "";
+  document.getElementById('ckTodoModal').style.display = "flex";
+}
+function closeRunTodoModal() { document.getElementById('ckTodoModal').style.display = "none"; ckTodoRunId = null; }
+async function saveRunTodoModal() {
+  if (!ckTodoRunId) return;
+  var todo = document.getElementById('ckTodoText').value;
+  var due = document.getElementById('ckTodoDate').value || "";
+  var msg = document.getElementById('ckTodoMsg');
+  msg.textContent = "Saving\u2026";
+  try {
+    await workerCall("updateRunToDo", { runId: ckTodoRunId, todo: todo, dueDate: due }, gatePin());
+    if (runRows[ckTodoRunId]) { runRows[ckTodoRunId].todo = todo; runRows[ckTodoRunId].dueDate = due; }
+    closeRunTodoModal();
+    renderChecklist();
+  } catch (e) { msg.textContent = "Not saved \u2014 " + e.message; }
+}
+document.getElementById('ckTodoCancel').addEventListener('click', closeRunTodoModal);
+document.getElementById('ckTodoSave').addEventListener('click', saveRunTodoModal);
+document.getElementById('ckTodoModal').addEventListener('click', function (e) { if (e.target === this) closeRunTodoModal(); });
 
 
 // --- hub build checklist --------------------------------------------------------
@@ -3282,14 +3341,14 @@ function hbOrderedCols() {
 
 function hbCell(hubId, col) {
   var kit = (hubBuildData && hubBuildData.kit && hubBuildData.kit[hubId]) || {};
-  if (col.kind === "kit") { var b = !!kit[col.key]; return { text: b ? "\u2713" : "\u2014", sort: b ? 1 : 0, done: b }; }
-  if (col.kind === "design") { var n = (hubBuildData && hubBuildData.design && hubBuildData.design[hubId]) || 0; return { text: n > 0 ? n + "" : "\u2014", sort: n, done: n > 0 }; }
-  if (col.kind === "cta") { var ok = Object.keys(runRows).some(function (id) { var r = runRows[id]; return (r.hub || []).indexOf(hubId) >= 0 && ((r.ctaLink || "") + "").trim(); }); return { text: ok ? "\u2713" : "\u2014", sort: ok ? 1 : 0, done: ok }; }
-  if (col.kind === "offers") { var c = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && /offer/i.test(r.name || ""); }).length; return { text: c > 0 ? c + "" : "\u2014", sort: c, done: c > 0 }; }
-  if (col.kind === "topicals") { var t = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && r.assetType === "Topical - SEO Post"; }).length; return { text: t > 0 ? t + "" : "\u2014", sort: t, done: t > 0 }; }
-  if (col.kind === "accounts") { var a = (checklistLogins || []).filter(function (l) { return (l.hub || []).indexOf(hubId) >= 0; }).length; return { text: a > 0 ? a + "" : "\u2014", sort: a, done: a > 0 }; }
+  if (col.kind === "kit") { var b = !!kit[col.key]; return { text: b ? "\u2713" : "", sort: b ? 1 : 0, done: b }; }
+  if (col.kind === "design") { var n = (hubBuildData && hubBuildData.design && hubBuildData.design[hubId]) || 0; return { text: n > 0 ? n + "" : "", sort: n, done: n > 0 }; }
+  if (col.kind === "cta") { var ok = Object.keys(runRows).some(function (id) { var r = runRows[id]; return (r.hub || []).indexOf(hubId) >= 0 && ((r.ctaLink || "") + "").trim(); }); return { text: ok ? "\u2713" : "", sort: ok ? 1 : 0, done: ok }; }
+  if (col.kind === "offers") { var c = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && /offer/i.test(r.name || ""); }).length; return { text: c > 0 ? c + "" : "", sort: c, done: c > 0 }; }
+  if (col.kind === "topicals") { var t = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && r.assetType === "Topical - SEO Post"; }).length; return { text: t > 0 ? t + "" : "", sort: t, done: t > 0 }; }
+  if (col.kind === "accounts") { var a = (checklistLogins || []).filter(function (l) { return (l.hub || []).indexOf(hubId) >= 0; }).length; return { text: a > 0 ? a + "" : "", sort: a, done: a > 0 }; }
   var m = (hubBuildMarks[hubId] || {})[col.key] || "";
-  return { text: m === "done" ? "\u2713" : (m === "part" ? "~" : "\u2014"), sort: m === "done" ? 2 : (m === "part" ? 1 : 0), done: m === "done" };
+  return { text: m === "done" ? "\u2713" : (m === "part" ? "~" : ""), sort: m === "done" ? 2 : (m === "part" ? 1 : 0), done: m === "done" };
 }
 
 function renderHubBuild() {
