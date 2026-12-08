@@ -361,10 +361,15 @@
   </div>
 
   <div id="checklistTab" style="display:none">
-    <h1>run checklist</h1>
-    <p class="lede">Every run against the hurdles to publication \u2014 hub, topic, niche, to do, login, writer guidance, posts, and how many posts are complete. A run is ready when it has a complete post at Publish.</p>
+    <h1>checklist</h1>
+    <p class="lede">Hub build first — every hub against what it needs to be promotion-ready — then every run against the hurdles to publication.</p>
+    <h2 style="margin:16px 0 6px">hub build</h2>
+    <p style="margin:0 0 8px"><span id="hubBuildCount" class="live-note" style="margin:0"></span> <span id="hubBuildSaveNote" class="live-note" style="margin:0"></span></p>
+    <div id="hubBuildWrap" style="overflow-x:auto"></div>
+    <p class="live-note" style="margin:8px 0 0">Keywords, soul, voice, audience, design, main CTA, offers, topicals and accounts fill in from the databases. The rest are marks — click a cell to cycle — → ✓ → ~ → —. ✓ = done, ~ = partial. Click the Hub Build header to collapse the group.</p>
+    <h2 style="margin:24px 0 6px">runs</h2>
     <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
-    <div id="checklistWrap"></div>
+    <div id="checklistWrap" style="overflow-x:auto"></div>
     <style>
       #checklistTab table { border-collapse:collapse; width:100%; font-size:13.5px; }
       #checklistTab th, #checklistTab td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
@@ -372,6 +377,8 @@
       #checklistTab th { cursor:pointer; user-select:none; }
       #checklistTab th.dragging { opacity:.4; }
       #checklistTab th .ck-arrow { font-size:10px; }
+      #checklistTab th.hb-group { text-align:center; background:#efeadf; color:#22201c; }
+      #checklistTab td.hb-manual { cursor:pointer; }
     </style>
   </div>
 
@@ -3093,6 +3100,12 @@ async function loadChecklist() {
     try { var d = await workerCall("getLogins", {}); checklistLogins = d.logins || []; }
     catch (e) { checklistLogins = []; }
   }
+  if (!hubBuildData) {
+    try { hubBuildData = await workerCall("getHubBuild", {}); }
+    catch (e) { hubBuildData = { kit: {}, design: {}, marks: {} }; }
+    hubBuildMarks = hubBuildData.marks || {};
+  }
+  renderHubBuild();
   renderChecklist();
 }
 
@@ -3221,6 +3234,146 @@ function renderChecklist() {
     });
   });
 }
+
+
+// --- hub build checklist --------------------------------------------------------
+// One row per hub, one column per build-out check, under a collapsible
+// "Hub Build" column group. Kit/design/CTA/offers/topicals/accounts are
+// computed; SEO, news, newsletter, contact, calendar, phone, impeccable and
+// guidelines are manual marks (click a cell to cycle), saved through the
+// worker to the hubbuild KV key. Headers sort and drag like the run table.
+var hubBuildData = null;
+var hubBuildMarks = {};
+var hbSort = { key: null, dir: 1 };
+var hbOrder = null;
+var hbCollapsed = false;
+try { hbOrder = JSON.parse(localStorage.getItem('newDashHubBuildCols') || 'null'); } catch (e) { hbOrder = null; }
+try { hbCollapsed = localStorage.getItem('newDashHubBuildCollapsed') === '1'; } catch (e) {}
+
+var HB_COLS = [
+  { key: "keywords", label: "Keywords", kind: "kit" }, { key: "soul", label: "Soul", kind: "kit" },
+  { key: "voice", label: "Voice", kind: "kit" }, { key: "audience", label: "Audience", kind: "kit" },
+  { key: "design", label: "Design", kind: "design" }, { key: "maincta", label: "Main CTA", kind: "cta" },
+  { key: "seo", label: "SEO structure", kind: "manual" }, { key: "offers", label: "Offers", kind: "offers" },
+  { key: "topicals", label: "Topicals", kind: "topicals" }, { key: "news", label: "News", kind: "manual" },
+  { key: "newsletter", label: "Newsletter", kind: "manual" }, { key: "contact", label: "Contact info", kind: "manual" },
+  { key: "calendar", label: "Calendar link", kind: "manual" }, { key: "phone", label: "Phone link", kind: "manual" },
+  { key: "accounts", label: "Accounts", kind: "accounts" }, { key: "impeccable", label: "Impeccable", kind: "manual" },
+  { key: "guidelines", label: "Guidelines", kind: "manual" }
+];
+
+function hbOrderedCols() {
+  if (!hbOrder || !hbOrder.length) return HB_COLS.slice();
+  var byKey = {}; HB_COLS.forEach(function (c) { byKey[c.key] = c; });
+  var out = [];
+  hbOrder.forEach(function (k) { if (byKey[k]) { out.push(byKey[k]); delete byKey[k]; } });
+  HB_COLS.forEach(function (c) { if (byKey[c.key]) out.push(c); });
+  return out;
+}
+
+function hbCell(hubId, col) {
+  var kit = (hubBuildData && hubBuildData.kit && hubBuildData.kit[hubId]) || {};
+  if (col.kind === "kit") { var b = !!kit[col.key]; return { text: b ? "\u2713" : "\u2014", sort: b ? 1 : 0, done: b }; }
+  if (col.kind === "design") { var n = (hubBuildData && hubBuildData.design && hubBuildData.design[hubId]) || 0; return { text: n > 0 ? n + "" : "\u2014", sort: n, done: n > 0 }; }
+  if (col.kind === "cta") { var ok = Object.keys(runRows).some(function (id) { var r = runRows[id]; return (r.hub || []).indexOf(hubId) >= 0 && ((r.ctaLink || "") + "").trim(); }); return { text: ok ? "\u2713" : "\u2014", sort: ok ? 1 : 0, done: ok }; }
+  if (col.kind === "offers") { var c = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && /offer/i.test(r.name || ""); }).length; return { text: c > 0 ? c + "" : "\u2014", sort: c, done: c > 0 }; }
+  if (col.kind === "topicals") { var t = allRows.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0 && r.assetType === "Topical - SEO Post"; }).length; return { text: t > 0 ? t + "" : "\u2014", sort: t, done: t > 0 }; }
+  if (col.kind === "accounts") { var a = (checklistLogins || []).filter(function (l) { return (l.hub || []).indexOf(hubId) >= 0; }).length; return { text: a > 0 ? a + "" : "\u2014", sort: a, done: a > 0 }; }
+  var m = (hubBuildMarks[hubId] || {})[col.key] || "";
+  return { text: m === "done" ? "\u2713" : (m === "part" ? "~" : "\u2014"), sort: m === "done" ? 2 : (m === "part" ? 1 : 0), done: m === "done" };
+}
+
+function renderHubBuild() {
+  var wrap = document.getElementById('hubBuildWrap');
+  if (!wrap) return;
+  var cols = hbOrderedCols();
+  var rows = Object.keys(hubNames).map(function (hubId) {
+    var cells = {}, done = 0;
+    cols.forEach(function (c) { cells[c.key] = hbCell(hubId, c); if (cells[c.key].done) done++; });
+    return { id: hubId, name: hubNames[hubId] || "", cells: cells, done: done };
+  });
+  if (hbSort.key) {
+    var k = hbSort.key, dir = hbSort.dir;
+    rows.sort(function (a, b) {
+      if (k === "hub") return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) * dir;
+      return (a.cells[k].sort - b.cells[k].sort) * dir || a.name.localeCompare(b.name);
+    });
+  } else rows.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var total = HB_COLS.length;
+  var html = '<table><thead>';
+  if (hbCollapsed) {
+    html += '<tr><th data-hbhub="1">Hub</th><th class="hb-group" id="hbGroupHead">Hub Build \u25b8</th></tr></thead><tbody>';
+    rows.forEach(function (r) { html += '<tr><td><strong>' + esc(r.name) + '</strong></td><td>' + r.done + '/' + total + ' checks</td></tr>'; });
+  } else {
+    html += '<tr><th rowspan="2" data-hbhub="1">Hub' + (hbSort.key === "hub" ? ' <span class="ck-arrow">' + (hbSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '') + '</th><th class="hb-group" id="hbGroupHead" colspan="' + cols.length + '">Hub Build \u25be</th></tr><tr>';
+    cols.forEach(function (c) { html += '<th draggable="true" data-hbcol="' + c.key + '">' + esc(c.label) + (hbSort.key === c.key ? ' <span class="ck-arrow">' + (hbSort.dir === 1 ? "\u25b2" : "\u25bc") + '</span>' : '') + '</th>'; });
+    html += '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><td><strong>' + esc(r.name) + '</strong></td>';
+      cols.forEach(function (c) {
+        var cell = r.cells[c.key];
+        if (c.kind === "manual") html += '<td class="hb-manual" data-hbmark="' + c.key + '" data-hbhubid="' + r.id + '" title="Click to mark">' + cell.text + '</td>';
+        else html += '<td>' + cell.text + '</td>';
+      });
+      html += '</tr>';
+    });
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  var full = rows.filter(function (r) { return r.done === total; }).length;
+  document.getElementById('hubBuildCount').textContent = rows.length + " hubs \u2014 " + full + " fully built out (" + total + " checks each).";
+  var gh = document.getElementById('hbGroupHead');
+  if (gh) gh.addEventListener('click', function () {
+    hbCollapsed = !hbCollapsed;
+    try { localStorage.setItem('newDashHubBuildCollapsed', hbCollapsed ? '1' : '0'); } catch (e) {}
+    renderHubBuild();
+  });
+  var hubTh = wrap.querySelector('th[data-hbhub]');
+  if (hubTh) hubTh.addEventListener('click', function () {
+    if (hbSort.key === "hub") hbSort.dir = -hbSort.dir; else hbSort = { key: "hub", dir: 1 };
+    renderHubBuild();
+  });
+  var dragKey = null, suppressClick = false;
+  wrap.querySelectorAll('th[data-hbcol]').forEach(function (th) {
+    var key = th.getAttribute('data-hbcol');
+    th.addEventListener('click', function () {
+      if (suppressClick) return;
+      if (hbSort.key === key) hbSort.dir = -hbSort.dir; else hbSort = { key: key, dir: 1 };
+      renderHubBuild();
+    });
+    th.addEventListener('dragstart', function (e) { dragKey = key; suppressClick = true; th.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', key); } catch (err) {} });
+    th.addEventListener('dragend', function () { th.classList.remove('dragging'); setTimeout(function () { suppressClick = false; }, 0); });
+    th.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+    th.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (!dragKey || dragKey === key) return;
+      var order = hbOrderedCols().map(function (c) { return c.key; });
+      order.splice(order.indexOf(dragKey), 1);
+      var at = order.indexOf(key);
+      var rect = th.getBoundingClientRect();
+      if (e.clientX > rect.left + rect.width / 2) at += 1;
+      order.splice(at, 0, dragKey);
+      hbOrder = order;
+      try { localStorage.setItem('newDashHubBuildCols', JSON.stringify(order)); } catch (err) {}
+      dragKey = null;
+      renderHubBuild();
+    });
+  });
+  wrap.querySelectorAll('td[data-hbmark]').forEach(function (td) {
+    td.addEventListener('click', async function () {
+      var hubId = td.getAttribute('data-hbhubid'), colKey = td.getAttribute('data-hbmark');
+      var cur = (hubBuildMarks[hubId] || {})[colKey] || "";
+      var next = cur === "" ? "done" : (cur === "done" ? "part" : "");
+      if (!hubBuildMarks[hubId]) hubBuildMarks[hubId] = {};
+      if (next) hubBuildMarks[hubId][colKey] = next; else delete hubBuildMarks[hubId][colKey];
+      renderHubBuild();
+      var note = document.getElementById('hubBuildSaveNote');
+      try { await workerCall("saveHubBuild", { marks: hubBuildMarks }, gatePin()); if (note) note.textContent = "mark saved"; }
+      catch (e) { if (note) note.textContent = "mark not saved \u2014 " + e.message; }
+    });
+  });
+}
+
 
 // --- to do tab ------------------------------------------------------------------
 // Every To Do in one list: each run's own To Do (the Runs DB field) and
@@ -3527,7 +3680,7 @@ document.getElementById('tabBtnContent').addEventListener('click', function () {
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
-document.getElementById('checklistRefresh').addEventListener('click', async function () { checklistLogins = null; await loadAll(); loadChecklist(); });
+document.getElementById('checklistRefresh').addEventListener('click', async function () { checklistLogins = null; hubBuildData = null; await loadAll(); loadChecklist(); });
 document.getElementById('todoRefresh').addEventListener('click', async function () {
   await loadAll();
   refreshToDoAddForm();
