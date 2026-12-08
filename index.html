@@ -369,9 +369,12 @@
     <div id="hubBuildWrap" style="overflow-x:auto"></div>
     <p class="live-note" style="margin:8px 0 0">Keywords, soul, voice, audience, design, main CTA, offers, topicals and accounts fill in from the databases. The rest are marks — click a cell to cycle — → ✓ → ~ → —. ✓ = done, ~ = partial. Click the Hub Build header to collapse the group.</p>
     <h3 style="margin:20px 0 4px">Keyword recommender</h3>
-    <p class="live-note" style="margin:0 0 6px">The hub's keywords, each with its search intent and hub relevance, and a verdict. Gates in your order: relevance and intent first, volume second — the volume column fills in when the metrics bridge from the old keyword engine is built. Click a verdict to override it: Main → Spoke → Supporting → Drop → back to Auto.</p>
+    <p class="live-note" style="margin:0 0 6px">Keywords in rows, sortable columns. Level is the strategy level: 1 = the hub's main keyword ground, 2 = spoke keywords, 3 = supporting. Existing keywords are listed with the topic they belong to; recommended keywords (already sitting in the hub's topics and niches, not yet in the main set) are shown too. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. The volume column fills in when the metrics bridge from the old keyword engine is built.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
+    <p style="margin:12px 0 4px"><strong>Insert keyword ideas</strong> — one per line. Run them and the results enter the table with level, topic, intent and relevance worked out.</p>
+    <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
+    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run ideas into the table</button></p>
     <h2 style="margin:24px 0 6px">runs</h2>
     <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
     <div id="checklistWrap" style="overflow-x:auto"></div>
@@ -3848,7 +3851,7 @@ document.getElementById('writeModal').addEventListener('click', function (e) {
 document.getElementById('notesBtn').addEventListener('click', openNotes);
 
 // --- keyword recommender (hub build section) ---
-var kwOverrides = {}, kwLoaded = false, kwHubId = "";
+var kwState = {}, kwHubId = "", kwRows = [], kwTopicsCache = null, kwSort = { key: "level", dir: 1 };
 function kwIntent(kw) {
   var k = " " + kw.toLowerCase() + " ";
   if (/\b(not working|problem|problems|mistake|mistakes|broken|fix|repair|help with|frustrat|struggl|leak|damage)\b/.test(k)) return "Pain";
@@ -3857,6 +3860,11 @@ function kwIntent(kw) {
   if (/\b(what|how|why|guide|tips|tutorial|examples|ideas|meaning)\b/.test(k)) return "Informational";
   if (/\b(ai|service|services|consulting|design|build|repair|install|management|marketing)\b/.test(k)) return "Commercial";
   return "Informational";
+}
+function kwSplitList(str) {
+  var out = [], seen = {};
+  String(str || "").split(/[,\n;]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { var lk = k.toLowerCase(); if (!seen[lk]) { seen[lk] = 1; out.push(k); } });
+  return out;
 }
 function kwCoreTokens(kws) {
   var stop = { "the": 1, "and": 1, "for": 1, "with": 1, "your": 1, "you": 1, "best": 1, "near": 1, "me": 1, "of": 1, "in": 1, "a": 1, "an": 1, "to": 1, "how": 1, "what": 1, "is": 1 };
@@ -3871,26 +3879,41 @@ function kwRelevance(kw, core) {
   if (hits === 1) return "Med";
   return "Low";
 }
-function kwAutoVerdict(rows) {
-  var mainTaken = false;
-  rows.forEach(function (r) {
-    var buyer = r.intent === "Transactional" || r.intent === "Commercial";
-    if (r.rel === "Low") r.auto = "Drop";
-    else if (buyer && r.rel === "High" && !mainTaken) { r.auto = "Main"; mainTaken = true; }
-    else if (buyer && r.rel !== "Low") r.auto = "Spoke";
-    else r.auto = "Supporting";
-  });
-  if (!mainTaken) rows.forEach(function (r) { if (r.auto === "Spoke") { r.auto = "Main"; mainTaken = true; } });
+function kwLevelAuto(intent, rel, source) {
+  var buyer = intent === "Transactional" || intent === "Commercial";
+  if (source === "Recommended") return buyer ? "2" : "3";
+  if (rel === "Low") return "3";
+  if (buyer && rel === "High") return "1";
+  if (buyer) return "2";
+  return "3";
+}
+function kwHubState(hubId) {
+  var st = kwState[hubId];
+  if (!st || typeof st !== "object") { st = { levels: {}, ideas: [] }; kwState[hubId] = st; return st; }
+  if (!st.levels) {
+    var lv = {};
+    Object.keys(st).forEach(function (k) { if (k !== "ideas") { var v = st[k]; lv[k] = v === "Main" ? "1" : v === "Spoke" ? "2" : v === "Supporting" ? "3" : "Drop"; } });
+    st = { levels: lv, ideas: Array.isArray(st.ideas) ? st.ideas : [] };
+    kwState[hubId] = st;
+  }
+  if (!Array.isArray(st.ideas)) st.ideas = [];
+  return st;
+}
+async function kwSaveState() {
+  var note = document.getElementById('kwNote');
+  try { await workerCallWithPin("saveKwRecommender", { state: kwState }); if (note) note.textContent = "Saved."; }
+  catch (e) { if (note) note.textContent = "Save failed: " + e.message; }
 }
 async function kwInit() {
   var sel = document.getElementById('kwHubSel');
-  if (!sel || sel.options.length) { return; }
+  if (!sel || sel.options.length) return;
   Object.keys(hubNames).sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); }).forEach(function (id) {
     var o = document.createElement('option'); o.value = id; o.textContent = hubNames[id]; sel.appendChild(o);
   });
   sel.addEventListener('change', function () { kwLoad(sel.value); });
-  try { var d = await workerCall("getKwRecommender", {}); kwOverrides = d.state || {}; } catch (e) { kwOverrides = {}; }
-  kwLoaded = true;
+  var btn = document.getElementById('kwRunBtn');
+  if (btn) btn.addEventListener('click', kwRunIdeas);
+  try { var d = await workerCall("getKwRecommender", {}); kwState = d.state || {}; } catch (e) { kwState = {}; }
   if (sel.value) kwLoad(sel.value);
 }
 async function kwLoad(hubId) {
@@ -3898,38 +3921,123 @@ async function kwLoad(hubId) {
   var wrap = document.getElementById('kwWrap'), note = document.getElementById('kwNote');
   wrap.innerHTML = '<p class="live-note">Loading keywords…</p>';
   try {
-    var d = await workerCall("getResearch", { hubId: hubId });
-    var kwStr = String((d.properties || {})["Keywords"] || "");
-    var kws = [], seen = {};
-    kwStr.split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { var lk = k.toLowerCase(); if (!seen[lk]) { seen[lk] = 1; kws.push(k); } });
-    if (!kws.length) { wrap.innerHTML = '<p class="live-note">No keywords on this hub\'s Research record yet.</p>'; note.textContent = ""; return; }
-    var core = kwCoreTokens(kws);
-    var rows = kws.map(function (k) { return { kw: k, intent: kwIntent(k), rel: kwRelevance(k, core) }; });
-    kwAutoVerdict(rows);
-    var ov = kwOverrides[hubId] || {};
-    var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 2px 0">Keyword</th><th style="text-align:left; padding:2px 10px 2px 0">Intent</th><th style="text-align:left; padding:2px 10px 2px 0">Hub relevance</th><th style="text-align:left; padding:2px 10px 2px 0">Volume</th><th style="text-align:left">Verdict</th></tr>';
-    rows.forEach(function (r) {
-      var v = ov[r.kw] || r.auto, auto = !ov[r.kw];
-      html += '<tr><td style="padding:2px 10px 2px 0">' + esc(r.kw) + '</td><td style="padding:2px 10px 2px 0">' + r.intent + '</td><td style="padding:2px 10px 2px 0">' + r.rel + '</td><td style="padding:2px 10px 2px 0">—</td><td><span data-kwverdict="' + esc(r.kw) + '" title="Click to override" style="cursor:pointer; text-decoration:underline dotted">' + esc(v) + (auto ? '' : ' (set)') + '</span></td></tr>';
+    if (!kwTopicsCache) {
+      var t = await workerCall("getTopics", {}), n = await workerCall("getNiches", {});
+      kwTopicsCache = { topics: t.topics || [], niches: n.niches || [] };
+    }
+    var res = await workerCall("getResearch", { hubId: hubId });
+    var mainKws = kwSplitList(String((res.properties || {})["Keywords"] || ""));
+    var topicNames = {};
+    kwTopicsCache.topics.forEach(function (tp) { topicNames[tp.id] = tp.name; });
+    var assign = {}, topicVocab = [];
+    kwTopicsCache.topics.filter(function (tp) { return (tp.hub || []).indexOf(hubId) >= 0; }).forEach(function (tp) {
+      var ks = kwSplitList(tp.keywords || "");
+      topicVocab.push({ name: tp.name, kws: ks });
+      ks.forEach(function (k) { var lk = k.toLowerCase(); if (!assign[lk]) assign[lk] = tp.name; });
     });
-    html += '</table>';
-    wrap.innerHTML = html;
-    note.textContent = kws.length + ' keywords from the Research record.';
-    wrap.querySelectorAll('[data-kwverdict]').forEach(function (sp) {
-      sp.addEventListener('click', async function () {
-        if (!kwLoaded) return;
-        var kw = sp.getAttribute('data-kwverdict');
-        var cyc = ["Main", "Spoke", "Supporting", "Drop"];
-        if (!kwOverrides[kwHubId]) kwOverrides[kwHubId] = {};
-        var cur = kwOverrides[kwHubId][kw];
-        if (!cur) kwOverrides[kwHubId][kw] = "Main";
-        else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete kwOverrides[kwHubId][kw]; else kwOverrides[kwHubId][kw] = cyc[i + 1]; }
-        sp.textContent = '…';
-        try { await workerCallWithPin("saveKwRecommender", { state: kwOverrides }); note.textContent = 'Verdict saved.'; kwLoad(kwHubId); }
-        catch (e) { note.textContent = 'Save failed: ' + e.message; }
+    kwTopicsCache.niches.filter(function (nc) { return (nc.hub || []).indexOf(hubId) >= 0; }).forEach(function (nc) {
+      var ks = kwSplitList(nc.keywords || "");
+      var label = (nc.topic && nc.topic[0] && topicNames[nc.topic[0]]) ? topicNames[nc.topic[0]] : nc.name;
+      topicVocab.push({ name: label, kws: ks });
+      ks.forEach(function (k) { var lk = k.toLowerCase(); if (!assign[lk]) assign[lk] = label; });
+    });
+    var mainSet = {};
+    mainKws.forEach(function (k) { mainSet[k.toLowerCase()] = 1; });
+    var recKws = [];
+    Object.keys(assign).forEach(function (lk) { if (!mainSet[lk]) recKws.push({ kw: lk, from: assign[lk] }); });
+    var st = kwHubState(hubId);
+    var core = kwCoreTokens(mainKws.concat(recKws.map(function (r) { return r.kw; }), st.ideas));
+    function suggestTopic(kw) {
+      var toks = kw.toLowerCase().split(/[^a-z0-9]+/).filter(function (x) { return x.length > 1; });
+      var best = "", bestHits = 0;
+      topicVocab.forEach(function (tv) {
+        var set = {};
+        tv.kws.forEach(function (k) { k.toLowerCase().split(/[^a-z0-9]+/).forEach(function (x) { set[x] = 1; }); });
+        var hits = toks.filter(function (x) { return set[x]; }).length;
+        if (hits > bestHits) { bestHits = hits; best = tv.name; }
       });
-    });
+      return bestHits ? best : "—";
+    }
+    function mkRow(kw, source, topic) {
+      var intent = kwIntent(kw), rel = kwRelevance(kw, core);
+      var auto = kwLevelAuto(intent, rel, source);
+      var ov = st.levels[kw.toLowerCase()];
+      return { kw: kw, intent: intent, rel: rel, topic: topic || assign[kw.toLowerCase()] || (source === "Idea" ? suggestTopic(kw) : (source === "Existing" ? "Main set" : "—")), source: source, auto: auto, level: ov || auto, isOv: !!ov };
+    }
+    var rows = [];
+    mainKws.forEach(function (k) { rows.push(mkRow(k, "Existing", null)); });
+    recKws.forEach(function (r) { rows.push(mkRow(r.kw, "Recommended", r.from)); });
+    st.ideas.forEach(function (k) { if (!mainSet[k.toLowerCase()]) rows.push(mkRow(k, "Idea", null)); });
+    kwRows = rows;
+    kwRender();
+    note.textContent = mainKws.length + " in the hub · " + recKws.length + " recommended · " + st.ideas.length + " ideas. Click a column heading to sort.";
   } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
+}
+function kwRender() {
+  var wrap = document.getElementById('kwWrap');
+  var rows = kwRows.slice();
+  var key = kwSort.key, dir = kwSort.dir;
+  function lvlNum(r) { return r.level === "Drop" ? 9 : parseInt(r.level, 10) || 3; }
+  rows.sort(function (a, b) {
+    var x, y;
+    if (key === "level") { x = lvlNum(a); y = lvlNum(b); }
+    else if (key === "inhub") { x = a.source === "Existing" ? 0 : a.source === "Recommended" ? 1 : 2; y = b.source === "Existing" ? 0 : b.source === "Recommended" ? 1 : 2; }
+    else { x = String(a[key] || "").toLowerCase(); y = String(b[key] || "").toLowerCase(); }
+    if (x < y) return -1 * dir;
+    if (x > y) return 1 * dir;
+    return a.kw.localeCompare(b.kw);
+  });
+  function th(label, k) { return '<th data-kwsort="' + k + '" style="text-align:left; padding:2px 10px 4px 0; cursor:pointer" title="Click to sort">' + label + (kwSort.key === k ? (kwSort.dir === 1 ? ' ↑' : ' ↓') : '') + '</th>'; }
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr>' + th("Keyword", "kw") + th("Level", "level") + th("Topic", "topic") + '<th style="text-align:left; padding:2px 10px 4px 0">Volume</th>' + th("Intent", "intent") + th("In hub", "inhub") + '<th style="text-align:left">Shown as</th></tr>';
+  rows.forEach(function (r) {
+    var inHub = r.source === "Existing" ? "Yes" : r.source === "Recommended" ? "Topic only" : "No";
+    var flag = r.source === "Existing" ? "Existing" : r.source;
+    if (r.source === "Idea") flag += ' <span data-kwremove="' + esc(r.kw) + '" title="Remove idea" style="cursor:pointer">✕</span>';
+    html += '<tr><td style="padding:2px 10px 2px 0">' + esc(r.kw) + '</td><td style="padding:2px 10px 2px 0"><span data-kwlevel="' + esc(r.kw) + '" title="Click to change the level" style="cursor:pointer; text-decoration:underline dotted">' + esc(r.level) + (r.isOv ? ' (set)' : '') + '</span></td><td style="padding:2px 10px 2px 0">' + esc(r.topic) + '</td><td style="padding:2px 10px 2px 0">—</td><td style="padding:2px 10px 2px 0">' + r.intent + '</td><td style="padding:2px 10px 2px 0">' + inHub + '</td><td>' + flag + '</td></tr>';
+  });
+  html += '</table>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('[data-kwsort]').forEach(function (h) {
+    h.addEventListener('click', function () {
+      var k = h.getAttribute('data-kwsort');
+      if (kwSort.key === k) kwSort.dir = kwSort.dir * -1; else { kwSort.key = k; kwSort.dir = 1; }
+      kwRender();
+    });
+  });
+  wrap.querySelectorAll('[data-kwlevel]').forEach(function (sp) {
+    sp.addEventListener('click', async function () {
+      var kw = sp.getAttribute('data-kwlevel'), st = kwHubState(kwHubId), lk = kw.toLowerCase();
+      var cyc = ["1", "2", "3", "Drop"], cur = st.levels[lk];
+      if (!cur) st.levels[lk] = "1";
+      else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete st.levels[lk]; else st.levels[lk] = cyc[i + 1]; }
+      await kwSaveState();
+      kwLoad(kwHubId);
+    });
+  });
+  wrap.querySelectorAll('[data-kwremove]').forEach(function (sp) {
+    sp.addEventListener('click', async function () {
+      var kw = sp.getAttribute('data-kwremove'), st = kwHubState(kwHubId);
+      st.ideas = st.ideas.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
+      delete st.levels[kw.toLowerCase()];
+      await kwSaveState();
+      kwLoad(kwHubId);
+    });
+  });
+}
+async function kwRunIdeas() {
+  var ta = document.getElementById('kwIdeas'), note = document.getElementById('kwNote');
+  if (!ta || !kwHubId) return;
+  var ideas = kwSplitList(ta.value);
+  if (!ideas.length) { if (note) note.textContent = "Type at least one idea first."; return; }
+  var st = kwHubState(kwHubId), have = {};
+  st.ideas.forEach(function (k) { have[k.toLowerCase()] = 1; });
+  kwRows.forEach(function (r) { have[r.kw.toLowerCase()] = 1; });
+  var added = 0;
+  ideas.forEach(function (k) { if (!have[k.toLowerCase()]) { st.ideas.push(k); have[k.toLowerCase()] = 1; added++; } });
+  ta.value = "";
+  if (note) note.textContent = added ? "Running " + added + " idea(s)…" : "Those are already in the table.";
+  if (added) await kwSaveState();
+  kwLoad(kwHubId);
 }
 
 // --- site designer tab --------------------------------------------------------
