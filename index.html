@@ -1207,7 +1207,10 @@ function groupRowHtml(group) {
   var arrow = expanded ? "▾" : "▸";
   var label = group.value === "" ? "— (empty)" : group.value;
   var n = group.rows.length;
-  var indent = 10 + group.depth * 24;
+  // Headings step right with depth, starting right of where the post
+  // rows' text begins (checkbox column + cell padding) — the post rows
+  // always stay further left than the headings (Evan's ruling).
+  var indent = 58 + group.depth * 24;
   // The header's select box multi-selects everything within the heading
   // (all of the group's rows, nested subgroups included) for bulk edit.
   // It stops propagation so ticking it never toggles the group open/shut;
