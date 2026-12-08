@@ -269,6 +269,7 @@
     <button id="tabBtnContent" class="page-tab active" type="button">Content</button>
     <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
     <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
+    <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -357,6 +358,22 @@
       <button id="linksRefresh" class="ghost" type="button">↺ Refresh</button>
     </div>
     <div id="linksRows"></div>
+  </div>
+
+  <div id="checklistTab" style="display:none">
+    <h1>run checklist</h1>
+    <p class="lede">Every run against the hurdles to publication \u2014 hub, topic, niche, to do, login, writer guidance, posts, and how many posts are complete. A run is ready when it has a complete post at Publish.</p>
+    <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
+    <div id="checklistWrap"></div>
+    <style>
+      #checklistTab table { border-collapse:collapse; width:100%; font-size:13.5px; }
+      #checklistTab th, #checklistTab td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
+      #checklistTab th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; white-space:nowrap; }
+      .ck-chip { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; line-height:1.5; white-space:nowrap; }
+      .ck-ok { background:#e2f2e4; color:#1d6b2a; }
+      .ck-part { background:#fdf0d7; color:#8a5a00; }
+      .ck-miss { background:#f3e2e2; color:#8c2f2f; }
+    </style>
   </div>
 
   <div id="todoTab" style="display:none">
@@ -3046,15 +3063,95 @@ function showDashTab(name) {
   document.getElementById('contentTab').style.display = name === "content" ? "" : "none";
   document.getElementById('linksTab').style.display = name === "links" ? "" : "none";
   document.getElementById('todoTab').style.display = name === "todo" ? "" : "none";
+  document.getElementById('checklistTab').style.display = name === "checklist" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
   document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
+  document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
   if (name === "links" && !linksLoaded) loadLinksTab();
+  if (name === "checklist") loadChecklist();
   if (name === "todo" && !todoTabLoaded) {
     todoTabLoaded = true;
     refreshToDoAddForm();
     renderToDoTab();
   }
+}
+
+
+// --- checklist tab --------------------------------------------------------------
+// One row per run, one column per hurdle to publication. Stages are computed
+// live from the runs, content, niches, topics and the Logins DB: a hurdle is
+// done (green), partly there (amber) or missing (red). A run is Ready when it
+// has a field-complete post at Publish, Live when one is Published.
+var checklistLogins = null;
+
+async function loadChecklist() {
+  if (!checklistLogins) {
+    try { var d = await workerCall("getLogins", {}); checklistLogins = d.logins || []; }
+    catch (e) { checklistLogins = []; }
+  }
+  renderChecklist();
+}
+
+function ckChip(kind, text) { return '<span class="ck-chip ck-' + kind + '">' + esc(text) + '</span>'; }
+
+function renderChecklist() {
+  var wrap = document.getElementById('checklistWrap');
+  var req = ["platformTitle", "body", "postCaption", "hashtags", "altText", "imageDirection"];
+  function isComplete(r) {
+    for (var i = 0; i < req.length; i++) { if (!((r[req[i]] || "") + "").trim()) return false; }
+    return !!((r.backgroundImage || "") + "").trim();
+  }
+  var byRun = {};
+  allRows.forEach(function (r) { (r.run || []).forEach(function (rid) { (byRun[rid] = byRun[rid] || []).push(r); }); });
+  var runs = Object.keys(runRows).map(function (id) { return runRows[id]; });
+  runs.sort(function (a, b) {
+    var ha = hubNames[(a.hub || [])[0]] || "", hb = hubNames[(b.hub || [])[0]] || "";
+    return ha.localeCompare(hb) || (a.name || "").localeCompare(b.name || "");
+  });
+  var readyCount = 0;
+  var html = '<table><thead><tr><th>Run</th><th>Hub</th><th>Topic</th><th>Niche</th><th>To Do</th><th>Login</th><th>Guidance</th><th>Posts</th><th>Complete</th><th>Stage</th></tr></thead><tbody>';
+  runs.forEach(function (run) {
+    var hubId = (run.hub || [])[0] || "";
+    var hubName = hubNames[hubId] || "";
+    var nicheId = (run.niche || [])[0] || "";
+    var nicheName = nicheId ? (nicheNames[nicheId] || "") : "";
+    var topicName = "";
+    if (nicheId && nicheRows[nicheId] && (nicheRows[nicheId].topic || []).length) topicName = topicNames[nicheRows[nicheId].topic[0]] || "";
+    var posts = byRun[run.id] || [];
+    if (!topicName) { for (var i = 0; i < posts.length; i++) { if ((posts[i].topic || []).length) { topicName = topicNames[posts[i].topic[0]] || ""; break; } } }
+    var complete = posts.filter(isComplete).length;
+    var atPublish = posts.filter(function (r) { return r.status === "Publish" && isComplete(r); }).length;
+    var published = posts.filter(function (r) { return r.status === "Published"; }).length;
+    var gFields = ["voice", "method", "offer", "ctaLink", "platform", "format", "title", "product"];
+    var g = 0; gFields.forEach(function (f) { if (((run[f] || "") + "").trim()) g++; });
+    var direct = checklistLogins.filter(function (l) { return (l.runs || []).indexOf(run.id) >= 0; });
+    var hubOnly = checklistLogins.filter(function (l) { return hubId && (l.hub || []).indexOf(hubId) >= 0; });
+    var loginCell;
+    if (direct.length) loginCell = ckChip("ok", direct.map(function (l) { return (l.platform === "Instagram" ? "IG " : "FB ") + l.name; }).join(", "));
+    else if (hubOnly.length) loginCell = ckChip("part", "Hub only");
+    else loginCell = ckChip("miss", "None");
+    var stage, stageKind;
+    if (published > 0) { stage = "Live"; stageKind = "ok"; }
+    else if (atPublish > 0) { stage = "Ready"; stageKind = "ok"; }
+    else if (complete > 0) { stage = "Almost"; stageKind = "part"; }
+    else if (posts.length > 0) { stage = "Building"; stageKind = "part"; }
+    else { stage = "Empty"; stageKind = "miss"; }
+    if (stage === "Ready" || stage === "Live") readyCount++;
+    html += '<tr><td><strong>' + esc(run.name || "") + '</strong></td>'
+      + '<td>' + (hubName ? ckChip("ok", hubName) : ckChip("miss", "None")) + '</td>'
+      + '<td>' + (topicName ? ckChip("ok", topicName) : ckChip("miss", "None")) + '</td>'
+      + '<td>' + (nicheName ? ckChip("ok", nicheName) : ckChip("miss", "None")) + '</td>'
+      + '<td>' + (((run.todo || "") + "").trim() ? ckChip("ok", "Set") : ckChip("miss", "None")) + '</td>'
+      + '<td>' + loginCell + '</td>'
+      + '<td>' + (g === 8 ? ckChip("ok", "8/8") : g > 0 ? ckChip("part", g + "/8") : ckChip("miss", "0/8")) + '</td>'
+      + '<td>' + (posts.length ? ckChip("part", posts.length + "") : ckChip("miss", "0")) + '</td>'
+      + '<td>' + (complete ? ckChip("ok", complete + "") : ckChip("miss", "0")) + '</td>'
+      + '<td>' + ckChip(stageKind, stage) + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  document.getElementById('checklistCount').textContent = runs.length + " runs \u2014 " + readyCount + " ready or live.";
 }
 
 // --- to do tab ------------------------------------------------------------------
@@ -3361,6 +3458,8 @@ document.getElementById('notesBtn').addEventListener('click', openNotes);
 document.getElementById('tabBtnContent').addEventListener('click', function () { showDashTab("content"); });
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
+document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
+document.getElementById('checklistRefresh').addEventListener('click', async function () { checklistLogins = null; await loadAll(); loadChecklist(); });
 document.getElementById('todoRefresh').addEventListener('click', async function () {
   await loadAll();
   refreshToDoAddForm();
