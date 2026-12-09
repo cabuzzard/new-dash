@@ -424,9 +424,8 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The structure at the top is the website: level 1 is the home page, level 2 the topic pages, level 3 the posts under each page. Set the levels in the table below and the structure redraws itself. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">One table, arranged by level. The level belongs to the topic: level 1 topics sit under the home page, level 2 are the main topic pages, level 3 are supporting topics. Click a topic's level to move the whole topic (1 → 2 → 3 → Drop → back to Auto). Click a topic name to open it and see its keywords. Volumes are monthly searches (US) from Keyword Planner.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
-    <div id="kwStructWrap" style="margin:0 0 14px"></div>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
     <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
@@ -3929,6 +3928,7 @@ function kwHubState(hubId) {
   if (!Array.isArray(st.oldTopics)) st.oldTopics = [];
   if (!Array.isArray(st.runKws)) st.runKws = [];
   if (!st.volumes || typeof st.volumes !== "object") st.volumes = {};
+  if (!st.topicLevels || typeof st.topicLevels !== "object") st.topicLevels = {};
   return st;
 }
 async function kwSaveState() {
@@ -4022,61 +4022,39 @@ async function kwLoad(hubId) {
   } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
 }
 var kwOpenTopics = {};
+function kwTopicAuto(t, rs) {
+  if (t === "Main set") return "1";
+  var best = 9;
+  (rs || []).forEach(function (r) { if (r.auto !== "Drop") { var n = parseInt(r.auto, 10); if (!isNaN(n) && n < best) best = n; } });
+  return best === 9 ? "3" : String(best);
+}
 function kwRender() {
-  var sEl = document.getElementById('kwStructWrap');
-  if (sEl) {
-    var pv = function (v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
-    var byT = {}, tOrder = [];
-    kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; tOrder.push(t); } byT[t].push(r); });
-    var kwLine = function (r) { return '<div style="padding:1px 0 1px 14px">' + esc(r.kw) + (r.volume ? ' <span style="color:#8a8578">(' + esc(r.volume) + '/mo)</span>' : '') + '</div>'; };
-    var sh = '<h4 style="margin:0 0 2px">Site structure</h4><p class="live-note" style="margin:0 0 8px">Level 1 = home page · Level 2 = topic pages · Level 3 = posts under each page. Totals are monthly searches.</p>';
-    var l1 = kwRows.filter(function (r) { return r.level === "1"; });
-    sh += '<div style="margin:0 0 10px"><strong>Level 1 — home page</strong>' + (l1.length ? l1.map(kwLine).join("") : '<div style="padding:1px 0 1px 14px; color:#8a8578">none set yet — set a keyword to level 1 in the table below</div>') + '</div>';
-    tOrder.sort(function (a, b) {
-      if (a === "Main set") return -1; if (b === "Main set") return 1;
-      var ta = byT[a].reduce(function (x, r) { return x + pv(r.volume); }, 0), tb = byT[b].reduce(function (x, r) { return x + pv(r.volume); }, 0);
-      return tb - ta;
-    });
-    tOrder.forEach(function (t) {
-      var rs = byT[t], tot = rs.reduce(function (x, r) { return x + pv(r.volume); }, 0);
-      var l2 = rs.filter(function (r) { return r.level === "2"; }), l3 = rs.filter(function (r) { return r.level === "3"; }), dr = rs.filter(function (r) { return r.level === "Drop"; });
-      if (t === "Main set") l2 = l2.filter(function (r) { return r.level !== "1"; });
-      sh += '<div style="margin:0 0 10px"><strong>' + esc(t === "Main set" ? "Main set — not in a topic yet" : t) + '</strong> <span style="color:#8a8578">(' + rs.length + ' keywords' + (tot ? ', ~' + tot.toLocaleString("en-US") + ' searches/mo' : '') + ')</span>';
-      if (l2.length) sh += '<div style="padding-left:10px"><em>Level 2 — pages</em>' + l2.map(kwLine).join("") + '</div>';
-      if (l3.length) sh += '<div style="padding-left:10px"><em>Level 3 — supporting</em>' + l3.map(kwLine).join("") + '</div>';
-      if (dr.length) sh += '<div style="padding-left:24px; color:#8a8578">Dropped: ' + dr.length + '</div>';
-      sh += '</div>';
-    });
-    sEl.innerHTML = sh;
-  }
   var wrap = document.getElementById('kwWrap');
-  var rows = kwRows.slice();
-  var key = kwSort.key, dir = kwSort.dir;
-  function lvlNum(r) { return r.level === "Drop" ? 9 : parseInt(r.level, 10) || 3; }
-  rows.sort(function (a, b) {
-    var x, y;
-    if (key === "level") { x = lvlNum(a); y = lvlNum(b); }
-    else if (key === "inhub") { x = a.source === "Existing" ? 0 : a.source === "Recommended" ? 1 : 2; y = b.source === "Existing" ? 0 : b.source === "Recommended" ? 1 : 2; }
-    else if (key === "volume") { x = parseFloat(String(a.volume || "0").replace(/[^0-9.]/g, "")) || 0; y = parseFloat(String(b.volume || "0").replace(/[^0-9.]/g, "")) || 0; }
-    else { x = String(a[key] || "").toLowerCase(); y = String(b[key] || "").toLowerCase(); }
-    if (x < y) return -1 * dir;
-    if (x > y) return 1 * dir;
-    return a.kw.localeCompare(b.kw);
-  });
-  var groups = {}, order = [];
-  rows.forEach(function (r) { var t = r.topic || "—"; if (!groups[t]) { groups[t] = []; order.push(t); } groups[t].push(r); });
-  order.sort(function (a, b) { if (a === "Main set") return -1; if (b === "Main set") return 1; if (a === "—") return 1; if (b === "—") return -1; return a.localeCompare(b); });
-  function th(label, k) { return '<th data-kwsort="' + k + '" style="text-align:left; padding:2px 10px 4px 0; cursor:pointer" title="Click to sort">' + label + (kwSort.key === k ? (kwSort.dir === 1 ? ' ↑' : ' ↓') : '') + '</th>'; }
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr>' + th("Keyword", "kw") + th("Level", "level") + th("Topic", "topic") + th("Volume", "volume") + th("Intent", "intent") + th("In hub", "inhub") + '<th style="text-align:left">Shown as</th></tr>';
+  var st = kwHubState(kwHubId);
+  var pv = function (v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
+  var byT = {}, order = [];
+  kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; order.push(t); } byT[t].push(r); });
+  var sections = { "1": [], "2": [], "3": [], "Drop": [] };
   order.forEach(function (t) {
-    var open = !!kwOpenTopics[t];
-    html += '<tr><td colspan="7" data-kwtopic="' + esc(t) + '" style="padding:8px 0 3px; cursor:pointer; border-bottom:1px solid #ddd6c4"><strong>' + (open ? '▾' : '▸') + ' ' + esc(t) + '</strong> <span style="color:#8a8578">(' + groups[t].length + ')</span></td></tr>';
-    if (!open) return;
-    groups[t].forEach(function (r) {
-      var inHub = r.source === "Existing" ? "Yes" : r.source === "Recommended" ? "Topic only" : "No";
-      var flag = r.source === "Existing" ? "Existing" : r.source === "Run" ? "Recommended (run)" : r.source;
-      if (r.source === "Idea" || r.source === "Run") flag += ' <span data-kwremove="' + esc(r.kw) + '" data-kwsrc="' + r.source + '" title="Remove" style="cursor:pointer">✕</span>';
-      html += '<tr><td style="padding:2px 10px 2px 14px">' + esc(r.kw) + '</td><td style="padding:2px 10px 2px 0"><span data-kwlevel="' + esc(r.kw) + '" title="Click to change the level" style="cursor:pointer; text-decoration:underline dotted">' + esc(r.level) + (r.isOv ? ' (set)' : '') + '</span></td><td style="padding:2px 10px 2px 0">' + esc(r.topic) + '</td><td style="padding:2px 10px 2px 0">' + (r.volume ? esc(r.volume) : '—') + '</td><td style="padding:2px 10px 2px 0">' + r.intent + '</td><td style="padding:2px 10px 2px 0">' + inHub + '</td><td>' + flag + '</td></tr>';
+    var ov = (st.topicLevels || {})[t];
+    var lvl = ov || kwTopicAuto(t, byT[t]);
+    sections[lvl].push({ t: t, rows: byT[t], isOv: !!ov, tot: byT[t].reduce(function (x, r) { return x + pv(r.volume); }, 0) });
+  });
+  ["1", "2", "3", "Drop"].forEach(function (k) { sections[k].sort(function (a, b) { return b.tot - a.tot || a.t.localeCompare(b.t); }); });
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic</th><th style="text-align:left; padding:2px 10px 4px 0">Level</th><th style="text-align:left; padding:2px 10px 4px 0">Keywords</th><th style="text-align:left">Searches/mo</th></tr>';
+  [["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"], ["Drop", "Dropped"]].forEach(function (sec) {
+    var list = sections[sec[0]];
+    html += '<tr><td colspan="4" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4"><strong>' + sec[1] + '</strong> <span style="color:#8a8578">(' + list.length + ' topics)</span></td></tr>';
+    if (!list.length) { html += '<tr><td colspan="4" style="padding:2px 0 2px 14px; color:#8a8578">none</td></tr>'; return; }
+    list.forEach(function (e) {
+      var open = !!kwOpenTopics[e.t];
+      html += '<tr><td style="padding:2px 10px 2px 0"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td><td style="padding:2px 10px 2px 0"><span data-kwtlevel="' + esc(e.t) + '" title="Click to move this topic" style="cursor:pointer; text-decoration:underline dotted">' + sec[0] + (e.isOv ? ' (set)' : '') + '</span></td><td style="padding:2px 10px 2px 0">' + e.rows.length + '</td><td>' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td></tr>';
+      if (open) {
+        var rs = e.rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); });
+        rs.forEach(function (r) {
+          html += '<tr><td style="padding:1px 10px 1px 30px; color:#4c473c">' + esc(r.kw) + '</td><td></td><td style="padding:1px 10px 1px 0; color:#8a8578">' + r.intent + '</td><td style="color:#4c473c">' + (r.volume ? esc(r.volume) : '—') + '</td></tr>';
+        });
+      }
     });
   });
   html += '</table>';
@@ -4084,29 +4062,12 @@ function kwRender() {
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (h) {
     h.addEventListener('click', function () { var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
   });
-  wrap.querySelectorAll('[data-kwsort]').forEach(function (h) {
-    h.addEventListener('click', function () {
-      var k = h.getAttribute('data-kwsort');
-      if (kwSort.key === k) kwSort.dir = kwSort.dir * -1; else { kwSort.key = k; kwSort.dir = 1; }
-      kwRender();
-    });
-  });
-  wrap.querySelectorAll('[data-kwlevel]').forEach(function (sp) {
+  wrap.querySelectorAll('[data-kwtlevel]').forEach(function (sp) {
     sp.addEventListener('click', async function () {
-      var kw = sp.getAttribute('data-kwlevel'), st = kwHubState(kwHubId), lk = kw.toLowerCase();
-      var cyc = ["1", "2", "3", "Drop"], cur = st.levels[lk];
-      if (!cur) st.levels[lk] = "1";
-      else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete st.levels[lk]; else st.levels[lk] = cyc[i + 1]; }
-      await kwSaveState();
-      kwLoad(kwHubId);
-    });
-  });
-  wrap.querySelectorAll('[data-kwremove]').forEach(function (sp) {
-    sp.addEventListener('click', async function () {
-      var kw = sp.getAttribute('data-kwremove'), st = kwHubState(kwHubId);
-      if (sp.getAttribute('data-kwsrc') === "Run") st.runKws = st.runKws.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
-      else st.ideas = st.ideas.filter(function (k) { return k.toLowerCase() !== kw.toLowerCase(); });
-      delete st.levels[kw.toLowerCase()];
+      var t = sp.getAttribute('data-kwtlevel'), st2 = kwHubState(kwHubId);
+      var cyc = ["1", "2", "3", "Drop"], cur = (st2.topicLevels || {})[t];
+      if (!cur) st2.topicLevels[t] = "1";
+      else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete st2.topicLevels[t]; else st2.topicLevels[t] = cyc[i + 1]; }
       await kwSaveState();
       kwLoad(kwHubId);
     });
