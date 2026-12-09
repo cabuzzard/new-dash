@@ -437,6 +437,11 @@
     <div style="background:#fffdf8; border:1px solid #d8d2c2; border-radius:10px; padding:18px; width:min(560px, 94vw); max-height:88vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.25)">
       <h3 id="kwModalTitle" style="margin:0 0 10px">Keywords</h3>
       <div id="kwModalBody"></div>
+      <div style="margin-top:12px; border-top:1px solid #e5e0d0; padding-top:10px">
+        <label style="font-size:13px">Run keywords from a seed <input id="kwModalSeed" type="text" placeholder="seed keyword" style="margin:0 6px"></label>
+        <button id="kwModalRunBtn" class="primary" type="button">Run</button>
+        <div id="kwModalResults" style="margin-top:8px"></div>
+      </div>
       <p style="margin:10px 0 0; text-align:right"><button id="kwModalClose" class="ghost" type="button">Close</button></p>
     </div>
   </div>
@@ -3304,6 +3309,7 @@ function renderChecklist() {
     html += '</tr>';
   });
   html += '</tbody></table>';
+  kwLastByC = byC;
   wrap.innerHTML = html;
   document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort, Ctrl+click to add a level, Alt+click to remove one; drag a header to move the column. Click a To Do cell to edit it.";
   var dragKey = null, suppressClick = false;
@@ -3395,6 +3401,49 @@ function renderHubChecklistModal() {
 }
 document.getElementById('ckHubClose').addEventListener('click', closeHubChecklistModal);
 document.getElementById('kwModalClose').addEventListener('click', function () { document.getElementById('kwModal').style.display = 'none'; });
+var kwModalCtx = null;
+var kwLastByC = {};
+async function kwModalSave(terms) {
+  var ctx = kwModalCtx, st = kwHubState(kwHubId);
+  if (!ctx) return;
+  if (ctx.kind === 'run') {
+    var cur = kwRunKw[ctx.key] || [], merged = cur.slice();
+    terms.forEach(function (t) { if (merged.indexOf(t) < 0) merged.push(t); });
+    await workerCall("updateCategory", { kind: "run", id: ctx.key, fields: { "Keywords": merged.join(", ") } });
+    kwRunKw[ctx.key] = merged;
+    kwRender();
+    return;
+  }
+  var topic = ctx.key;
+  if (ctx.kind === 'cluster') {
+    var ts = (kwLastByC[ctx.key] || []).map(function (e) { return e.t; });
+    if (!ts.length) throw new Error('no topics in this cluster to save under');
+    var ans = ts.length === 1 ? '1' : window.prompt('Save the keywords under which topic?\n' + ts.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n'), '1');
+    if (!ans) throw new Error('cancelled');
+    topic = ts[parseInt(ans, 10) - 1] || ts[0];
+  }
+  var have = {};
+  (st.runKws || []).forEach(function (r) { have[(r.topic || '') + '|' + r.kw.toLowerCase()] = true; });
+  (st.oldTopics || []).forEach(function (ot) { kwSplitList(ot.keywords).forEach(function (k) { have[ot.topic + '|' + k.toLowerCase()] = true; }); });
+  terms.forEach(function (t) { var k = topic + '|' + t.toLowerCase(); if (!have[k]) { st.runKws.push({ kw: t, topic: topic }); have[k] = true; } });
+  await kwSaveState();
+  kwLoad(kwHubId);
+}
+document.getElementById('kwModalRunBtn').addEventListener('click', async function () {
+  var seed = document.getElementById('kwModalSeed').value.trim(), box = document.getElementById('kwModalResults');
+  if (!seed || !kwModalCtx) return;
+  box.innerHTML = '<span class="live-note">Running…</span>';
+  try {
+    var d = await workerCall("kwRun", { seeds: [seed] });
+    var terms = (d.keywords || []).filter(function (t) { return typeof t === 'string' && t; });
+    if (!terms.length) { box.innerHTML = '<span class="live-note">No expansions came back for that seed.</span>'; return; }
+    box.innerHTML = terms.map(function (t) { return '<div style="font-size:13px; color:#0f7a3a; padding:1px 0">' + esc(t) + '</div>'; }).join('') + '<p style="margin:8px 0 0"><button id="kwModalSaveBtn" class="primary" type="button">Save all to ' + esc(kwModalCtx.label) + '</button></p>';
+    document.getElementById('kwModalSaveBtn').addEventListener('click', async function () {
+      try { await kwModalSave(terms); box.innerHTML = '<span class="live-note">Saved to ' + esc(kwModalCtx.label) + '.</span>'; }
+      catch (e) { box.innerHTML = '<span class="live-note">Save failed: ' + esc(e.message || String(e)) + '</span>'; }
+    });
+  } catch (e) { box.innerHTML = '<span class="live-note">Run failed: ' + esc(e.message || String(e)) + '</span>'; }
+});
 document.getElementById('ckHubModal').addEventListener('click', function (e) { if (e.target === this) closeHubChecklistModal(); });
 
 // --- run to do editor (checklist) ---------------------------------------------
@@ -4189,9 +4238,12 @@ function kwRender() {
       kwLoad(kwHubId);
     });
   });
-  function kwShowModal(title, bodyHtml) {
+  function kwShowModal(title, bodyHtml, ctx) {
+    kwModalCtx = ctx || null;
     document.getElementById('kwModalTitle').textContent = title;
     document.getElementById('kwModalBody').innerHTML = bodyHtml;
+    var sd = document.getElementById('kwModalSeed'); if (sd) sd.value = '';
+    var rs = document.getElementById('kwModalResults'); if (rs) rs.innerHTML = '';
     document.getElementById('kwModal').style.display = 'flex';
   }
   function kwTableHtml(rows) {
@@ -4207,20 +4259,20 @@ function kwRender() {
       ev.stopPropagation();
       var c = sp.getAttribute('data-kwmcluster'), rows = [];
       (byC[c] || []).forEach(function (e) { rows = rows.concat(byT[e.t]); });
-      kwShowModal('Keywords — ' + (c || 'No cluster'), kwTableHtml(rows));
+      kwShowModal('Keywords — ' + (c || 'No cluster'), kwTableHtml(rows), { kind: 'cluster', key: c, label: c || 'No cluster' });
     });
   });
   wrap.querySelectorAll('[data-kwmtopic]').forEach(function (sp) {
     sp.addEventListener('click', function () {
       var t = sp.getAttribute('data-kwmtopic');
-      kwShowModal('Keywords — ' + t, kwTableHtml(byT[t] || []));
+      kwShowModal('Keywords — ' + t, kwTableHtml(byT[t] || []), { kind: 'topic', key: t, label: t });
     });
   });
   wrap.querySelectorAll('[data-kwmrun]').forEach(function (sp) {
     sp.addEventListener('click', function () {
       var id = sp.getAttribute('data-kwmrun'), vols = st.volumes || {};
       var rows = (kwRunKw[id] || []).map(function (k) { return { kw: k, volume: vols[k.toLowerCase()] || '', intent: '' }; });
-      kwShowModal('Run keywords — ' + sp.getAttribute('data-kwmrunname'), rows.length ? kwTableHtml(rows) : '<p class="live-note" style="margin:0">No keyword research on this run yet. Its keywords land here once the run keyword research is done.</p>');
+      kwShowModal('Run keywords — ' + sp.getAttribute('data-kwmrunname'), rows.length ? kwTableHtml(rows) : '<p class="live-note" style="margin:0">No keyword research on this run yet. Run a seed below to start it.</p>', { kind: 'run', key: id, label: sp.getAttribute('data-kwmrunname') });
     });
   });
   wrap.querySelectorAll('[data-kwrun]').forEach(function (h) {
