@@ -384,7 +384,7 @@
 
 
   <div id="ckTodoModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:200; align-items:center; justify-content:center">
-    <div style="background:#fffdf8; border:1px solid #d8d2c2; border-radius:10px; padding:18px; width:min(520px, 92vw); box-shadow:0 12px 40px rgba(0,0,0,.25)">
+    <div style="background:#1d241e; border:1px solid #2a332d; border-radius:10px; padding:18px; width:min(520px, 92vw); box-shadow:0 12px 40px rgba(0,0,0,.25)">
       <h3 id="ckTodoTitle" style="margin:0 0 10px">Run to do</h3>
       <label style="display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; margin-bottom:4px">To do</label>
       <textarea id="ckTodoText" rows="5" style="width:100%; box-sizing:border-box; margin-bottom:12px"></textarea>
@@ -400,7 +400,7 @@
 
 
   <div id="ckHubModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:200; align-items:center; justify-content:center">
-    <div style="background:#fffdf8; border:1px solid #d8d2c2; border-radius:10px; padding:18px; width:min(560px, 94vw); max-height:88vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.25)">
+    <div style="background:#1d241e; border:1px solid #2a332d; border-radius:10px; padding:18px; width:min(560px, 94vw); max-height:88vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.25)">
       <h3 id="ckHubTitle" style="margin:0 0 10px">Hub checklist</h3>
       <div id="ckHubBody"></div>
       <p id="ckHubMsg" class="live-note" style="margin:8px 0"></p>
@@ -434,11 +434,11 @@
   </div>
 
   <div id="kwModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:210; align-items:center; justify-content:center">
-    <div style="background:#fffdf8; border:1px solid #d8d2c2; border-radius:10px; padding:18px; width:min(560px, 94vw); max-height:88vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.25)">
+    <div style="background:#1d241e; border:1px solid #2a332d; border-radius:10px; padding:18px; width:min(560px, 94vw); max-height:88vh; overflow-y:auto; box-shadow:0 12px 40px rgba(0,0,0,.25)">
       <h3 id="kwModalTitle" style="margin:0 0 10px">Keywords</h3>
       <div id="kwModalBody"></div>
-      <div style="margin-top:12px; border-top:1px solid #e5e0d0; padding-top:10px">
-        <label style="font-size:13px">Run keywords from a seed <input id="kwModalSeed" type="text" placeholder="seed keyword" style="margin:0 6px"></label>
+      <div style="margin-top:12px; border-top:1px solid #2a332d; padding-top:10px">
+        <label style="font-size:13px">Run keywords from a seed <input id="kwModalSeed" type="text" placeholder="seed keyword" style="margin:0 6px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:6px; padding:4px 8px"></label>
         <button id="kwModalRunBtn" class="primary" type="button">Run</button>
         <div id="kwModalResults" style="margin-top:8px"></div>
       </div>
@@ -3437,7 +3437,7 @@ document.getElementById('kwModalRunBtn').addEventListener('click', async functio
     var d = await workerCall("kwRun", { seeds: [seed] });
     var terms = (d.keywords || []).filter(function (t) { return typeof t === 'string' && t; });
     if (!terms.length) { box.innerHTML = '<span class="live-note">No expansions came back for that seed.</span>'; return; }
-    box.innerHTML = terms.map(function (t) { return '<div style="font-size:13px; color:#0f7a3a; padding:1px 0">' + esc(t) + '</div>'; }).join('') + '<p style="margin:8px 0 0"><button id="kwModalSaveBtn" class="primary" type="button">Save all to ' + esc(kwModalCtx.label) + '</button></p>';
+    box.innerHTML = terms.map(function (t) { return '<div style="font-size:13px; color:#2fae5f; padding:1px 0">' + esc(t) + '</div>'; }).join('') + '<p style="margin:8px 0 0"><button id="kwModalSaveBtn" class="primary" type="button">Save all to ' + esc(kwModalCtx.label) + '</button></p>';
     document.getElementById('kwModalSaveBtn').addEventListener('click', async function () {
       try { await kwModalSave(terms); box.innerHTML = '<span class="live-note">Saved to ' + esc(kwModalCtx.label) + '.</span>'; }
       catch (e) { box.innerHTML = '<span class="live-note">Save failed: ' + esc(e.message || String(e)) + '</span>'; }
@@ -4194,7 +4194,7 @@ function kwRender() {
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
     var cposts = list.reduce(function (x, e) { return x + topicPosts(e.t); }, 0);
-    html += '<tr style="background:#f3efe4"><td data-kwchead="' + esc(c) + '" style="padding:5px 10px 5px 0; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '" style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a8578">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + ckw + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (ctot ? '~' + ctot.toLocaleString('en-US') : '—') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + cruns + '</td><td style="text-align:right; padding:5px 0">' + cposts + '</td></tr>';
+    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '" style="padding:5px 10px 5px 0; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '" style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + ckw + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (ctot ? '~' + ctot.toLocaleString('en-US') : '—') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + cruns + '</td><td style="text-align:right; padding:5px 0">' + cposts + '</td></tr>';
     if (!cOpen) return;
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
@@ -4216,7 +4216,7 @@ function kwRender() {
             + '<td style="text-align:right; padding:1px 10px 1px 0">' + (rtot ? '~' + rtot.toLocaleString('en-US') : '—') + '</td>'
             + '<td></td>'
             + '<td style="text-align:right; padding:1px 0">' + posts.length + '</td></tr>';
-          if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="6" style="padding:1px 10px 1px 66px; color:#22201c">' + esc(pn) + '</td></tr>'; });
+          if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="6" style="padding:1px 10px 1px 66px; color:#d7ddd8">' + esc(pn) + '</td></tr>'; });
         });
       }
     });
@@ -4250,7 +4250,7 @@ function kwRender() {
     if (!rows.length) return '<p class="live-note" style="margin:0">No keywords yet.</p>';
     var h = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Keyword</th><th style="text-align:left; padding:2px 10px 4px 0">Searches/mo</th><th style="text-align:left">Intent</th></tr>';
     rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); }).forEach(function (r) {
-      h += '<tr><td style="padding:1px 10px 1px 0; color:#0f7a3a">' + esc(r.kw) + '</td><td style="padding:1px 10px 1px 0">' + (r.volume ? esc(r.volume) : '—') + '</td><td>' + (r.intent || '') + '</td></tr>';
+      h += '<tr><td style="padding:1px 10px 1px 0; color:#2fae5f">' + esc(r.kw) + '</td><td style="padding:1px 10px 1px 0">' + (r.volume ? esc(r.volume) : '—') + '</td><td>' + (r.intent || '') + '</td></tr>';
     });
     return h + '</table>';
   }
