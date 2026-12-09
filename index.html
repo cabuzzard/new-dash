@@ -4456,11 +4456,6 @@ function kwRender() {
   kwClusterNamesList.forEach(function (c) { if (sections.indexOf(c) < 0) sections.push(c); });
   if (byC[""]) sections.push("");
   var R = ' style="text-align:right"';
-  function clusterOptions(cur) {
-    var o = '<option value="">No cluster</option>';
-    allClusters.forEach(function (c) { o += '<option value="' + esc(c) + '"' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; });
-    return o + '<option value="__new__">+ New cluster…</option>';
-  }
   function topicPosts(t) { return (kwRunList[t] || []).reduce(function (x, rn) { return x + (kwRunPosts[rn.id] || []).length; }, 0); }
   var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic / Run</th><th style="text-align:left; padding:2px 10px 4px 0">Cluster</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Keywords</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs</th><th' + R + ' style="text-align:right">Posts</th></tr>';
   sections.forEach(function (c) {
@@ -4619,18 +4614,6 @@ function kwRender() {
   });
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (h) {
     h.addEventListener('click', function () { var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
-  });
-  wrap.querySelectorAll('[data-kwcluster]').forEach(function (sel) {
-    sel.addEventListener('change', async function () {
-      var t = sel.getAttribute('data-kwcluster'), v = sel.value;
-      if (v === "__new__") {
-        var name = (window.prompt("Name the new cluster:") || "").trim();
-        if (!name) { kwRender(); return; }
-        v = name;
-      }
-      kwOpenClusters[v] = true;
-      await kwMoveTopicDb(t, v);
-    });
   });
 }
 async function kwRunIdeas() {
