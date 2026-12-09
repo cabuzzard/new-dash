@@ -370,7 +370,9 @@
     <div id="checklistWrap" style="overflow-x:auto"></div>
     <style>
       :is(#checklistTab, #hubsTab) table { border-collapse:collapse; width:100%; font-size:13.5px; }
-      :is(#checklistTab, #hubsTab) th, :is(#checklistTab, #hubsTab) td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
+      :is(#checklistTab, #hubsTab) th, :is(#checklistTab, #hubsTab) td { border-bottom:1px solid #2a332d; padding:7px 9px; text-align:left; vertical-align:top; }
+      :is(#checklistTab, #hubsTab) tbody tr:hover td { background:#262e28; }
+      table.out tbody tr:hover td { background:#1d241e; }
       :is(#checklistTab, #hubsTab) th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; white-space:nowrap; }
       :is(#checklistTab, #hubsTab) th { cursor:pointer; user-select:none; }
       :is(#checklistTab, #hubsTab) th.dragging { opacity:.4; }
@@ -3499,8 +3501,8 @@ function renderHubChecklistModal() {
   var html = '<table style="border-collapse:collapse; width:100%; font-size:14px">';
   HB_COLS.forEach(function (c) {
     var cell = hbCell(ckHubId, c);
-    if (c.kind === "manual") html += '<tr><td style="padding:6px 8px; border-bottom:1px solid #e2ded3">' + esc(c.label) + '</td><td class="hb-manual" data-ckhubmark="' + c.key + '" title="Click to mark" style="padding:6px 8px; border-bottom:1px solid #e2ded3; width:70px; cursor:pointer">' + (cell.text || "") + '</td></tr>';
-    else html += '<tr><td style="padding:6px 8px; border-bottom:1px solid #e2ded3">' + esc(c.label) + '</td><td style="padding:6px 8px; border-bottom:1px solid #e2ded3; width:70px">' + (cell.text || "") + '</td></tr>';
+    if (c.kind === "manual") html += '<tr><td style="padding:6px 8px; border-bottom:1px solid #2a332d">' + esc(c.label) + '</td><td class="hb-manual" data-ckhubmark="' + c.key + '" title="Click to mark" style="padding:6px 8px; border-bottom:1px solid #2a332d; width:70px; cursor:pointer">' + (cell.text || "") + '</td></tr>';
+    else html += '<tr><td style="padding:6px 8px; border-bottom:1px solid #2a332d">' + esc(c.label) + '</td><td style="padding:6px 8px; border-bottom:1px solid #2a332d; width:70px">' + (cell.text || "") + '</td></tr>';
   });
   html += '</table><p class="live-note" style="margin:8px 0 0">Filled cells read from the databases. The markable ones (SEO, news, newsletter, contact, calendar, phone, impeccable, guidelines) click to cycle: blank \u2192 \u2713 \u2192 ~ \u2192 blank.</p>';
   var body = document.getElementById('ckHubBody');
