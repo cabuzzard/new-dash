@@ -424,8 +424,9 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">Keywords in rows, sortable columns. Level is the strategy level: 1 = the hub's main keyword ground, 2 = spoke keywords, 3 = supporting. Existing keywords are listed with the topic they belong to; recommended keywords (already sitting in the hub's topics and niches, not yet in the main set) are shown too. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. The volume column fills in when the metrics bridge from the old keyword engine is built.</p>
+    <p class="live-note" style="margin:0 0 6px">The structure at the top is the website: level 1 is the home page, level 2 the topic pages, level 3 the posts under each page. Set the levels in the table below and the structure redraws itself. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. Volumes are monthly searches (US) from Keyword Planner.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <div id="kwStructWrap" style="margin:0 0 14px"></div>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
     <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
@@ -4022,6 +4023,32 @@ async function kwLoad(hubId) {
 }
 var kwOpenTopics = {};
 function kwRender() {
+  var sEl = document.getElementById('kwStructWrap');
+  if (sEl) {
+    var pv = function (v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
+    var byT = {}, tOrder = [];
+    kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; tOrder.push(t); } byT[t].push(r); });
+    var kwLine = function (r) { return '<div style="padding:1px 0 1px 14px">' + esc(r.kw) + (r.volume ? ' <span style="color:#8a8578">(' + esc(r.volume) + '/mo)</span>' : '') + '</div>'; };
+    var sh = '<h4 style="margin:0 0 2px">Site structure</h4><p class="live-note" style="margin:0 0 8px">Level 1 = home page · Level 2 = topic pages · Level 3 = posts under each page. Totals are monthly searches.</p>';
+    var l1 = kwRows.filter(function (r) { return r.level === "1"; });
+    sh += '<div style="margin:0 0 10px"><strong>Level 1 — home page</strong>' + (l1.length ? l1.map(kwLine).join("") : '<div style="padding:1px 0 1px 14px; color:#8a8578">none set yet — set a keyword to level 1 in the table below</div>') + '</div>';
+    tOrder.sort(function (a, b) {
+      if (a === "Main set") return -1; if (b === "Main set") return 1;
+      var ta = byT[a].reduce(function (x, r) { return x + pv(r.volume); }, 0), tb = byT[b].reduce(function (x, r) { return x + pv(r.volume); }, 0);
+      return tb - ta;
+    });
+    tOrder.forEach(function (t) {
+      var rs = byT[t], tot = rs.reduce(function (x, r) { return x + pv(r.volume); }, 0);
+      var l2 = rs.filter(function (r) { return r.level === "2"; }), l3 = rs.filter(function (r) { return r.level === "3"; }), dr = rs.filter(function (r) { return r.level === "Drop"; });
+      if (t === "Main set") l2 = l2.filter(function (r) { return r.level !== "1"; });
+      sh += '<div style="margin:0 0 10px"><strong>' + esc(t === "Main set" ? "Main set — not in a topic yet" : t) + '</strong> <span style="color:#8a8578">(' + rs.length + ' keywords' + (tot ? ', ~' + tot.toLocaleString("en-US") + ' searches/mo' : '') + ')</span>';
+      if (l2.length) sh += '<div style="padding-left:10px"><em>Level 2 — pages</em>' + l2.map(kwLine).join("") + '</div>';
+      if (l3.length) sh += '<div style="padding-left:10px"><em>Level 3 — supporting</em>' + l3.map(kwLine).join("") + '</div>';
+      if (dr.length) sh += '<div style="padding-left:24px; color:#8a8578">Dropped: ' + dr.length + '</div>';
+      sh += '</div>';
+    });
+    sEl.innerHTML = sh;
+  }
   var wrap = document.getElementById('kwWrap');
   var rows = kwRows.slice();
   var key = kwSort.key, dir = kwSort.dir;
