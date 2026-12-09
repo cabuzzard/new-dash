@@ -3971,6 +3971,27 @@ async function kwLoad(hubId) {
       var t = await workerCall("getTopics", {}), n = await workerCall("getNiches", {});
       kwTopicsCache = { topics: t.topics || [], niches: n.niches || [] };
     }
+    if (!kwRunsCache) {
+      var rr = await workerCall("getRuns", {}), cc = await workerCall("getContent", {});
+      kwRunsCache = { runs: rr.runs || [], content: cc.content || [] };
+    }
+    var topicNameById = {};
+    kwTopicsCache.topics.forEach(function (tp) { topicNameById[tp.id] = tp.name; });
+    var nicheTopic = {};
+    kwTopicsCache.niches.forEach(function (n) { if ((n.topic || []).length) nicheTopic[n.id] = topicNameById[n.topic[0]]; });
+    var runSets = {};
+    function addRun(tn, rid) { if (!tn || !rid) return; (runSets[tn] = runSets[tn] || {})[rid] = 1; }
+    kwRunsCache.content.forEach(function (row) {
+      if ((row.hub || []).indexOf(hubId) < 0) return;
+      addRun(topicNameById[(row.topic || [])[0]], (row.run || [])[0]);
+    });
+    kwRunsCache.runs.forEach(function (run) {
+      if ((run.hub || []).indexOf(hubId) < 0) return;
+      addRun(nicheTopic[(run.niche || [])[0]], run.id);
+      if (run.name === "research") { var m = /^Topic: (.+?)\./.exec(run.todo || ""); if (m) addRun(m[1], run.id); }
+    });
+    kwRunCounts = {};
+    Object.keys(runSets).forEach(function (t) { kwRunCounts[t] = Object.keys(runSets[t]).length; });
     var res = await workerCall("getResearch", { hubId: hubId });
     var mainKws = kwSplitList(String((res.properties || {})["Keywords"] || ""));
     var topicNames = {};
@@ -4039,6 +4060,8 @@ async function kwLoad(hubId) {
 var kwOpenTopics = {};
 var kwOpenClusters = {};
 var kwHubTopicNames = [];
+var kwRunsCache = null;
+var kwRunCounts = {};
 function kwRender() {
   var wrap = document.getElementById('kwWrap');
   var st = kwHubState(kwHubId);
@@ -4071,22 +4094,23 @@ function kwRender() {
   var sections = cOrder.slice();
   (st.clusterList || []).forEach(function (c) { if (removed.indexOf(c) < 0 && sections.indexOf(c) < 0) sections.push(c); });
   if (byC[""]) sections.push("");
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic</th><th style="text-align:left; padding:2px 10px 4px 0">Cluster</th><th style="text-align:left; padding:2px 10px 4px 0">Keywords</th><th style="text-align:left">Searches/mo</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic</th><th style="text-align:left; padding:2px 10px 4px 0">Cluster</th><th style="text-align:left; padding:2px 10px 4px 0">Keywords</th><th style="text-align:left; padding:2px 10px 4px 0">Runs</th><th style="text-align:left">Searches/mo</th></tr>';
   sections.forEach(function (c) {
     var list = byC[c] || [];
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cOpen = !!kwOpenClusters[c];
-    html += '<tr><td colspan="4" data-kwchead="' + esc(c) + '" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || "No cluster") + '</strong> <span style="color:#8a8578">(' + list.length + ' topics' + (ctot ? ', ~' + ctot.toLocaleString('en-US') + ' searches/mo' : '') + ')</span>' + (c ? ' <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a8578">✕</span>' : '') + '</td></tr>';
-    if (!list.length) { html += '<tr><td colspan="4" style="padding:2px 0 2px 14px; color:#8a8578">none</td></tr>'; return; }
+    var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
+    html += '<tr><td colspan="5" data-kwchead="' + esc(c) + '" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || "No cluster") + '</strong> <span style="color:#8a8578">(' + list.length + ' topics, ' + cruns + ' runs' + (ctot ? ', ~' + ctot.toLocaleString('en-US') + ' searches/mo' : '') + ')</span>' + (c ? ' <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a8578">✕</span>' : '') + '</td></tr>';
+    if (!list.length) { html += '<tr><td colspan="5" style="padding:2px 0 2px 14px; color:#8a8578">none</td></tr>'; return; }
     if (!cOpen) return;
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
       var opts = '<option value="">No cluster</option>' + allClusters.map(function (cn) { return '<option value="' + esc(cn) + '"' + (cn === c ? ' selected' : '') + '>' + esc(cn) + '</option>'; }).join("") + '<option value="__new__">+ New cluster…</option>';
-      html += '<tr><td style="padding:2px 10px 2px 0"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td><td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + opts + '</select></td><td style="padding:2px 10px 2px 0">' + e.rows.length + '</td><td>' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td></tr>';
+      html += '<tr><td style="padding:2px 10px 2px 0"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td><td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + opts + '</select></td><td style="padding:2px 10px 2px 0">' + e.rows.length + '</td><td style="padding:2px 10px 2px 0">' + (kwRunCounts[e.t] || 0) + '</td><td>' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td></tr>';
       if (open) {
         var rs = e.rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); });
         rs.forEach(function (r) {
-          html += '<tr><td style="padding:1px 10px 1px 30px; color:#0f7a3a">' + esc(r.kw) + '</td><td></td><td style="padding:1px 10px 1px 0; color:#8a8578">' + r.intent + '</td><td style="color:#0f7a3a">' + (r.volume ? esc(r.volume) : '—') + '</td></tr>';
+          html += '<tr><td style="padding:1px 10px 1px 30px; color:#0f7a3a">' + esc(r.kw) + '</td><td></td><td style="padding:1px 10px 1px 0; color:#8a8578">' + r.intent + '</td><td></td><td style="color:#0f7a3a">' + (r.volume ? esc(r.volume) : '—') + '</td></tr>';
         });
       }
     });
