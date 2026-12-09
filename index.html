@@ -424,7 +424,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">One table, arranged by level. The level belongs to the topic: level 1 topics sit under the home page, level 2 are the main topic pages, level 3 are supporting topics. Click a topic's level to move the whole topic (1 → 2 → 3 → Drop → back to Auto). Click a topic name to open it and see its keywords. Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: clusters hold topics, topics hold keywords. Topics are collapsed — click a topic name to see its keywords. To arrange: use the cluster dropdown on a topic row to move the topic to another cluster, or pick "+ New cluster…" to start one. Volumes are monthly searches (US) from Keyword Planner.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
@@ -3929,6 +3929,8 @@ function kwHubState(hubId) {
   if (!Array.isArray(st.runKws)) st.runKws = [];
   if (!st.volumes || typeof st.volumes !== "object") st.volumes = {};
   if (!st.topicLevels || typeof st.topicLevels !== "object") st.topicLevels = {};
+  if (!st.topicClusters || typeof st.topicClusters !== "object") st.topicClusters = {};
+  if (!Array.isArray(st.clusterList)) st.clusterList = [];
   return st;
 }
 async function kwSaveState() {
@@ -4022,33 +4024,45 @@ async function kwLoad(hubId) {
   } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
 }
 var kwOpenTopics = {};
-function kwTopicAuto(t, rs) {
-  if (t === "Main set") return "1";
-  var best = 9;
-  (rs || []).forEach(function (r) { if (r.auto !== "Drop") { var n = parseInt(r.auto, 10); if (!isNaN(n) && n < best) best = n; } });
-  return best === 9 ? "3" : String(best);
-}
 function kwRender() {
   var wrap = document.getElementById('kwWrap');
   var st = kwHubState(kwHubId);
   var pv = function (v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
+  var defCluster = {};
+  (st.oldTopics || []).forEach(function (ot) { if (ot.cluster) defCluster[ot.topic] = ot.cluster; });
   var byT = {}, order = [];
   kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; order.push(t); } byT[t].push(r); });
-  var sections = { "1": [], "2": [], "3": [], "Drop": [] };
+  function clusterOf(t) { return (st.topicClusters || {})[t] || defCluster[t] || ""; }
+  var clusterNames = {}, cOrder = [];
+  function noteCluster(c) { if (c && !clusterNames[c]) { clusterNames[c] = true; cOrder.push(c); } }
+  (st.clusterList || []).forEach(noteCluster);
+  Object.keys(defCluster).forEach(function (t) { noteCluster(defCluster[t]); });
+  Object.keys(st.topicClusters || {}).forEach(function (t) { noteCluster(st.topicClusters[t]); });
+  var byC = {};
   order.forEach(function (t) {
-    var ov = (st.topicLevels || {})[t];
-    var lvl = ov || kwTopicAuto(t, byT[t]);
-    sections[lvl].push({ t: t, rows: byT[t], isOv: !!ov, tot: byT[t].reduce(function (x, r) { return x + pv(r.volume); }, 0) });
+    var c = clusterOf(t);
+    if (!byC[c]) byC[c] = [];
+    byC[c].push({ t: t, rows: byT[t], tot: byT[t].reduce(function (x, r) { return x + pv(r.volume); }, 0) });
   });
-  ["1", "2", "3", "Drop"].forEach(function (k) { sections[k].sort(function (a, b) { return b.tot - a.tot || a.t.localeCompare(b.t); }); });
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic</th><th style="text-align:left; padding:2px 10px 4px 0">Level</th><th style="text-align:left; padding:2px 10px 4px 0">Keywords</th><th style="text-align:left">Searches/mo</th></tr>';
-  [["1", "Level 1"], ["2", "Level 2"], ["3", "Level 3"], ["Drop", "Dropped"]].forEach(function (sec) {
-    var list = sections[sec[0]];
-    html += '<tr><td colspan="4" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4"><strong>' + sec[1] + '</strong> <span style="color:#8a8578">(' + list.length + ' topics)</span></td></tr>';
+  Object.keys(byC).forEach(function (c) { byC[c].sort(function (a, b) { return b.tot - a.tot || a.t.localeCompare(b.t); }); });
+  cOrder = cOrder.filter(function (c) { return byC[c]; });
+  cOrder.sort(function (a, b) {
+    var ta = byC[a].reduce(function (x, e) { return x + e.tot; }, 0), tb = byC[b].reduce(function (x, e) { return x + e.tot; }, 0);
+    return tb - ta || a.localeCompare(b);
+  });
+  var allClusters = Object.keys(clusterNames).sort(function (a, b) { return a.localeCompare(b); });
+  var sections = cOrder.slice();
+  if (byC[""]) sections.push("");
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic</th><th style="text-align:left; padding:2px 10px 4px 0">Cluster</th><th style="text-align:left; padding:2px 10px 4px 0">Keywords</th><th style="text-align:left">Searches/mo</th></tr>';
+  sections.forEach(function (c) {
+    var list = byC[c] || [];
+    var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
+    html += '<tr><td colspan="4" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4"><strong>' + esc(c || "No cluster") + '</strong> <span style="color:#8a8578">(' + list.length + ' topics' + (ctot ? ', ~' + ctot.toLocaleString('en-US') + ' searches/mo' : '') + ')</span></td></tr>';
     if (!list.length) { html += '<tr><td colspan="4" style="padding:2px 0 2px 14px; color:#8a8578">none</td></tr>'; return; }
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
-      html += '<tr><td style="padding:2px 10px 2px 0"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td><td style="padding:2px 10px 2px 0"><span data-kwtlevel="' + esc(e.t) + '" title="Click to move this topic" style="cursor:pointer; text-decoration:underline dotted">' + sec[0] + (e.isOv ? ' (set)' : '') + '</span></td><td style="padding:2px 10px 2px 0">' + e.rows.length + '</td><td>' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td></tr>';
+      var opts = '<option value="">No cluster</option>' + allClusters.map(function (cn) { return '<option value="' + esc(cn) + '"' + (cn === c ? ' selected' : '') + '>' + esc(cn) + '</option>'; }).join("") + '<option value="__new__">+ New cluster…</option>';
+      html += '<tr><td style="padding:2px 10px 2px 0"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td><td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + opts + '</select></td><td style="padding:2px 10px 2px 0">' + e.rows.length + '</td><td>' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td></tr>';
       if (open) {
         var rs = e.rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); });
         rs.forEach(function (r) {
@@ -4062,12 +4076,16 @@ function kwRender() {
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (h) {
     h.addEventListener('click', function () { var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
   });
-  wrap.querySelectorAll('[data-kwtlevel]').forEach(function (sp) {
-    sp.addEventListener('click', async function () {
-      var t = sp.getAttribute('data-kwtlevel'), st2 = kwHubState(kwHubId);
-      var cyc = ["1", "2", "3", "Drop"], cur = (st2.topicLevels || {})[t];
-      if (!cur) st2.topicLevels[t] = "1";
-      else { var i = cyc.indexOf(cur); if (i >= cyc.length - 1) delete st2.topicLevels[t]; else st2.topicLevels[t] = cyc[i + 1]; }
+  wrap.querySelectorAll('[data-kwcluster]').forEach(function (sel) {
+    sel.addEventListener('change', async function () {
+      var t = sel.getAttribute('data-kwcluster'), st2 = kwHubState(kwHubId), v = sel.value;
+      if (v === "__new__") {
+        var name = (window.prompt("Name the new cluster:") || "").trim();
+        if (!name) { kwRender(); return; }
+        if (st2.clusterList.indexOf(name) < 0) st2.clusterList.push(name);
+        st2.topicClusters[t] = name;
+      } else if (v) st2.topicClusters[t] = v;
+      else delete st2.topicClusters[t];
       await kwSaveState();
       kwLoad(kwHubId);
     });
