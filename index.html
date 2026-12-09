@@ -3976,6 +3976,7 @@ async function kwLoad(hubId) {
     var topicNames = {};
     kwTopicsCache.topics.forEach(function (tp) { topicNames[tp.id] = tp.name; });
     var assign = {}, topicVocab = [];
+    kwHubTopicNames = kwTopicsCache.topics.filter(function (tp) { return (tp.hub || []).indexOf(hubId) >= 0; }).map(function (tp) { return tp.name; });
     kwTopicsCache.topics.filter(function (tp) { return (tp.hub || []).indexOf(hubId) >= 0; }).forEach(function (tp) {
       var ks = kwSplitList(tp.keywords || "");
       topicVocab.push({ name: tp.name, kws: ks });
@@ -4037,6 +4038,7 @@ async function kwLoad(hubId) {
 }
 var kwOpenTopics = {};
 var kwOpenClusters = {};
+var kwHubTopicNames = [];
 function kwRender() {
   var wrap = document.getElementById('kwWrap');
   var st = kwHubState(kwHubId);
@@ -4046,6 +4048,7 @@ function kwRender() {
   (st.oldTopics || []).forEach(function (ot) { if (ot.cluster && removed.indexOf(ot.cluster) < 0) defCluster[ot.topic] = ot.cluster; });
   var byT = {}, order = [];
   kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; order.push(t); } byT[t].push(r); });
+  (kwHubTopicNames || []).forEach(function (t) { if (!byT[t]) { byT[t] = []; order.push(t); } });
   function clusterOf(t) { return (st.topicClusters || {})[t] || defCluster[t] || ""; }
   var clusterNames = {}, cOrder = [];
   function noteCluster(c) { if (c && removed.indexOf(c) < 0 && !clusterNames[c]) { clusterNames[c] = true; cOrder.push(c); } }
