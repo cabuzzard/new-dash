@@ -4335,6 +4335,9 @@ function kwRender() {
   });
   wrap.querySelectorAll('[data-kweditrun]').forEach(function (sp) {
     sp.addEventListener('click', function () { openCategoryModal('run', sp.getAttribute('data-kweditrun')); });
+    sp.setAttribute('draggable', 'true');
+    sp.title = 'Edit this run — or drag it onto a topic';
+    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: sp.getAttribute('data-kweditrun') })); });
   });
   wrap.querySelectorAll('[data-kwrun]').forEach(function (h) {
     h.addEventListener('click', function () { var id = h.getAttribute('data-kwrun'); kwOpenRuns[id] = !kwOpenRuns[id]; kwRender(); });
