@@ -424,7 +424,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: clusters hold topics, topics hold keywords. Topics are collapsed — click a topic name to see its keywords. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown), and drag a run onto a topic to move the run. Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: clusters hold topics, topics hold keywords. Topics are collapsed — click a topic name to see its keywords. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <button id="kwAddClusterBtn" class="ghost" type="button">Add cluster</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
@@ -3982,14 +3982,20 @@ async function kwLoad(hubId) {
     kwTopicsCache.niches.forEach(function (n) { if ((n.topic || []).length) nicheTopic[n.id] = topicNameById[n.topic[0]]; });
     var runSets = {};
     function addRun(tn, rid) { if (!tn || !rid) return; (runSets[tn] = runSets[tn] || {})[rid] = 1; }
+    var nicheTopicByRun = {};
+    kwRunsCache.runs.forEach(function (run) {
+      var tn = nicheTopic[(run.niche || [])[0]];
+      if (tn) nicheTopicByRun[run.id] = tn;
+    });
     kwRunsCache.content.forEach(function (row) {
       if ((row.hub || []).indexOf(hubId) < 0) return;
-      addRun(topicNameById[(row.topic || [])[0]], (row.run || [])[0]);
+      var rid = (row.run || [])[0];
+      addRun(nicheTopicByRun[rid] || topicNameById[(row.topic || [])[0]], rid);
     });
     kwRunsCache.runs.forEach(function (run) {
       if ((run.hub || []).indexOf(hubId) < 0) return;
-      addRun(nicheTopic[(run.niche || [])[0]], run.id);
-      if (run.name === "research") { var m = /^Topic: (.+?)\./.exec(run.todo || ""); if (m) addRun(m[1], run.id); }
+      addRun(nicheTopicByRun[run.id], run.id);
+      if (run.name === "research" && !nicheTopicByRun[run.id]) { var m = /^Topic: (.+?)\./.exec(run.todo || ""); if (m) addRun(m[1], run.id); }
     });
     var stNow = kwHubState(hubId);
     Object.keys(stNow.runTopics || {}).forEach(function (rid) {
@@ -4182,12 +4188,24 @@ function kwRender() {
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
         if (d.kind !== 'run') return;
+        var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
+        kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName) topicId = tp.id; });
+        var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
+        if (!topicId || !niches.length) { alert('"' + topicName + '" has no niches yet - a run joins a topic through a niche. Give the topic a niche first, then drag the run in.'); return; }
+        var pick = niches[0];
+        if (niches.length > 1) {
+          var ans = window.prompt('Which niche in ' + topicName + '?\n' + niches.map(function (n, i) { return (i + 1) + '. ' + n.name; }).join('\n'), '1');
+          if (!ans) return;
+          pick = niches[parseInt(ans, 10) - 1] || niches[0];
+        }
+        await workerCall("updateCategory", { kind: "run", id: d.id, fields: { "Niche": [pick.id] } });
         var st2 = kwHubState(kwHubId);
-        st2.runTopics[d.id] = sp.getAttribute('data-kwtopic');
-        kwOpenTopics[st2.runTopics[d.id]] = true;
+        delete st2.runTopics[d.id];
+        kwRunsCache = null;
+        kwOpenTopics[topicName] = true;
         await kwSaveState();
         kwLoad(kwHubId);
-      } catch (err) {}
+      } catch (err) { alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')'); }
     });
   });
   wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
