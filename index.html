@@ -4024,6 +4024,7 @@ async function kwLoad(hubId) {
   } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
 }
 var kwOpenTopics = {};
+var kwOpenClusters = {};
 function kwRender() {
   var wrap = document.getElementById('kwWrap');
   var st = kwHubState(kwHubId);
@@ -4057,8 +4058,10 @@ function kwRender() {
   sections.forEach(function (c) {
     var list = byC[c] || [];
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
-    html += '<tr><td colspan="4" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4"><strong>' + esc(c || "No cluster") + '</strong> <span style="color:#8a8578">(' + list.length + ' topics' + (ctot ? ', ~' + ctot.toLocaleString('en-US') + ' searches/mo' : '') + ')</span></td></tr>';
+    var cOpen = !!kwOpenClusters[c];
+    html += '<tr><td colspan="4" data-kwchead="' + esc(c) + '" style="padding:10px 0 3px; border-bottom:1px solid #ddd6c4; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || "No cluster") + '</strong> <span style="color:#8a8578">(' + list.length + ' topics' + (ctot ? ', ~' + ctot.toLocaleString('en-US') + ' searches/mo' : '') + ')</span></td></tr>';
     if (!list.length) { html += '<tr><td colspan="4" style="padding:2px 0 2px 14px; color:#8a8578">none</td></tr>'; return; }
+    if (!cOpen) return;
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
       var opts = '<option value="">No cluster</option>' + allClusters.map(function (cn) { return '<option value="' + esc(cn) + '"' + (cn === c ? ' selected' : '') + '>' + esc(cn) + '</option>'; }).join("") + '<option value="__new__">+ New cluster…</option>';
@@ -4066,13 +4069,16 @@ function kwRender() {
       if (open) {
         var rs = e.rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); });
         rs.forEach(function (r) {
-          html += '<tr><td style="padding:1px 10px 1px 30px; color:#4c473c">' + esc(r.kw) + '</td><td></td><td style="padding:1px 10px 1px 0; color:#8a8578">' + r.intent + '</td><td style="color:#4c473c">' + (r.volume ? esc(r.volume) : '—') + '</td></tr>';
+          html += '<tr><td style="padding:1px 10px 1px 30px; color:#0f7a3a">' + esc(r.kw) + '</td><td></td><td style="padding:1px 10px 1px 0; color:#8a8578">' + r.intent + '</td><td style="color:#0f7a3a">' + (r.volume ? esc(r.volume) : '—') + '</td></tr>';
         });
       }
     });
   });
   html += '</table>';
   wrap.innerHTML = html;
+  wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
+    h.addEventListener('click', function () { var c = h.getAttribute('data-kwchead'); kwOpenClusters[c] = !kwOpenClusters[c]; kwRender(); });
+  });
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (h) {
     h.addEventListener('click', function () { var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
   });
