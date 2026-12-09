@@ -270,7 +270,7 @@
     <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
     <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
     <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
-    <button id="tabBtnDesigner" class="page-tab" type="button">Site Designer</button>
+    <button id="tabBtnHubs" class="page-tab" type="button">Hubs</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -363,32 +363,22 @@
 
   <div id="checklistTab" style="display:none">
     <h1>checklist</h1>
-    <p class="lede">Hub build first — every hub against what it needs to be promotion-ready — then every run against the hurdles to publication.</p>
-    <h2 style="margin:16px 0 6px">hub build</h2>
-    <p style="margin:0 0 8px"><span id="hubBuildCount" class="live-note" style="margin:0"></span> <span id="hubBuildSaveNote" class="live-note" style="margin:0"></span></p>
-    <div id="hubBuildWrap" style="overflow-x:auto"></div>
-    <p class="live-note" style="margin:8px 0 0">Keywords, soul, voice, audience, design, main CTA, offers, topicals and accounts fill in from the databases. The rest are marks — click a cell to cycle — → ✓ → ~ → —. ✓ = done, ~ = partial. Click the Hub Build header to collapse the group.</p>
-    <h3 style="margin:20px 0 4px">Keyword recommender</h3>
-    <p class="live-note" style="margin:0 0 6px">Keywords in rows, sortable columns. Level is the strategy level: 1 = the hub's main keyword ground, 2 = spoke keywords, 3 = supporting. Existing keywords are listed with the topic they belong to; recommended keywords (already sitting in the hub's topics and niches, not yet in the main set) are shown too. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. The volume column fills in when the metrics bridge from the old keyword engine is built.</p>
-    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
-    <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
-    <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
-    <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
-    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run keyword run</button></p>
+    <p class="lede">Every run against the hurdles to publication. (Hub build and the keyword checker now live in the Hubs tab.)</p>
+
     <h2 style="margin:24px 0 6px">runs</h2>
     <p><button id="checklistRefresh" class="ghost" type="button">\u21ba Refresh</button> <span id="checklistCount" class="live-note" style="margin:0"></span></p>
     <div id="checklistWrap" style="overflow-x:auto"></div>
     <style>
-      #checklistTab table { border-collapse:collapse; width:100%; font-size:13.5px; }
-      #checklistTab th, #checklistTab td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
-      #checklistTab th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; white-space:nowrap; }
-      #checklistTab th { cursor:pointer; user-select:none; }
-      #checklistTab th.dragging { opacity:.4; }
-      #checklistTab th .ck-arrow { font-size:10px; }
-      #checklistTab th.hb-group { text-align:center; background:#efeadf; color:#22201c; }
-      #checklistTab td.hb-manual { cursor:pointer; }
-      #checklistTab td.ck-todo { cursor:pointer; }
-      #checklistTab .ck-score { cursor:pointer; color:#605c53; border-bottom:1px dotted #605c53; }
+      :is(#checklistTab, #hubsTab) table { border-collapse:collapse; width:100%; font-size:13.5px; }
+      :is(#checklistTab, #hubsTab) th, :is(#checklistTab, #hubsTab) td { border-bottom:1px solid #e2ded3; padding:7px 9px; text-align:left; vertical-align:top; }
+      :is(#checklistTab, #hubsTab) th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#605c53; white-space:nowrap; }
+      :is(#checklistTab, #hubsTab) th { cursor:pointer; user-select:none; }
+      :is(#checklistTab, #hubsTab) th.dragging { opacity:.4; }
+      :is(#checklistTab, #hubsTab) th .ck-arrow { font-size:10px; }
+      :is(#checklistTab, #hubsTab) th.hb-group { text-align:center; background:#efeadf; color:#22201c; }
+      :is(#checklistTab, #hubsTab) td.hb-manual { cursor:pointer; }
+      :is(#checklistTab, #hubsTab) td.ck-todo { cursor:pointer; }
+      :is(#checklistTab, #hubsTab) .ck-score { cursor:pointer; color:#605c53; border-bottom:1px dotted #605c53; }
     </style>
   </div>
 
@@ -419,8 +409,32 @@
   </div>
 
 
+  <div id="hubsTab" style="display:none">
+    <h1>hubs</h1>
+    <p style="margin:0 0 10px">
+      <button id="hubSubBtnBuild" class="page-tab active" type="button">Hub Build</button>
+      <button id="hubSubBtnKw" class="page-tab" type="button">Keyword Checker</button>
+      <button id="hubSubBtnDesigner" class="page-tab" type="button">Site Designer</button>
+    </p>
+    <div id="hubSubBuild">
+    <h2 style="margin:16px 0 6px">hub build</h2>
+    <p style="margin:0 0 8px"><span id="hubBuildCount" class="live-note" style="margin:0"></span> <span id="hubBuildSaveNote" class="live-note" style="margin:0"></span></p>
+    <div id="hubBuildWrap" style="overflow-x:auto"></div>
+    <p class="live-note" style="margin:8px 0 0">Keywords, soul, voice, audience, design, main CTA, offers, topicals and accounts fill in from the databases. The rest are marks — click a cell to cycle — → ✓ → ~ → —. ✓ = done, ~ = partial. Click the Hub Build header to collapse the group.</p>
+    </div>
+    <div id="hubSubKw" style="display:none">
+    <h3 style="margin:20px 0 4px">Keyword checker</h3>
+    <p class="live-note" style="margin:0 0 6px">Keywords in rows, sortable columns. Level is the strategy level: 1 = the hub's main keyword ground, 2 = spoke keywords, 3 = supporting. Existing keywords are listed with the topic they belong to; recommended keywords (already sitting in the hub's topics and niches, not yet in the main set) are shown too. Click a level to change it: 1 → 2 → 3 → Drop → back to Auto. The volume column fills in when the metrics bridge from the old keyword engine is built.</p>
+    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
+    <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
+    <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
+    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run keyword run</button></p>
+    </div>
+  </div>
+
   <div id="designerTab" style="display:none">
-    <p class="live-note" style="margin:2px 0 8px">The hub design process, step by step: identity, the full site layout, and the complete design system spec. The keyword structure comes from the keyword recommender in the Hub Build section. Pick a hub: each hub keeps its own copy, and everything saves as you go.</p>
+    <p class="live-note" style="margin:2px 0 8px">The hub design process, step by step: identity, the full site layout, and the complete design system spec. The keyword structure comes from the Keyword Checker (Hubs tab). Pick a hub: each hub keeps its own copy, and everything saves as you go.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="sdHubSel"></select></label> &nbsp;<span id="sdProgress" class="live-note"></span> &nbsp;<button id="sdSpecBtn" class="ghost" type="button">Full spec</button> &nbsp;<span id="sdSaveNote" class="live-note"></span></p>
     <div id="sdWrap"><p class="live-note">Loading…</p></div>
     <div id="sdSpec" style="display:none; margin-top:12px">
@@ -3113,20 +3127,34 @@ async function saveWrite() {
 var linksLoaded = false;
 var todoTabLoaded = false;
 
+var hubSubCurrent = "build";
+function showHubSub(name) {
+  hubSubCurrent = name;
+  document.getElementById('hubSubBuild').style.display = name === "build" ? "" : "none";
+  document.getElementById('hubSubKw').style.display = name === "kw" ? "" : "none";
+  document.getElementById('designerTab').style.display = name === "designer" ? "" : "none";
+  document.getElementById('hubSubBtnBuild').classList.toggle('active', name === "build");
+  document.getElementById('hubSubBtnKw').classList.toggle('active', name === "kw");
+  document.getElementById('hubSubBtnDesigner').classList.toggle('active', name === "designer");
+  if (name === "designer") loadSiteDesigner();
+  if (name === "kw") kwInit();
+}
+
 function showDashTab(name) {
   document.getElementById('contentTab').style.display = name === "content" ? "" : "none";
   document.getElementById('linksTab').style.display = name === "links" ? "" : "none";
   document.getElementById('todoTab').style.display = name === "todo" ? "" : "none";
   document.getElementById('checklistTab').style.display = name === "checklist" ? "" : "none";
-  document.getElementById('designerTab').style.display = name === "designer" ? "" : "none";
+  document.getElementById('hubsTab').style.display = name === "hubs" ? "" : "none";
+  document.getElementById('designerTab').style.display = name === "hubs" && hubSubCurrent === "designer" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
   document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
   document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
-  document.getElementById('tabBtnDesigner').classList.toggle('active', name === "designer");
+  document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
   if (name === "links" && !linksLoaded) loadLinksTab();
   if (name === "checklist") loadChecklist();
-  if (name === "designer") loadSiteDesigner();
+  if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
   if (name === "todo" && !todoTabLoaded) {
     todoTabLoaded = true;
     refreshToDoAddForm();
@@ -4212,7 +4240,7 @@ function sdSpecText() {
   var st = sdHubState();
   var F = function (k) { return (st.fields[k] || "").trim(); };
   var out = ["SITE SPEC — " + (hubNames[sdHubId] || ""), ""];
-  out.push("KEYWORD STRUCTURE: from the keyword recommender in the Hub Build section (Checklist tab).");
+  out.push("KEYWORD STRUCTURE: from the Keyword Checker (Hubs tab).");
   out.push("", "SOUL:", "For: " + F("soulfor"), "Stands for: " + F("soulstands"));
   out.push("", "VOICE:", "Tone: " + F("tone"), "Uses: " + F("wordsuse"), "Never: " + F("wordsnever"));
   out.push("", "AUDIENCE (their words):", F("audience") || "(none)");
@@ -4240,7 +4268,10 @@ document.getElementById('tabBtnContent').addEventListener('click', function () {
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
-document.getElementById('tabBtnDesigner').addEventListener('click', function () { showDashTab("designer"); });
+document.getElementById('tabBtnHubs').addEventListener('click', function () { showDashTab("hubs"); });
+document.getElementById('hubSubBtnBuild').addEventListener('click', function () { showHubSub("build"); });
+document.getElementById('hubSubBtnKw').addEventListener('click', function () { showHubSub("kw"); });
+document.getElementById('hubSubBtnDesigner').addEventListener('click', function () { showHubSub("designer"); });
 document.getElementById('checklistRefresh').addEventListener('click', async function () { checklistLogins = null; hubBuildData = null; await loadAll(); loadChecklist(); });
 document.getElementById('todoRefresh').addEventListener('click', async function () {
   await loadAll();
