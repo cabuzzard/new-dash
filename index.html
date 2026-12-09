@@ -599,6 +599,7 @@
         <button id="writeGenerate" disabled>Write</button>
         <button id="writeSave" style="display:none">Save to Notion</button>
         <button id="writeCancel" class="ghost">Cancel</button>
+        <button id="writeDelete" class="ghost" style="color:#e08a8a; display:none">Delete post</button>
       </div>
     </div>
   </div>
@@ -640,6 +641,7 @@
       <div class="actions">
         <button id="catSave">Save</button>
         <button id="catCancel" class="ghost">Cancel</button>
+        <button id="catDelete" class="ghost" style="color:#e08a8a; display:none">Delete run</button>
       </div>
     </div>
   </div>
@@ -1532,6 +1534,7 @@ function openCategoryModal(kind, id) {
     return '<div class="field"><label for="cat_f_' + f.k + '">' + f.label + '</label>' + control + '</div>';
   }).join('');
   if (kind === "run") appendRunPlacement(row);
+  document.getElementById('catDelete').style.display = kind === 'run' ? '' : 'none';
   document.getElementById('catModal').classList.add('open');
 }
 
@@ -2864,6 +2867,7 @@ function openWriteModal(rowId) {
   writeRunId = (curRun && runNames[curRun]) ? curRun : "";
   buildWriteRunSelect();
   buildWriteClusterSelect();
+  document.getElementById('writeDelete').style.display = rowId ? '' : 'none';
   hideWriteAddNews();
   writeEssential = writeEssentialFor(writeTypeId);
   renderWriteEssential();
@@ -4842,7 +4846,43 @@ document.getElementById('notesModal').addEventListener('click', function (e) {
   if (e.target === this) closeNotes();
 });
 document.getElementById('todoSave').addEventListener('click', saveToDoModal);
+async function deleteRunFromModal() {
+  if (!catTarget || catTarget.kind !== 'run') return;
+  var pin = gatePin(); if (!pin) return;
+  var runId = catTarget.id, name = catTarget.name;
+  var posts = rows.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
+  if (!window.confirm('Delete the run "' + name + '"? Its ' + posts.length + ' post(s) stay but lose the run. The run itself goes to the Notion trash.')) return;
+  var btn = document.getElementById('catDelete'); btn.disabled = true;
+  try {
+    for (var i = 0; i < posts.length; i += 8) {
+      await Promise.all(posts.slice(i, i + 8).map(function (r) { return workerCall('updateContent', { rowId: r.id, properties: { Run: '' } }, pin); }));
+    }
+    await workerCall('archiveCategory', { kind: 'run', id: runId }, pin);
+    closeCategoryModal();
+    await loadAll();
+    if (typeof kwHubId !== 'undefined' && kwHubId) kwLoad(kwHubId);
+  } catch (e) { window.alert('Delete failed: ' + e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function deleteWritePost() {
+  if (!writeRowId) return;
+  var row = writeRowObj();
+  var name = row ? row.name : 'this post';
+  if (!window.confirm('Delete "' + name + '"? It goes to the Notion trash (recoverable).')) return;
+  var pin = gatePin(); if (!pin) return;
+  var btn = document.getElementById('writeDelete'); btn.disabled = true;
+  try {
+    await workerCall('archiveCategory', { kind: 'post', id: writeRowId }, pin);
+    closeWriteModal();
+    await loadAll();
+  } catch (e) { window.alert('Delete failed: ' + e.message); }
+  finally { btn.disabled = false; }
+}
+
 document.getElementById('catSave').addEventListener('click', saveCategoryModal);
+document.getElementById('catDelete').addEventListener('click', deleteRunFromModal);
+document.getElementById('writeDelete').addEventListener('click', deleteWritePost);
 document.getElementById('catCancel').addEventListener('click', closeCategoryModal);
 document.getElementById('todoCancel').addEventListener('click', closeToDoModal);
 document.getElementById('todoModal').addEventListener('click', function (e) {
