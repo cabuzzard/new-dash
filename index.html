@@ -737,6 +737,8 @@ var groupRowIds = []; // render-time index -> the group's row ids (for the heade
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
 var filtered = [];
 
+function workerCallWithPin(action, body) { return workerCall(action, body, gatePin()); }
+
 async function workerCall(action, body, pin) {
   var headers = { "Content-Type": "application/json" };
   if (pin) headers["X-Write-Pin"] = pin;
@@ -3454,7 +3456,7 @@ async function kwModalSave(terms) {
   if (ctx.kind === 'run') {
     var cur = kwRunKw[ctx.key] || [], merged = cur.slice();
     terms.forEach(function (t) { if (merged.indexOf(t) < 0) merged.push(t); });
-    await workerCall("updateCategory", { kind: "run", id: ctx.key, fields: { "Keywords": merged.join(", ") } });
+    await workerCallWithPin("updateCategory", { kind: "run", id: ctx.key, fields: { "Keywords": merged.join(", ") } });
     kwRunKw[ctx.key] = merged;
     kwRender();
     return;
@@ -4063,7 +4065,7 @@ async function kwInit() {
     if (!name) return;
     if (!kwClusterRows.length) await kwSeedClustersDb();
     if (!kwClusterRows.some(function (r) { return r.name === name; })) {
-      await workerCall("saveCluster", { hubId: kwHubId, name: name, topics: "" });
+      await workerCallWithPin("saveCluster", { hubId: kwHubId, name: name, topics: "" });
     }
     kwOpenClusters[name] = true;
     kwLoad(kwHubId);
@@ -4073,7 +4075,7 @@ async function kwInit() {
     var name = (window.prompt("Name the new topic:") || "").trim();
     if (!name) return;
     try {
-      await workerCall("createTopic", { name: name, hubId: kwHubId });
+      await workerCallWithPin("createTopic", { name: name, hubId: kwHubId });
       kwTopicsCache = null;
       kwLoad(kwHubId);
     } catch (e) { window.alert("Could not add the topic — " + e.message); }
@@ -4250,7 +4252,7 @@ async function kwSeedClustersDb() {
   kwClusterNamesList.forEach(function (c) { if (!byName[c]) byName[c] = []; });
   var names = Object.keys(byName);
   for (var i = 0; i < names.length; i++) {
-    await workerCall("saveCluster", { hubId: kwHubId, name: names[i], topics: byName[names[i]].join(", ") });
+    await workerCallWithPin("saveCluster", { hubId: kwHubId, name: names[i], topics: byName[names[i]].join(", ") });
   }
   await kwFetchClusters();
 }
@@ -4260,7 +4262,9 @@ async function kwRenameCluster(oldName) {
   if (!name || name === oldName) return;
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var row = kwClusterRows.filter(function (r) { return r.name === oldName; })[0];
-  if (row) await workerCall("saveCluster", { id: row.id, name: name, topics: row.topics.join(", ") });
+  try {
+    if (row) await workerCallWithPin("saveCluster", { id: row.id, name: name, topics: row.topics.join(", ") });
+  } catch (e) { window.alert("The rename did not save — " + e.message); return; }
   kwLoad(kwHubId);
 }
 
@@ -4273,11 +4277,11 @@ async function kwRenameTopic(oldName) {
   if (st.topicClusters && st.topicClusters[oldName] !== undefined) { st.topicClusters[name] = st.topicClusters[oldName]; delete st.topicClusters[oldName]; }
   await kwSaveState();
   var tp = (kwTopicsCache.topics || []).filter(function (t) { return t.name === oldName && (t.hub || []).indexOf(kwHubId) >= 0; })[0];
-  if (tp) { try { await workerCall("updateCategory", { kind: "topic", id: tp.id, fields: { "Name": name } }); } catch (e) {} }
+  if (tp) { try { await workerCallWithPin("updateCategory", { kind: "topic", id: tp.id, fields: { "Name": name } }); } catch (e) {} }
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCall("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.map(function (t) { return t === oldName ? name : t; }).join(", ") }));
+    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.map(function (t) { return t === oldName ? name : t; }).join(", ") }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4287,7 +4291,7 @@ async function kwRenameTopic(oldName) {
 async function kwRemoveTopic(name) {
   if (!window.confirm('Remove topic "' + name + '"? It leaves the checker and its cluster. Its posts and runs are NOT deleted.')) return;
   var tp = (kwTopicsCache.topics || []).filter(function (t) { return t.name === name && (t.hub || []).indexOf(kwHubId) >= 0; })[0];
-  if (tp) { try { await workerCall("archiveCategory", { kind: "topic", id: tp.id }); } catch (e) {} }
+  if (tp) { try { await workerCallWithPin("archiveCategory", { kind: "topic", id: tp.id }); } catch (e) {} }
   var st = kwHubState(kwHubId);
   st.oldTopics = (st.oldTopics || []).filter(function (ot) { return ot.topic !== name; });
   st.runKws = (st.runKws || []).filter(function (rk) { return rk.topic !== name; });
@@ -4296,7 +4300,7 @@ async function kwRemoveTopic(name) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(name) >= 0) jobs.push(workerCall("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== name; }).join(", ") }));
+    if (r.topics.indexOf(name) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== name; }).join(", ") }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4310,11 +4314,11 @@ async function kwMoveTopicDb(topic, cluster) {
   var jobs = [];
   kwClusterRows.forEach(function (r) {
     var has = r.topics.indexOf(topic) >= 0;
-    if (r.name === cur && has) jobs.push(workerCall("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== topic; }).join(", ") }));
-    if (r.name === cluster && !has) jobs.push(workerCall("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.concat([topic]).join(", ") }));
+    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== topic; }).join(", ") }));
+    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.concat([topic]).join(", ") }));
   });
   if (cluster && !kwClusterRows.some(function (r) { return r.name === cluster; })) {
-    jobs.push(workerCall("saveCluster", { hubId: kwHubId, name: cluster, topics: topic }));
+    jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: cluster, topics: topic }));
   }
   await Promise.all(jobs);
   kwLoad(kwHubId);
@@ -4410,7 +4414,7 @@ function kwRender() {
       if (!window.confirm('Remove cluster "' + c + '"? Its topics move to No cluster.')) return;
       if (!kwClusterRows.length) await kwSeedClustersDb();
       var row = kwClusterRows.filter(function (r) { return r.name === c; })[0];
-      if (row) { await workerCall("archiveCluster", { id: row.id }); kwLoad(kwHubId); }
+      if (row) { await workerCallWithPin("archiveCluster", { id: row.id }); kwLoad(kwHubId); }
     });
   });
   function kwShowModal(title, bodyHtml, ctx) {
@@ -4485,7 +4489,7 @@ function kwRender() {
           if (!ans) return;
           pick = niches[parseInt(ans, 10) - 1] || niches[0];
         }
-        await workerCall("updateCategory", { kind: "run", id: d.id, fields: { "Niche": [pick.id] } });
+        await workerCallWithPin("updateCategory", { kind: "run", id: d.id, fields: { "Niche": [pick.id] } });
         var st2 = kwHubState(kwHubId);
         delete st2.runTopics[d.id];
         kwRunsCache = null;
