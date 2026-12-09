@@ -4475,7 +4475,7 @@ function kwRender() {
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
       html += '<tr><td style="padding:2px 10px 2px 16px"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '" title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '" title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
-        + '<td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + clusterOptions(clusterOf(e.t)) + '</select></td>'
+        + '<td></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '" title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + e.rows.length + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (kwRunCounts[e.t] ? kwRunCounts[e.t] : '') + '</td>'
