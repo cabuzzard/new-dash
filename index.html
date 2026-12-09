@@ -2848,6 +2848,7 @@ function openWriteModal(rowId) {
 function closeWriteModal() {
   document.getElementById('writeModal').classList.remove('open');
   writeRowId = null;
+  if (typeof kwLoad === "function" && typeof kwHubId !== "undefined" && kwHubId) { kwRunsCache = null; kwTopicsCache = null; kwLoad(kwHubId); }
   writeDraft = null;
   writeImageUrl = null;
   writeStyleId = "";
@@ -4120,9 +4121,9 @@ async function kwLoad(hubId) {
       if ((row.hub || []).indexOf(hubId) < 0) return;
       var rid = (row.run || [])[0];
       if (!rid) return;
-      (kwRunPosts[rid] = kwRunPosts[rid] || []).push(row.name || "(untitled)");
+      (kwRunPosts[rid] = kwRunPosts[rid] || []).push({ id: row.id, name: row.name || "(untitled)" });
     });
-    Object.keys(kwRunPosts).forEach(function (rid) { kwRunPosts[rid].sort(); });
+    Object.keys(kwRunPosts).forEach(function (rid) { kwRunPosts[rid].sort(function (a, b) { return a.name.localeCompare(b.name); }); });
     var res = await workerCall("getResearch", { hubId: hubId });
     var mainKws = kwSplitList(String((res.properties || {})["Keywords"] || ""));
     var topicNames = {};
@@ -4319,7 +4320,7 @@ function kwRender() {
             + '<td style="text-align:right; padding:1px 10px 1px 0">' + (rtot ? '~' + rtot.toLocaleString('en-US') : '—') + '</td>'
             + '<td></td>'
             + '<td style="text-align:right; padding:1px 0">' + posts.length + '</td></tr>';
-          if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="6" style="padding:1px 10px 1px 66px; color:#d7ddd8">' + esc(pn) + '</td></tr>'; });
+          if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="6" style="padding:1px 10px 1px 66px; color:#d7ddd8"><span data-kwpost="' + pn.id + '" title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td></tr>'; });
         });
       }
     });
@@ -4376,6 +4377,9 @@ function kwRender() {
       var rows = (kwRunKw[id] || []).map(function (k) { return { kw: k, volume: vols[k.toLowerCase()] || '', intent: '' }; });
       kwShowModal('Run keywords — ' + sp.getAttribute('data-kwmrunname'), rows.length ? kwTableHtml(rows) : '<p class="live-note" style="margin:0">No keyword research on this run yet. Run a seed below to start it.</p>', { kind: 'run', key: id, label: sp.getAttribute('data-kwmrunname') });
     });
+  });
+  wrap.querySelectorAll('[data-kwpost]').forEach(function (sp) {
+    sp.addEventListener('click', function () { openWriteModal(sp.getAttribute('data-kwpost')); });
   });
   wrap.querySelectorAll('[data-kweditrun]').forEach(function (sp) {
     sp.addEventListener('click', function () { openCategoryModal('run', sp.getAttribute('data-kweditrun')); });
