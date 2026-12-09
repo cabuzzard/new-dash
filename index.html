@@ -4468,7 +4468,7 @@ function kwRender() {
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
     var cposts = list.reduce(function (x, e) { return x + topicPosts(e.t); }, 0);
-    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '" style="padding:5px 10px 5px 0; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '" style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '" title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + ckw + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (ctot ? '~' + ctot.toLocaleString('en-US') : '—') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + cruns + '</td><td style="text-align:right; padding:5px 0">' + cposts + '</td></tr>';
+    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '" style="padding:5px 10px 5px 0; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '" style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '" title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + ckw + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (ctot ? '~' + ctot.toLocaleString('en-US') : '—') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cruns ? cruns : '') + '</td><td style="text-align:right; padding:5px 0">' + (cposts ? cposts : '') + '</td></tr>';
     if (!cOpen) return;
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
@@ -4476,8 +4476,8 @@ function kwRender() {
         + '<td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + clusterOptions(clusterOf(e.t)) + '</select></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '" title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + e.rows.length + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td>'
-        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (kwRunCounts[e.t] || 0) + '</td>'
-        + '<td style="text-align:right; padding:2px 0">' + topicPosts(e.t) + '</td></tr>';
+        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (kwRunCounts[e.t] ? kwRunCounts[e.t] : '') + '</td>'
+        + '<td style="text-align:right; padding:2px 0">' + (topicPosts(e.t) ? topicPosts(e.t) : '') + '</td></tr>';
       if (open) {
         var rns = kwRunList[e.t] || [];
         rns.forEach(function (rn) {
@@ -4489,7 +4489,7 @@ function kwRender() {
             + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '" title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + rkws.length + '</span></td>'
             + '<td style="text-align:right; padding:1px 10px 1px 0">' + (rtot ? '~' + rtot.toLocaleString('en-US') : '—') + '</td>'
             + '<td></td>'
-            + '<td style="text-align:right; padding:1px 0">' + posts.length + '</td></tr>';
+            + '<td style="text-align:right; padding:1px 0">' + (posts.length ? posts.length : '') + '</td></tr>';
           if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="6" style="padding:1px 10px 1px 66px; color:#d7ddd8"><span data-kwpost="' + pn.id + '" title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td></tr>'; });
         });
       }
