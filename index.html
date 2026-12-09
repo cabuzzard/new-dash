@@ -3309,7 +3309,6 @@ function renderChecklist() {
     html += '</tr>';
   });
   html += '</tbody></table>';
-  kwLastByC = byC;
   wrap.innerHTML = html;
   document.getElementById('checklistCount').textContent = rows.length + " runs \u2014 " + readyCount + " ready or live. Click a header to sort, Ctrl+click to add a level, Alt+click to remove one; drag a header to move the column. Click a To Do cell to edit it.";
   var dragKey = null, suppressClick = false;
@@ -4185,6 +4184,11 @@ function kwRender() {
   (st.clusterList || []).forEach(function (c) { if (removed.indexOf(c) < 0 && sections.indexOf(c) < 0) sections.push(c); });
   if (byC[""]) sections.push("");
   var R = ' style="text-align:right"';
+  function clusterOptions(cur) {
+    var o = '<option value="">No cluster</option>';
+    allClusters.forEach(function (c) { o += '<option value="' + esc(c) + '"' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; });
+    return o + '<option value="__new__">+ New cluster…</option>';
+  }
   function topicPosts(t) { return (kwRunList[t] || []).reduce(function (x, rn) { return x + (kwRunPosts[rn.id] || []).length; }, 0); }
   var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Topic / Run</th><th style="text-align:left; padding:2px 10px 4px 0">Cluster</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Keywords</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo</th><th' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs</th><th' + R + ' style="text-align:right">Posts</th></tr>';
   sections.forEach(function (c) {
@@ -4199,7 +4203,7 @@ function kwRender() {
     list.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
       html += '<tr><td style="padding:2px 10px 2px 16px"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span></td>'
-        + '<td style="padding:2px 10px 2px 0"><select data-kwsel="' + esc(e.t) + '">' + clusterOptions(clusterOf(e.t)) + '</select></td>'
+        + '<td style="padding:2px 10px 2px 0"><select data-kwcluster="' + esc(e.t) + '">' + clusterOptions(clusterOf(e.t)) + '</select></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '" title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + e.rows.length + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (kwRunCounts[e.t] || 0) + '</td>'
@@ -4222,6 +4226,7 @@ function kwRender() {
     });
   });
   html += '</table>';
+  kwLastByC = byC;
   wrap.innerHTML = html;
   wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
     h.addEventListener('click', function () { var c = h.getAttribute('data-kwchead'); kwOpenClusters[c] = !kwOpenClusters[c]; kwRender(); });
