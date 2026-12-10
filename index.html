@@ -236,7 +236,7 @@
   table.out tr.grp td input.grp-sel { width: 15px; height: 15px; accent-color: #2fae5f; cursor: pointer; vertical-align: -2px; margin-right: 7px; }
   .write-addnew { display: flex; gap: 8px; margin-top: 6px; }
   .write-addnew input { flex: 1; }
-  .write-addnew-toggle { font-size: 12px; padding: 1px 7px; margin-left: 8px; }
+  .write-addnew-toggle, .kw-newpost-add { font-size: 12px; padding: 1px 7px; margin-left: 8px; }
   .todo-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 4px; }
   .todo-add .field { min-width: 150px; }
   .todo-add .todo-add-text { flex: 1; min-width: 220px; }
@@ -443,7 +443,7 @@
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
     <p class="live-note" style="margin:0 0 6px">The old structure: clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
-    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <button id="kwAddClusterBtn" class="ghost" type="button">Add cluster</button> <button id="kwAddTopicBtn" class="ghost" type="button">Add topic</button> <button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <button id="kwAddClusterBtn" class="ghost" type="button">Add cluster</button> <button id="kwAddTopicBtn" class="ghost" type="button">Add topic</button> <button id="kwNewPostBtn" type="button">New post</button> <button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
     <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
     <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
@@ -461,6 +461,41 @@
         <button id="kwTopicCancel" class="ghost" type="button">Cancel</button>
         <button id="kwTopicSave" type="button">Save</button>
       </p>
+    </div>
+  </div>
+  <div id="kwNewPostModal" class="modal-overlay" style="z-index:230">
+    <div class="modal" style="width:min(94vw, 560px)">
+      <h2>New post</h2>
+      <div class="sub">In <span id="kwNewPostHub"></span>. Pick where it lives, give it a title, and say what the text should do. New clusters, topics, niches and runs are created only when you create the post.</div>
+      <div class="field">
+        <label for="kwNewPostCluster">Cluster <button id="kwNewPostClusterAdd" type="button" class="ghost kw-newpost-add">+ Add new</button></label>
+        <select id="kwNewPostCluster"></select>
+      </div>
+      <div class="field">
+        <label for="kwNewPostTopic">Topic <span class="req">*</span> <button id="kwNewPostTopicAdd" type="button" class="ghost kw-newpost-add">+ Add new</button></label>
+        <select id="kwNewPostTopic"></select>
+      </div>
+      <div class="field">
+        <label for="kwNewPostNiche">Niche <button id="kwNewPostNicheAdd" type="button" class="ghost kw-newpost-add">+ Add new</button></label>
+        <select id="kwNewPostNiche"></select>
+      </div>
+      <div class="field">
+        <label for="kwNewPostRun">Run <button id="kwNewPostRunAdd" type="button" class="ghost kw-newpost-add">+ Add new</button></label>
+        <select id="kwNewPostRun"></select>
+      </div>
+      <div class="field">
+        <label for="kwNewPostTitle">Title <span class="req">*</span></label>
+        <input id="kwNewPostTitle" type="text" placeholder="The post title">
+      </div>
+      <div class="field">
+        <label for="kwNewPostDirection">Text direction</label>
+        <textarea id="kwNewPostDirection" rows="4" placeholder="What the text should do — angle, points to make, what to avoid"></textarea>
+      </div>
+      <div id="kwNewPostErr" class="err"></div>
+      <div class="actions">
+        <button id="kwNewPostCreate" type="button">Create post</button>
+        <button id="kwNewPostCancel" class="ghost" type="button">Cancel</button>
+      </div>
     </div>
   </div>
   <div id="kwModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:210; align-items:center; justify-content:center">
@@ -706,6 +741,7 @@ var COLUMNS = [
   { key: "altText", label: "Alt Text", kind: "text" },
   { key: "imageDirection", label: "Image Direction", kind: "longtext" },
   { key: "description", label: "Description", kind: "longtext" },
+  { key: "textDirection", label: "Text Direction", kind: "longtext" },
   { key: "backgroundImage", label: "Background / Post Image", kind: "file" },
   { key: "ctaLink", label: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
@@ -716,19 +752,19 @@ var PROP_NAME = {
   name: "Name", hub: "Hub", run: "Run", audience: "Audience",
   platformTitle: "Platform Title", body: "Body", postCaption: "Post Caption",
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
-  description: "Description", backgroundImage: "Background / Post Image",
+  description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
   assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
 
-// The 22 content fields for the Add-new modal, in Notion property order.
+// The 23 content fields for the Add-new modal, in Notion property order.
 // kind drives the input; rel/opts drive the datalist (same names as COLUMNS).
-// Type is the 19th field — a relation to the Type DB.
-// Style is the 20th — a relation to the Styles DB, independent of Type.
-// Niche is the 21st — a relation to the Niches DB (the sub-hub).
-// Topic is the 22nd — a relation to the Topics DB (Hub -> Topic -> Niche).
+// Type is the 20th field — a relation to the Type DB.
+// Style is the 21st — a relation to the Styles DB, independent of Type.
+// Niche is the 22nd — a relation to the Niches DB (the sub-hub).
+// Topic is the 23rd — a relation to the Topics DB (Hub -> Topic -> Niche).
 var MODAL_FIELDS = [
   { key: "name", label: "Name", prop: "Name", kind: "text", required: true },
   { key: "status", label: "Status", prop: "Status", kind: "select", opts: "statusOptions" },
@@ -742,6 +778,7 @@ var MODAL_FIELDS = [
   { key: "altText", label: "Alt Text", prop: "Alt Text", kind: "text" },
   { key: "imageDirection", label: "Image Direction", prop: "Image Direction", kind: "longtext" },
   { key: "description", label: "Description", prop: "Description", kind: "longtext" },
+  { key: "textDirection", label: "Text Direction", prop: "Text Direction", kind: "longtext" },
   { key: "backgroundImage", label: "Background / Post Image", prop: "Background / Post Image", kind: "file" },
   { key: "ctaLink", label: "Call to Action", prop: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Asset", prop: "Parent Asset", kind: "relation", rel: "content" },
@@ -2932,7 +2969,7 @@ function openWriteModal(rowId) {
   writeEssential = writeEssentialFor(writeTypeId);
   renderWriteEssential();
   renderWriteDraft();
-  document.getElementById('writePrompt').value = "";
+  document.getElementById('writePrompt').value = row.textDirection || "";
   document.getElementById('writeErr').textContent = "";
   setWriteMode("write");
   setWriteTab("write");
@@ -4563,6 +4600,360 @@ async function kwMoveTopicDb(topic, cluster) {
   await kwMoveTopicInHub(kwHubId, topic, cluster);
   kwLoad(kwHubId);
 }
+
+// --- Keyword Checker new post -------------------------------------------------
+// A focused create form for the checker: the current hub, then Cluster ->
+// Topic -> Niche -> Run, the post Title, and its Text Direction. Every
+// hierarchy field is a dropdown ending in "+ Add new…" (with the same
+// add-new button beside its label). New names stay pending in the form and
+// are created only when the post is created, so Cancel leaves no orphans.
+// Topics are the checker's own topics, keyword topics included; a keyword
+// topic with no Topics DB record gets one on create. Unplaced niches and
+// runs stay pickable and are linked to the picked upstream record.
+var kwNewPostSel = { cluster: "", topic: "", niche: "", run: "" };
+
+function kwNewPostParse(v) {
+  v = v || "";
+  var i = v.indexOf(":");
+  return i < 0 ? { kind: "", value: v } : { kind: v.slice(0, i), value: v.slice(i + 1) };
+}
+function kwNewPostTopicsDb() {
+  return kwTopicsCache && kwTopicsCache.topics ? kwTopicsCache.topics : Object.keys(topicRows).map(function (id) { return topicRows[id]; });
+}
+function kwNewPostNichesDb() {
+  return kwTopicsCache && kwTopicsCache.niches ? kwTopicsCache.niches : Object.keys(nicheRows).map(function (id) { return nicheRows[id]; });
+}
+function kwNewPostRunsDb() {
+  return kwRunsCache && kwRunsCache.runs ? kwRunsCache.runs : Object.keys(runRows).map(function (id) { return runRows[id]; });
+}
+function kwNewPostInHub(row) { return (row.hub || []).indexOf(kwHubId) >= 0; }
+function kwNewPostTopicRecord(name) {
+  return kwNewPostTopicsDb().filter(function (t) { return t.name === name && kwNewPostInHub(t); })[0] || null;
+}
+function kwNewPostCheckerTopics() {
+  var seen = {}, out = [];
+  function add(t) { if (t && t !== "—" && !seen[t]) { seen[t] = 1; out.push(t); } }
+  Object.keys(kwLastByC || {}).forEach(function (c) { (kwLastByC[c] || []).forEach(function (e) { add(e.t); }); });
+  (kwRows || []).forEach(function (r) { add(r.topic); });
+  (kwHubTopicNames || []).forEach(add);
+  return out;
+}
+function kwNewPostClusterName() {
+  var p = kwNewPostParse(kwNewPostSel.cluster);
+  return p.kind === "existing" || p.kind === "new" ? p.value : "";
+}
+function kwNewPostTopicName() {
+  var p = kwNewPostParse(kwNewPostSel.topic);
+  return p.kind === "topic" || p.kind === "new" ? p.value : "";
+}
+function kwNewPostNicheRecord() {
+  var p = kwNewPostParse(kwNewPostSel.niche);
+  return p.kind === "id" ? kwNewPostNichesDb().filter(function (n) { return n.id === p.value; })[0] || null : null;
+}
+function kwNewPostRunRecord() {
+  var p = kwNewPostParse(kwNewPostSel.run);
+  return p.kind === "id" ? kwNewPostRunsDb().filter(function (r) { return r.id === p.value; })[0] || null : null;
+}
+function kwNewPostHas(options, value) {
+  return options.some(function (o) { return o.value === value; });
+}
+function kwNewPostSetOptions(id, options, selected) {
+  var sel = document.getElementById(id);
+  if (!sel) return;
+  sel.innerHTML = options.map(function (o) {
+    return '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>';
+  }).join('');
+  sel.value = selected || "";
+}
+function kwNewPostClusterOptions() {
+  var options = [{ value: "", label: "No cluster" }];
+  kwClusterNamesList.slice().sort(function (a, b) { return a.localeCompare(b); }).forEach(function (c) {
+    options.push({ value: "existing:" + c, label: c });
+  });
+  var p = kwNewPostParse(kwNewPostSel.cluster);
+  if (p.kind === "new" && p.value) options.push({ value: kwNewPostSel.cluster, label: p.value + " (new)" });
+  options.push({ value: "__new__", label: "+ Add new…" });
+  return options;
+}
+function kwNewPostTopicOptions() {
+  var cluster = kwNewPostParse(kwNewPostSel.cluster);
+  var topics = [];
+  if (cluster.kind !== "new") {
+    var cname = cluster.kind === "existing" ? cluster.value : "";
+    topics = kwNewPostCheckerTopics().filter(function (t) {
+      return (kwTopicCluster[t] || "") === cname;
+    }).sort(function (a, b) { return a.localeCompare(b); });
+  }
+  var options = [{ value: "", label: "— pick a topic —" }].concat(topics.map(function (t) {
+    return { value: "topic:" + t, label: t };
+  }));
+  var p = kwNewPostParse(kwNewPostSel.topic);
+  if (p.kind === "new" && p.value) options.push({ value: kwNewPostSel.topic, label: p.value + " (new)" });
+  options.push({ value: "__new__", label: "+ Add new…" });
+  return options;
+}
+function kwNewPostNicheOptions() {
+  var topicName = kwNewPostTopicName();
+  if (!topicName) return [{ value: "", label: "Pick a topic first" }];
+  var topicRec = kwNewPostTopicRecord(topicName);
+  var niches = kwNewPostNichesDb().filter(function (n) {
+    if (!kwNewPostInHub(n)) return false;
+    return (topicRec && (n.topic || []).indexOf(topicRec.id) >= 0) || !(n.topic || []).length;
+  }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var options = [{ value: "", label: "No niche" }].concat(niches.map(function (n) {
+    return { value: "id:" + n.id, label: n.name + ((n.topic || []).length ? "" : " — no topic") };
+  }));
+  var p = kwNewPostParse(kwNewPostSel.niche);
+  if (p.kind === "new" && p.value) options.push({ value: kwNewPostSel.niche, label: p.value + " (new)" });
+  options.push({ value: "__new__", label: "+ Add new…" });
+  return options;
+}
+function kwNewPostRunLabel(run, duplicate) {
+  if (!duplicate) return run.name;
+  var niche = (run.niche || [])[0] ? kwNewPostNichesDb().filter(function (n) { return n.id === run.niche[0]; })[0] : null;
+  var m = /^Topic: (.+?)\./.exec(run.todo || "");
+  var hint = niche ? niche.name : m ? m[1] : (kwRunPosts[run.id] || []).length + " posts";
+  return run.name + " — " + hint;
+}
+function kwNewPostRunOptions() {
+  var topicName = kwNewPostTopicName();
+  if (!topicName) return [{ value: "", label: "Pick a topic first" }];
+  var niche = kwNewPostParse(kwNewPostSel.niche);
+  var nicheId = niche.kind === "id" ? niche.value : "";
+  var topicRunIds = {};
+  (kwRunList[topicName] || []).forEach(function (r) { topicRunIds[r.id] = 1; });
+  var runs = kwNewPostRunsDb().filter(function (r) {
+    var inTopic = !!topicRunIds[r.id];
+    if (!kwNewPostInHub(r) && !inTopic) return false;
+    var runNiches = r.niche || [];
+    if (nicheId) return !runNiches.length || runNiches.indexOf(nicheId) >= 0;
+    if (niche.kind === "new") return !runNiches.length;
+    return inTopic || !runNiches.length;
+  }).sort(function (a, b) { return a.name.localeCompare(b.name) || a.id.localeCompare(b.id); });
+  var counts = {};
+  runs.forEach(function (r) { var k = r.name.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
+  var options = [{ value: "", label: "No run" }].concat(runs.map(function (r) {
+    return { value: "id:" + r.id, label: kwNewPostRunLabel(r, counts[r.name.toLowerCase()] > 1) };
+  }));
+  var p = kwNewPostParse(kwNewPostSel.run);
+  if (p.kind === "new" && p.value) options.push({ value: kwNewPostSel.run, label: p.value + " (new)" });
+  options.push({ value: "__new__", label: "+ Add new…" });
+  return options;
+}
+function kwNewPostRefresh() {
+  var options = kwNewPostClusterOptions();
+  if (!kwNewPostHas(options, kwNewPostSel.cluster)) kwNewPostSel.cluster = "";
+  kwNewPostSetOptions('kwNewPostCluster', options, kwNewPostSel.cluster);
+  options = kwNewPostTopicOptions();
+  if (!kwNewPostHas(options, kwNewPostSel.topic)) {
+    kwNewPostSel.topic = ""; kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+    options = kwNewPostTopicOptions();
+  }
+  kwNewPostSetOptions('kwNewPostTopic', options, kwNewPostSel.topic);
+  options = kwNewPostNicheOptions();
+  if (!kwNewPostHas(options, kwNewPostSel.niche)) {
+    kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+    options = kwNewPostNicheOptions();
+  }
+  kwNewPostSetOptions('kwNewPostNiche', options, kwNewPostSel.niche);
+  options = kwNewPostRunOptions();
+  if (!kwNewPostHas(options, kwNewPostSel.run)) {
+    kwNewPostSel.run = "";
+    options = kwNewPostRunOptions();
+  }
+  kwNewPostSetOptions('kwNewPostRun', options, kwNewPostSel.run);
+}
+function kwNewPostPrompt(label) {
+  return (window.prompt("Name the new " + label + ":") || "").trim();
+}
+function kwNewPostAddCluster() {
+  var name = kwNewPostPrompt("cluster");
+  if (!name) { kwNewPostRefresh(); return; }
+  var existing = kwClusterNamesList.filter(function (c) { return c.toLowerCase() === name.toLowerCase(); })[0];
+  kwNewPostSel.cluster = existing ? "existing:" + existing : "new:" + name;
+  kwNewPostSel.topic = ""; kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostAddTopic() {
+  var name = kwNewPostPrompt("topic");
+  if (!name) { kwNewPostRefresh(); return; }
+  var existing = kwNewPostCheckerTopics().filter(function (t) { return t.toLowerCase() === name.toLowerCase(); })[0];
+  if (existing) {
+    var c = kwTopicCluster[existing] || "";
+    kwNewPostSel.cluster = c ? "existing:" + c : "";
+    kwNewPostSel.topic = "topic:" + existing;
+  } else {
+    kwNewPostSel.topic = "new:" + name;
+  }
+  kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostAddNiche() {
+  if (!kwNewPostTopicName()) { window.alert("Pick a topic first."); kwNewPostRefresh(); return; }
+  var name = kwNewPostPrompt("niche");
+  if (!name) { kwNewPostRefresh(); return; }
+  var existing = kwNewPostNichesDb().filter(function (n) {
+    return kwNewPostInHub(n) && n.name.toLowerCase() === name.toLowerCase();
+  })[0];
+  if (existing) {
+    if (!kwNewPostHas(kwNewPostNicheOptions(), "id:" + existing.id)) {
+      window.alert("That niche already exists under another topic. Pick it from its topic, or use a different name.");
+      kwNewPostRefresh(); return;
+    }
+    kwNewPostSel.niche = "id:" + existing.id;
+  } else {
+    kwNewPostSel.niche = "new:" + name;
+  }
+  kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostAddRun() {
+  if (!kwNewPostTopicName()) { window.alert("Pick a topic first."); kwNewPostRefresh(); return; }
+  var name = kwNewPostPrompt("run");
+  if (!name) { kwNewPostRefresh(); return; }
+  var existing = kwNewPostRunsDb().filter(function (r) {
+    return kwNewPostInHub(r) && r.name.toLowerCase() === name.toLowerCase();
+  });
+  if (existing.length) {
+    var options = kwNewPostRunOptions();
+    var eligible = existing.filter(function (r) { return kwNewPostHas(options, "id:" + r.id); });
+    if (eligible.length === 1) kwNewPostSel.run = "id:" + eligible[0].id;
+    else if (eligible.length > 1) {
+      window.alert("More than one run has that name — pick the right one from the dropdown.");
+      kwNewPostRefresh(); return;
+    } else {
+      window.alert("That run already exists in another place in this hub. Pick it from its topic or niche, or use a different name.");
+      kwNewPostRefresh(); return;
+    }
+  } else {
+    kwNewPostSel.run = "new:" + name;
+  }
+  kwNewPostRefresh();
+}
+function kwNewPostOnCluster() {
+  var v = document.getElementById('kwNewPostCluster').value;
+  if (v === "__new__") { kwNewPostAddCluster(); return; }
+  kwNewPostSel.cluster = v;
+  kwNewPostSel.topic = ""; kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostOnTopic() {
+  var v = document.getElementById('kwNewPostTopic').value;
+  if (v === "__new__") { kwNewPostAddTopic(); return; }
+  kwNewPostSel.topic = v;
+  kwNewPostSel.niche = ""; kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostOnNiche() {
+  var v = document.getElementById('kwNewPostNiche').value;
+  if (v === "__new__") { kwNewPostAddNiche(); return; }
+  kwNewPostSel.niche = v;
+  kwNewPostSel.run = "";
+  kwNewPostRefresh();
+}
+function kwNewPostOnRun() {
+  var v = document.getElementById('kwNewPostRun').value;
+  if (v === "__new__") { kwNewPostAddRun(); return; }
+  kwNewPostSel.run = v;
+  var run = kwNewPostRunRecord();
+  if (run && (run.niche || []).length && !kwNewPostSel.niche) {
+    var candidate = "id:" + run.niche[0];
+    if (kwNewPostHas(kwNewPostNicheOptions(), candidate)) kwNewPostSel.niche = candidate;
+  }
+  kwNewPostRefresh();
+}
+function kwOpenNewPost() {
+  if (!kwHubId) { window.alert("Pick a hub first."); return; }
+  kwNewPostSel = { cluster: "", topic: "", niche: "", run: "" };
+  document.getElementById('kwNewPostHub').textContent = hubNames[kwHubId] || "this hub";
+  document.getElementById('kwNewPostTitle').value = "";
+  document.getElementById('kwNewPostDirection').value = "";
+  document.getElementById('kwNewPostErr').textContent = "";
+  kwNewPostRefresh();
+  document.getElementById('kwNewPostModal').classList.add('open');
+  document.getElementById('kwNewPostCluster').focus();
+}
+function kwCloseNewPost() {
+  document.getElementById('kwNewPostModal').classList.remove('open');
+}
+async function kwSubmitNewPost() {
+  var err = document.getElementById('kwNewPostErr');
+  var topicName = kwNewPostTopicName();
+  var title = (document.getElementById('kwNewPostTitle').value || "").trim();
+  var direction = (document.getElementById('kwNewPostDirection').value || "").trim();
+  if (!topicName) { err.textContent = "Pick a topic, or add a new one."; return; }
+  if (!title) { err.textContent = "Title is required."; document.getElementById('kwNewPostTitle').focus(); return; }
+  if (!gatePin()) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var btn = document.getElementById('kwNewPostCreate');
+  btn.disabled = true;
+  err.textContent = "Creating…";
+  try {
+    var clusterName = kwNewPostClusterName();
+    var topicRec = kwNewPostTopicRecord(topicName);
+    var topicId = topicRec ? topicRec.id : (await workerCallWithPin("createTopic", { name: topicName, hubId: kwHubId })).id;
+    if (clusterName || kwTopicCluster[topicName]) await kwMoveTopicInHub(kwHubId, topicName, clusterName);
+
+    var nichePick = kwNewPostParse(kwNewPostSel.niche);
+    var nicheRec = kwNewPostNicheRecord();
+    var nicheId = "";
+    if (nichePick.kind === "new") {
+      nicheId = (await workerCallWithPin("createNiche", { name: nichePick.value, hubId: kwHubId, topicId: topicId })).id;
+    } else if (nicheRec) {
+      nicheId = nicheRec.id;
+      if (!(nicheRec.topic || []).length) {
+        await workerCallWithPin("updateCategory", { kind: "niche", id: nicheId, fields: { "Topic": [topicId] } });
+      }
+    }
+
+    var runPick = kwNewPostParse(kwNewPostSel.run);
+    var runRec = kwNewPostRunRecord();
+    var runId = "";
+    if (runPick.kind === "new") {
+      var runBody = { name: runPick.value, hubId: kwHubId };
+      if (nicheId) runBody.nicheId = nicheId;
+      runId = (await workerCallWithPin("createRun", runBody)).id;
+    } else if (runRec) {
+      runId = runRec.id;
+      if (!nicheId && (runRec.niche || []).length) nicheId = runRec.niche[0];
+      if (nicheId && !(runRec.niche || []).length) {
+        await workerCallWithPin("updateCategory", { kind: "run", id: runId, fields: { "Niche": [nicheId] } });
+      }
+    }
+
+    var props = { Name: title, Hub: kwHubId, Topic: topicId, Status: "Idea", "Asset Type": "single post" };
+    if (nicheId) props.Niche = nicheId;
+    if (runId) props.Run = runId;
+    if (direction) props["Text Direction"] = direction;
+    var created = await workerCallWithPin("createContent", { properties: props });
+
+    kwCloseNewPost();
+    kwOpenClusters[clusterName] = true;
+    kwOpenTopics[topicName] = true;
+    if (runId) kwOpenRuns[runId] = true;
+    kwTopicsCache = null;
+    kwRunsCache = null;
+    await loadAll();
+    await kwLoad(kwHubId);
+    document.getElementById('kwNote').textContent = "Created “" + (created.name || title) + "” in " + topicName + ".";
+  } catch (e) {
+    err.textContent = e.status === 403 ? "Wrong PIN — reload the page and enter your PIN at the gate." : "Not created — " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('kwNewPostBtn').addEventListener('click', kwOpenNewPost);
+document.getElementById('kwNewPostCluster').addEventListener('change', kwNewPostOnCluster);
+document.getElementById('kwNewPostTopic').addEventListener('change', kwNewPostOnTopic);
+document.getElementById('kwNewPostNiche').addEventListener('change', kwNewPostOnNiche);
+document.getElementById('kwNewPostRun').addEventListener('change', kwNewPostOnRun);
+document.getElementById('kwNewPostClusterAdd').addEventListener('click', kwNewPostAddCluster);
+document.getElementById('kwNewPostTopicAdd').addEventListener('click', kwNewPostAddTopic);
+document.getElementById('kwNewPostNicheAdd').addEventListener('click', kwNewPostAddNiche);
+document.getElementById('kwNewPostRunAdd').addEventListener('click', kwNewPostAddRun);
+document.getElementById('kwNewPostCancel').addEventListener('click', kwCloseNewPost);
+document.getElementById('kwNewPostCreate').addEventListener('click', kwSubmitNewPost);
+document.getElementById('kwNewPostModal').addEventListener('click', function (e) { if (e.target === this) kwCloseNewPost(); });
+
 var kwOpenRuns = {};
 var kwSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes; rows sort only inside their existing headings
 var kwHideEmpty = false; // when true, topic rows with no runs are hidden; cluster headings and totals stay as they are
