@@ -463,7 +463,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -1632,33 +1632,79 @@ function catNicheOptions(hubId, topicId, cur) {
   return o + '<option value="__new__">+ Add new…</option>';
 }
 
+function catTopicOptions(hubId, cur) {
+  var topics = Object.keys(topicRows).map(function (k) { return topicRows[k]; })
+    .filter(function (t) { return (t.hub || []).indexOf(hubId) >= 0; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === cur ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '<option value="__new__">+ Add new…</option>';
+}
+
+// Upstream overwrites downstream, placement only: every post in a moved
+// run takes the run's new Hub / Topic / Niche. Run and all content fields
+// are left exactly as they are. A fresh getContent read includes collapsed
+// and hidden posts; failures are named, never silent.
+async function cascadeRunPosts(runId, hubId, topicId, nicheId, pin, progress) {
+  var content = (await workerCall("getContent", {})).content || [];
+  var posts = content.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
+  var done = 0, failed = [];
+  for (var i = 0; i < posts.length; i++) {
+    if (progress) progress("Moving posts " + (i + 1) + " of " + posts.length + "…");
+    try {
+      await workerCall("updateContent", { rowId: posts[i].id, properties: {
+        "Hub": [hubId],
+        "Topic": topicId ? [topicId] : [],
+        "Niche": nicheId ? [nicheId] : []
+      } }, pin);
+      done++;
+    } catch (e) { failed.push({ id: posts[i].id, name: posts[i].name || posts[i].id, error: e.message }); }
+  }
+  return { total: posts.length, done: done, failed: failed };
+}
+function clearRunCheckerTopics(runId) {
+  if (typeof kwState === "undefined" || !kwState) return;
+  Object.keys(kwState).forEach(function (h) {
+    var st = kwState[h];
+    if (st && st.runTopics) delete st.runTopics[runId];
+  });
+}
+function openCheckerPlacement(hubId, topicName, clusterName) {
+  if (!hubId || typeof kwSetHub !== "function") return;
+  kwOpenHubs[hubId] = true;
+  kwTargetHubId = hubId;
+  kwSetHub(hubId);
+  if (topicName) kwOpenTopics[topicName] = true;
+  if (clusterName) kwOpenClusters[clusterName] = true;
+  kwSaveContext();
+}
+
 function appendRunPlacement(row) {
   var hubId = (row.hub || [])[0] || "";
   var curNiche = (row.niche || [])[0] || "";
   var curTopic = curNiche && nicheRows[curNiche] ? (nicheRows[curNiche].topic || [])[0] || "" : "";
-  catTarget.place = { hubId: hubId, topicOrig: curTopic };
-  var topics = Object.keys(topicRows).map(function (k) { return topicRows[k]; })
-    .filter(function (t) { return (t.hub || []).indexOf(hubId) >= 0 || t.id === curTopic; })
-    .sort(function (a, b) { return a.name.localeCompare(b.name); });
-  var tOpts = '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === curTopic ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '<option value="__new__">+ Add new…</option>';
+  catTarget.place = { hubId: hubId, hubOrig: hubId, topicOrig: curTopic, nicheOrig: curNiche, clusterOrig: "" };
+  var hOpts = (hubId ? '' : '<option value="" selected>No hub</option>') + Object.keys(hubNames)
+    .sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); })
+    .map(function (id) { return '<option value="' + id + '"' + (id === hubId ? ' selected' : '') + '>' + esc(hubNames[id]) + '</option>'; }).join('');
+  var tOpts = catTopicOptions(hubId, curTopic);
   var clusterHtml = '<div class="field"><label for="cat_p_cluster">Cluster (of the topic) <button type="button" class="ghost" id="cat_p_cluster_add">+ Add new</button></label><select id="cat_p_cluster"><option value="">Loading…</option></select></div>';
   document.getElementById('catFields').innerHTML +=
-    '<div class="field"><label for="cat_p_topic">Topic <button type="button" class="ghost" id="cat_p_topic_add">+ Add new</button></label><select id="cat_p_topic">' + tOpts + '</select></div>'
+    '<div class="field"><label for="cat_p_hub">Hub</label><select id="cat_p_hub">' + hOpts + '</select></div>'
+    + '<div class="field"><label for="cat_p_topic">Topic <button type="button" class="ghost" id="cat_p_topic_add">+ Add new</button></label><select id="cat_p_topic">' + tOpts + '</select></div>'
     + '<div class="field"><label for="cat_p_niche">Niche <button type="button" class="ghost" id="cat_p_niche_add">+ Add new</button></label><select id="cat_p_niche">' + catNicheOptions(hubId, curTopic, curNiche) + '</select></div>'
     + clusterHtml
-    + '<p class="sub">Topic, niche and cluster all save to the database — a run sits under a topic through its niche, and the topic\'s cluster lives in the Clusters database.</p>';
+    + '<p class="sub">Hub, topic, niche and cluster all save to the database — changing placement moves the run and its posts (placement only, never content). A run sits under a topic through its niche, and the topic\'s cluster lives in the Clusters database.</p>';
   var tSel = document.getElementById('cat_p_topic');
   tSel.addEventListener('change', async function () {
     if (tSel.value === "__new__") {
       var nm = (window.prompt("Name the new topic:") || "").trim();
-      if (!nm) { tSel.value = catTarget.place.topicOrig || ""; return; }
+      if (!nm) { tSel.value = hubId === catTarget.place.hubOrig ? (catTarget.place.topicOrig || "") : ""; return; }
       try {
         var res = await workerCallWithPin("createTopic", { name: nm, hubId: hubId });
         topicRows[res.id] = { id: res.id, name: res.name || nm, hub: [hubId], keywords: "", audience: "", todo: "" };
         topicNames[res.id] = res.name || nm;
         var o = document.createElement('option'); o.value = res.id; o.textContent = res.name || nm;
         tSel.appendChild(o); tSel.value = res.id;
-      } catch (e) { window.alert("Could not create the topic: " + e.message); tSel.value = catTarget.place.topicOrig || ""; return; }
+      } catch (e) { window.alert("Could not create the topic: " + e.message); tSel.value = hubId === catTarget.place.hubOrig ? (catTarget.place.topicOrig || "") : ""; return; }
     }
     document.getElementById('cat_p_niche').innerHTML = catNicheOptions(hubId, tSel.value, "");
     fillCatCluster(hubId, tSel.value);
@@ -1690,13 +1736,23 @@ function appendRunPlacement(row) {
     var o = document.createElement('option'); o.value = name; o.textContent = name;
     cSel.appendChild(o); cSel.value = name;
   });
+  var hSel = document.getElementById('cat_p_hub');
+  hSel.addEventListener('change', function () {
+    hubId = hSel.value;
+    catTarget.place.hubId = hubId;
+    catTarget.place.clusterOrig = "";
+    tSel.innerHTML = catTopicOptions(hubId, "");
+    nSel.innerHTML = catNicheOptions(hubId, "", "");
+    document.getElementById('catErr').textContent = "";
+    fillCatCluster(hubId, "");
+  });
   fillCatCluster(hubId, curTopic);
 }
 
 function fillCatCluster(hubId, topicId) {
   kwClustersForHub(hubId).then(function (rows) {
     var sel = document.getElementById('cat_p_cluster');
-    if (!sel || !catTarget || !catTarget.place) return;
+    if (!sel || !catTarget || !catTarget.place || catTarget.place.hubId !== hubId) return;
     var tName = topicId && topicRows[topicId] ? topicRows[topicId].name : "";
     var cur = "";
     rows.forEach(function (r) { if (tName && r.topics.indexOf(tName) >= 0) cur = r.name; });
@@ -1725,24 +1781,57 @@ async function saveCategoryModal() {
   CAT_FIELD_SPECS[target.kind].forEach(function (f) {
     fields[f.prop] = document.getElementById('cat_f_' + f.k).value;
   });
-  var nicheSel = target.kind === "run" ? document.getElementById('cat_p_niche') : null;
-  if (nicheSel) fields["Niche"] = nicheSel.value ? [nicheSel.value] : [];
   if (!fields["Name"].trim()) { err.textContent = "Name cannot be empty."; return; }
+  var hubSel = target.kind === "run" ? document.getElementById('cat_p_hub') : null;
+  var tpSel = target.kind === "run" ? document.getElementById('cat_p_topic') : null;
+  var nicheSel = target.kind === "run" ? document.getElementById('cat_p_niche') : null;
+  var clSel = target.kind === "run" ? document.getElementById('cat_p_cluster') : null;
+  var place = target.place || {};
+  var selHub = hubSel ? hubSel.value : "";
+  var selTopic = tpSel && tpSel.value !== "__new__" ? tpSel.value : "";
+  var selNiche = nicheSel && nicheSel.value !== "__new__" ? nicheSel.value : "";
+  var placementChanged = false;
+  if (target.kind === "run") {
+    if (!selHub) { err.textContent = "Pick a hub before saving."; return; }
+    if (selHub !== (place.hubOrig || "") && (!selTopic || !selNiche)) {
+      err.textContent = "Pick a topic and niche in " + (hubNames[selHub] || "the new hub") + " before saving — the run will not be moved without a home.";
+      return;
+    }
+    if (selTopic && topicRows[selTopic] && (topicRows[selTopic].hub || []).indexOf(selHub) < 0) { err.textContent = "That topic is not in the selected hub."; return; }
+    if (selNiche && nicheRows[selNiche] && ((nicheRows[selNiche].hub || []).indexOf(selHub) < 0 || (nicheRows[selNiche].topic || []).indexOf(selTopic) < 0)) { err.textContent = "That niche is not under the selected topic."; return; }
+    fields["Hub"] = [selHub];
+    fields["Niche"] = selNiche ? [selNiche] : [];
+    placementChanged = selHub !== (place.hubOrig || "") || selTopic !== (place.topicOrig || "") || selNiche !== (place.nicheOrig || "");
+  }
   var btn = document.getElementById('catSave');
   btn.disabled = true;
   try {
     await workerCall("updateCategory", { kind: target.kind, id: target.id, fields: fields }, pin);
-    var clSel = document.getElementById('cat_p_cluster'), tpSel = document.getElementById('cat_p_topic');
-    if (clSel && tpSel && tpSel.value && target.place && typeof kwMoveTopicInHub === "function") {
-      var tName = topicRows[tpSel.value] ? topicRows[tpSel.value].name : "";
-      var cVal = clSel.value === "__new__" ? (target.place.clusterOrig || "") : clSel.value;
-      if (tName && cVal !== (target.place.clusterOrig || "")) await kwMoveTopicInHub(target.place.hubId, tName, cVal);
+    var cVal = "";
+    if (clSel && selTopic && typeof kwMoveTopicInHub === "function") {
+      var tName = topicRows[selTopic] ? topicRows[selTopic].name : "";
+      cVal = clSel.value === "__new__" ? (place.clusterOrig || "") : clSel.value;
+      if (tName && cVal !== (place.clusterOrig || "")) await kwMoveTopicInHub(selHub, tName, cVal);
+    }
+    if (target.kind === "run" && placementChanged) {
+      var moved = await cascadeRunPosts(target.id, selHub, selTopic, selNiche, pin, function (msg) { err.textContent = msg; });
+      if (moved.failed.length) {
+        btn.disabled = false;
+        err.textContent = "Run moved, but " + moved.failed.length + " of " + moved.total + " posts did not move: " + moved.failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ") + ". Save again to retry.";
+        kwRunsCache = null; kwTopicsCache = null;
+        return;
+      }
+      clearRunCheckerTopics(target.id);
+      if (typeof kwInited !== "undefined" && kwInited) await kwSaveState();
+      openCheckerPlacement(selHub, selTopic && topicRows[selTopic] ? topicRows[selTopic].name : "", cVal);
     }
     btn.disabled = false;
     closeCategoryModal();
-    await loadAll(); // a rename ripples across headers and pickers — refresh everything
+    kwRunsCache = null;
+    kwTopicsCache = null;
+    await loadAll(); // a rename or move ripples across headers and pickers — refresh everything
     render();
-    if (typeof kwLoad === "function" && typeof kwHubId !== "undefined" && kwHubId) { kwRunsCache = null; kwLoad(kwHubId); }
+    if (typeof kwLoad === "function" && typeof kwHubId !== "undefined" && (kwInited || kwHubId)) await kwLoad(selHub || kwHubId);
     if (todoTabLoaded) renderToDoTab();
   } catch (e) {
     btn.disabled = false;
@@ -5299,7 +5388,7 @@ function kwHubRowsHtml() {
     var posts = sortedPosts(kwRunPosts[rn.id] || [], c);
     var rOpen = !!kwOpenRuns[rn.id];
     var rkws = kwRunKw[rn.id] || [];
-    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in this hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
+    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in any hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
       + '<td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(kwRunType(rn.id)) + '</td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(rkws.length) || ' ') + '</span></td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0">' + kwSearches(runSearches(rn.id)) + '</td>'
@@ -5581,7 +5670,9 @@ function kwBindChecker(wrap) {
       e.preventDefault();
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (d.kind !== 'run' || d.hubId !== sp.getAttribute('data-kwhub')) return; // never move a run across hubs
+        if (d.kind !== 'run') return; // runs may move to a topic in any hub
+        var sourceHubId = d.hubId || "";
+        var targetHubId = sp.getAttribute('data-kwhub');
         hubOf(sp);
         var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
         kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(kwHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
@@ -5607,13 +5698,22 @@ function kwBindChecker(wrap) {
           if (!ans) return;
           pick = niches[parseInt(ans, 10) - 1] || niches[0];
         }
-        await workerCallWithPin("updateCategory", { kind: "run", id: d.id, fields: { "Niche": [pick.id] } });
-        var st2 = kwHubState(kwHubId);
-        delete st2.runTopics[d.id];
+        var note = document.getElementById('kwNote');
+        var runName = runNames[d.id] || "Run";
+        if (note) note.textContent = "Moving " + runName + " to " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…";
+        await workerCallWithPin("updateCategory", { kind: "run", id: d.id, fields: { "Hub": [targetHubId], "Niche": [pick.id] } });
+        var moved = await cascadeRunPosts(d.id, targetHubId, topicId, pick.id, gatePin(), function (msg) { if (note) note.textContent = msg; });
+        clearRunCheckerTopics(d.id);
         kwRunsCache = null;
-        kwOpenTopics[topicName] = true;
+        kwTopicsCache = null;
+        openCheckerPlacement(targetHubId, topicName, kwTopicCluster[topicName] || "");
         await kwSaveState();
-        kwLoad(kwHubId);
+        await loadAll();
+        await kwLoad(targetHubId);
+        if (note) note.textContent = moved.failed.length
+          ? runName + " moved, but " + moved.failed.length + " of " + moved.total + " posts did not move: " + moved.failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ")
+          : runName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + moved.done + " post" + (moved.done === 1 ? "" : "s") + ").";
+        if (moved.failed.length) alert(note ? note.textContent : "Some posts did not move.");
       } catch (err) { alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')'); }
     });
   });
