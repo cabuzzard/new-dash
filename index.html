@@ -71,6 +71,14 @@
      Chrome shows the whole selected cluster/table as the drag ghost. */
   #kwWrap table { user-select: none; -webkit-user-select: none; }
   #kwWrap textarea, #kwWrap input[type="text"] { user-select: text; -webkit-user-select: text; }
+  /* One checker control bar at the top of the table, never inside a hub. */
+  #kwTopControls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
+  #kwTopControls select, #kwTopControls textarea {
+    font-family: inherit; font-size: 14px; padding: 8px 10px;
+    background: #1a211c; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
+  }
+  #kwTopControls textarea { user-select: text; -webkit-user-select: text; }
+  #kwTopControls label { font-size: 14px; color: #b9c4bb; }
   .kw-drag { cursor: grab; color: #8a978d; margin-right: 4px; user-select: none; -webkit-user-select: none; }
   .kw-drag:active { cursor: grabbing; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
@@ -458,6 +466,7 @@
     <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <div id="kwTopControls"></div>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Loading hubs…</p></div>
     </div>
   </div>
@@ -4297,7 +4306,7 @@ var kwState = {}, kwHubId = "", kwRows = [], kwTopicsCache = null, kwSort = { ke
 // below are the ACTIVE hub's context; kwHubData holds one snapshot per
 // hub and kwSetHub swaps them, so same names in different hubs (Trending,
 // data search, research, main) never share rows, open state, or maps.
-var kwHubData = {}, kwOpenHubs = {}, kwIdeaDrafts = {}, kwInited = false, kwLoadSeq = 0, kwLoadChain = Promise.resolve();
+var kwHubData = {}, kwOpenHubs = {}, kwIdeaDrafts = {}, kwTargetHubId = "", kwInited = false, kwLoadSeq = 0, kwLoadChain = Promise.resolve();
 var kwByT = {}, kwHubTotals = { runs: 0, posts: 0 }, kwUnplacedRuns = [], kwNoRunPosts = [], kwMainCount = 0, kwOpenUnplaced = false;
 function kwNum(v) { return v ? String(v) : ""; } // zeros blank, at every level
 function kwSearches(v) { return v ? "~" + v.toLocaleString("en-US") : ""; }
@@ -5221,7 +5230,7 @@ function kwSyncSelChecks(wrap) {
   });
 }
 // One hub's rows: the collapse header (true hub totals, visible while
-// collapsed), then, when open, its controls and the existing
+// collapsed), then, when open, the existing
 // Cluster -> Topic -> Runs -> Posts drill-down plus an Unplaced section
 // for runs under no topic and posts with no run, so the header counts
 // reconcile. The caller sets this hub's context first (kwSetHub); every
@@ -5316,14 +5325,6 @@ function kwHubRowsHtml() {
     + '<td style="text-align:right; padding:7px 10px 7px 0"><strong>' + kwNum(kwHubTotals.runs) + '</strong></td>'
     + '<td style="text-align:right; padding:7px 0"><strong>' + kwNum(kwHubTotals.posts) + '</strong></td><td></td><td></td></tr>';
   if (!hubOpen) return html;
-  html += '<tr><td colspan="9" style="padding:6px 0 8px 16px">'
-    + '<button data-kwaddcluster="1"' + H + ' class="ghost" type="button">Add cluster</button> '
-    + '<button data-kwaddtopic="1"' + H + ' class="ghost" type="button">Add topic</button> '
-    + '<button data-kwnewpost="1"' + H + ' type="button">New post</button> '
-    + '<span class="live-note" style="margin:0 6px 0 14px">New keyword run in ' + esc(hubNames[hubId] || 'this hub') + ':</span>'
-    + '<textarea data-kwideas="' + esc(hubId) + '"' + H + ' rows="2" style="width:min(340px,100%); vertical-align:middle" placeholder="One keyword idea per line">' + esc(kwIdeaDrafts[hubId] || '') + '</textarea> '
-    + '<button data-kwrunideas="1"' + H + ' class="ghost" type="button">Run keyword run</button>'
-    + '</td></tr>';
   sections.forEach(function (c) {
     var list = kwSortedWithin(byC[c] || [], function (e) {
       return { name: e.t.toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: kwTopicType(e.t).toLowerCase(), keywords: e.rows.length, searches: e.tot, runs: kwRunCounts[e.t] || 0, posts: topicPosts(e.t), todo: 0, brief: 0 };
@@ -5366,9 +5367,58 @@ function kwHubRowsHtml() {
   }
   return html;
 }
+function kwLoadedHubIds() {
+  return kwHubIds().filter(function (id) { return kwHubData[id] || id === kwHubId; });
+}
+// The one checker control form, at the top of the table above every hub
+// header (Evan, Dec 9 2026: it was opening inside the hub dropdowns).
+// The table still shows all hub collapse headers; the select here is only
+// the target these hub-scoped actions write to. Clicking a hub header
+// retargets it, each hub keeps its own seed draft, and a collapsed target
+// works the same as an open one.
+function kwRenderTopControls(ids) {
+  var bar = document.getElementById('kwTopControls');
+  if (!bar) return;
+  ids = ids && ids.length ? ids : kwLoadedHubIds();
+  if (!ids.length) { bar.innerHTML = ''; return; }
+  if (ids.indexOf(kwTargetHubId) < 0) kwTargetHubId = ids.indexOf(kwHubId) >= 0 ? kwHubId : ids[0];
+  var target = kwTargetHubId;
+  // Keep whatever is in the seed box for its own hub before re-rendering.
+  var old = bar.querySelector ? bar.querySelector('[data-kwideas]') : null;
+  if (old) kwIdeaDrafts[old.getAttribute('data-kwideas')] = old.value;
+  bar.innerHTML = '<label for="kwTargetHub">Hub</label>'
+    + '<select id="kwTargetHub" title="Hub these controls act on">'
+    + ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === target ? ' selected' : '') + '>' + esc(hubNames[id] || id) + '</option>'; }).join('')
+    + '</select>'
+    + '<button id="kwTopAddCluster" class="ghost" type="button">Add cluster</button>'
+    + '<button id="kwTopAddTopic" class="ghost" type="button">Add topic</button>'
+    + '<button id="kwTopNewPost" type="button">New post</button>'
+    + '<span class="live-note" style="margin:0 0 0 6px">New keyword run in ' + esc(hubNames[target] || 'this hub') + ':</span>'
+    + '<textarea id="kwTopIdeas" data-kwideas="' + esc(target) + '" data-kwhub="' + esc(target) + '" rows="2" style="width:min(340px,100%); vertical-align:middle" placeholder="One keyword idea per line">' + esc(kwIdeaDrafts[target] || '') + '</textarea>'
+    + '<button id="kwTopRunIdeas" class="ghost" type="button">Run keyword run</button>';
+  bar.ondragstart = function (e) { e.preventDefault(); }; // controls never start a drag
+  var sel = bar.querySelector('#kwTargetHub');
+  if (sel) sel.addEventListener('change', function () {
+    var ta = bar.querySelector('[data-kwideas]');
+    if (ta) kwIdeaDrafts[ta.getAttribute('data-kwideas')] = ta.value;
+    kwTargetHubId = sel.value;
+    kwSetHub(kwTargetHubId);
+    kwRenderTopControls(ids);
+  });
+  var ideas = bar.querySelector('#kwTopIdeas');
+  if (ideas) ideas.addEventListener('input', function () { kwIdeaDrafts[target] = ideas.value; });
+  function topClick(id, fn) {
+    var b = bar.querySelector(id);
+    if (b) b.addEventListener('click', function (e) { e.stopPropagation(); return fn(kwTargetHubId); });
+  }
+  topClick('#kwTopAddCluster', kwAddCluster);
+  topClick('#kwTopAddTopic', kwAddTopic);
+  topClick('#kwTopNewPost', kwOpenNewPost);
+  topClick('#kwTopRunIdeas', kwRunIdeas);
+}
 function kwRender() {
   var wrap = document.getElementById('kwWrap');
-  var ids = kwHubIds().filter(function (id) { return kwHubData[id] || id === kwHubId; });
+  var ids = kwLoadedHubIds();
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
@@ -5380,6 +5430,7 @@ function kwRender() {
   kwBindChecker(wrap);
   kwSyncSelChecks(wrap);
   if (focus && kwHubData[focus]) kwSetHub(focus);
+  kwRenderTopControls(ids);
 }
 function kwBindChecker(wrap) {
   function hubOf(el) { var id = el.getAttribute('data-kwhub'); if (id) kwSetHub(id); return id; }
@@ -5437,14 +5488,7 @@ function kwBindChecker(wrap) {
     });
   });
   wrap.querySelectorAll('[data-kwhubhead]').forEach(function (h) {
-    h.addEventListener('click', function () { var id = hubOf(h); kwOpenHubs[id] = !kwOpenHubs[id]; kwRender(); });
-  });
-  wrap.querySelectorAll('[data-kwaddcluster]').forEach(function (b) { b.addEventListener('click', function () { return kwAddCluster(hubOf(b)); }); });
-  wrap.querySelectorAll('[data-kwaddtopic]').forEach(function (b) { b.addEventListener('click', function () { return kwAddTopic(hubOf(b)); }); });
-  wrap.querySelectorAll('[data-kwnewpost]').forEach(function (b) { b.addEventListener('click', function () { kwOpenNewPost(hubOf(b)); }); });
-  wrap.querySelectorAll('[data-kwrunideas]').forEach(function (b) { b.addEventListener('click', function () { return kwRunIdeas(hubOf(b)); }); });
-  wrap.querySelectorAll('[data-kwideas]').forEach(function (ta) {
-    ta.addEventListener('input', function () { kwIdeaDrafts[ta.getAttribute('data-kwideas')] = ta.value; });
+    h.addEventListener('click', function () { var id = hubOf(h); kwTargetHubId = id; kwOpenHubs[id] = !kwOpenHubs[id]; kwRender(); });
   });
   wrap.querySelectorAll('[data-kwunplaced]').forEach(function (h) {
     h.addEventListener('click', function () { hubOf(h); kwOpenUnplaced = !kwOpenUnplaced; kwRender(); });
