@@ -66,6 +66,13 @@
   .bulk-bar label { font-size: 14px; color: #b9c4bb; }
   .kw-sel { margin: 0 6px 0 0; vertical-align: middle; cursor: pointer; }
   .kw-sel:disabled { cursor: default; }
+  /* Checker rows drag by their handle only. Without this, grabbing row
+     text outside the handle starts a native text-selection drag, and
+     Chrome shows the whole selected cluster/table as the drag ghost. */
+  #kwWrap table { user-select: none; -webkit-user-select: none; }
+  #kwWrap textarea, #kwWrap input[type="text"] { user-select: text; -webkit-user-select: text; }
+  .kw-drag { cursor: grab; color: #8a978d; margin-right: 4px; user-select: none; -webkit-user-select: none; }
+  .kw-drag:active { cursor: grabbing; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -447,7 +454,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Loading hubs…</p></div>
@@ -5228,7 +5235,7 @@ function kwHubRowsHtml() {
     var posts = sortedPosts(kwRunPosts[rn.id] || [], c);
     var rOpen = !!kwOpenRuns[rn.id];
     var rkws = kwRunKw[rn.id] || [];
-    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
+    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in this hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
       + '<td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(kwRunType(rn.id)) + '</td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(rkws.length) || ' ') + '</span></td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0">' + kwSearches(runSearches(rn.id)) + '</td>'
@@ -5276,7 +5283,7 @@ function kwHubRowsHtml() {
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
-      html += '<tr><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(topicPostList(e.t), hubId) + '<span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
+      html += '<tr><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(topicPostList(e.t), hubId) + '<span class="kw-drag" draggable="true" data-kwdragtopic="' + esc(e.t) + '"' + H + ' title="Drag this topic onto a cluster in this hub">⠿</span><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
         + '<td></td><td style="padding:2px 10px 2px 0; color:#b9c4bb">' + esc(kwTopicType(e.t)) + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(e.rows.length) || ' ') + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwSearches(e.tot) + '</td>'
@@ -5321,6 +5328,28 @@ function kwRender() {
 }
 function kwBindChecker(wrap) {
   function hubOf(el) { var id = el.getAttribute('data-kwhub'); if (id) kwSetHub(id); return id; }
+  // One topic or one run per drag, by its handle only: clear any text
+  // selection, send the exact payload, and use a small label as the drag
+  // image so Chrome never shows the cluster or table as the ghost.
+  function kwDragStart(e, payload, label) {
+    e.stopPropagation();
+    try { var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (err) {}
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', JSON.stringify(payload));
+    try {
+      var ghost = document.createElement('div');
+      ghost.textContent = label;
+      ghost.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;padding:4px 10px;background:#232a25;color:#e8ece9;border:1px solid #2fae5f;border-radius:6px;font-size:13px;white-space:nowrap;pointer-events:none';
+      document.body.appendChild(ghost);
+      e.dataTransfer.setDragImage(ghost, 10, 10);
+      setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 0);
+    } catch (err) {}
+  }
+  var kwTable = wrap.querySelector ? wrap.querySelector('table') : null;
+  if (kwTable) kwTable.addEventListener('dragstart', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('[data-kwdragrun],[data-kwdragtopic]')) e.preventDefault();
+  });
   wrap.querySelectorAll('th[data-kwsort]').forEach(function (th) {
     th.style.cursor = 'pointer';
     th.title = 'Click to sort within headings; Ctrl+click adds a level; Alt+click removes one';
@@ -5431,21 +5460,24 @@ function kwBindChecker(wrap) {
   });
   wrap.querySelectorAll('[data-kweditrun]').forEach(function (sp) {
     sp.addEventListener('click', function () { hubOf(sp); openCategoryModal('run', sp.getAttribute('data-kweditrun')); });
-    sp.setAttribute('draggable', 'true');
-    sp.title = 'Edit this run — or drag it onto a topic in this hub';
-    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: sp.getAttribute('data-kweditrun'), hubId: sp.getAttribute('data-kwhub') })); });
   });
   wrap.querySelectorAll('[data-kwrun]').forEach(function (h) {
     h.addEventListener('click', function () { hubOf(h); var id = h.getAttribute('data-kwrun'); kwOpenRuns[id] = !kwOpenRuns[id]; kwRender(); });
-    h.setAttribute('draggable', 'true');
-    h.title = 'Drag onto a topic in this hub to move this run';
-    h.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: h.getAttribute('data-kwrun'), hubId: h.getAttribute('data-kwhub') })); });
+  });
+  wrap.querySelectorAll('[data-kwdragrun]').forEach(function (sp) {
+    sp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    sp.addEventListener('dragstart', function (e) {
+      kwDragStart(e, { kind: 'run', id: sp.getAttribute('data-kwdragrun'), hubId: sp.getAttribute('data-kwhub') }, sp.getAttribute('data-kwdragname') || 'Run');
+    });
+  });
+  wrap.querySelectorAll('[data-kwdragtopic]').forEach(function (sp) {
+    sp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    sp.addEventListener('dragstart', function (e) {
+      kwDragStart(e, { kind: 'topic', name: sp.getAttribute('data-kwdragtopic'), hubId: sp.getAttribute('data-kwhub') }, sp.getAttribute('data-kwdragtopic') || 'Topic');
+    });
   });
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (sp) {
-    sp.setAttribute('draggable', 'true');
-    sp.title = 'Drag onto a cluster in this hub to move this topic';
-    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'topic', name: sp.getAttribute('data-kwtopic'), hubId: sp.getAttribute('data-kwhub') })); });
-    sp.addEventListener('dragover', function (e) { e.preventDefault(); });
+    sp.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
     sp.addEventListener('drop', async function (e) {
       e.preventDefault();
       try {
@@ -5487,7 +5519,7 @@ function kwBindChecker(wrap) {
     });
   });
   wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
-    h.addEventListener('dragover', function (e) { e.preventDefault(); });
+    h.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
     h.addEventListener('drop', async function (e) {
       e.preventDefault();
       try {
