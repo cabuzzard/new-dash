@@ -349,6 +349,7 @@
     <div class="row">
       <button id="bulkApply">Apply to selected rows</button>
       <button id="bulkCopyPublish">Copy publish list</button>
+      <button id="bulkDelete" class="ghost" style="color:#e08a8a">Bulk delete</button>
       <button id="bulkClearSel" class="ghost">Clear selection</button>
       <span id="bulkStatus" class="live-note" style="margin:0"></span>
     </div>
@@ -2026,6 +2027,60 @@ async function applyBulk() {
   } else {
     statusEl.textContent = "Updated " + done + " of " + ids.length + " rows. Failed: " +
       failed.map(function (f) { return (rowNames[f.id] || f.id) + " (" + f.error + ")"; }).join("; ");
+    statusEl.className = "live-note err";
+  }
+  render();
+}
+
+// Bulk delete: the selected POSTS only (selection is post ids in both
+// tables), each archived to the Notion trash through the same PIN-gated
+// archiveCategory kind "post" as the post editor's Delete post. Runs,
+// topics, clusters and hubs are never touched. Confirm first, sequential
+// like Apply, failures stay selected, result holds visible.
+async function bulkDeletePosts() {
+  var statusEl = document.getElementById('bulkStatus');
+  var ids = Object.keys(selected);
+  if (!ids.length) { statusEl.textContent = "No posts selected."; statusEl.className = "live-note err"; return; }
+  var pin = gatePin();
+  if (!pin) {
+    statusEl.textContent = "No PIN on file — reload the page and enter your PIN at the gate.";
+    statusEl.className = "live-note err";
+    return;
+  }
+  var names = {};
+  allRows.forEach(function (r) { names[r.id] = r.name; });
+  ((typeof kwRunsCache !== "undefined" && kwRunsCache && kwRunsCache.content) || []).forEach(function (r) { if (!names[r.id]) names[r.id] = r.name; });
+  function nameOf(id) { return names[id] || rowNames[id] || id; }
+  var shown = ids.slice(0, 10).map(nameOf);
+  var list = shown.map(function (n) { return "• " + n; }).join("\n")
+    + (ids.length > shown.length ? "\n… and " + (ids.length - shown.length) + " more" : "");
+  if (!window.confirm("Delete " + ids.length + " selected post" + (ids.length === 1 ? "" : "s") + "?\n\n" + list + "\n\nPosts only — runs, topics and clusters stay. They go to the Notion trash (recoverable).")) return;
+  var controls = ['bulkApply', 'bulkDelete', 'bulkCopyPublish', 'bulkClearSel', 'bulkField'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  controls.forEach(function (c) { c.disabled = true; });
+  var done = 0, failed = [];
+  try {
+    for (var j = 0; j < ids.length; j++) {
+      statusEl.textContent = "Deleting " + (j + 1) + " of " + ids.length + "…";
+      statusEl.className = "live-note";
+      try {
+        await workerCall("archiveCategory", { kind: "post", id: ids[j] }, pin);
+        done++;
+        delete selected[ids[j]];
+      } catch (e) {
+        failed.push({ id: ids[j], error: e.message });
+      }
+    }
+    await refreshAfterDelete(typeof kwHubId !== "undefined" ? kwHubId : "");
+  } finally {
+    controls.forEach(function (c) { c.disabled = false; });
+  }
+  bulkResultHold = true; // result stays readable even when all posts deleted
+  if (!failed.length) {
+    statusEl.textContent = "Deleted " + done + " post" + (done === 1 ? "" : "s") + " — in the Notion trash, recoverable.";
+    statusEl.className = "live-note";
+  } else {
+    statusEl.textContent = "Deleted " + done + " of " + ids.length + " posts. Failed: " +
+      failed.map(function (f) { return nameOf(f.id) + " (" + f.error + ")"; }).join("; ");
     statusEl.className = "live-note err";
   }
   render();
@@ -5870,6 +5925,7 @@ document.getElementById('bulkClear').addEventListener('change', function () {
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = dis; });
 });
 document.getElementById('bulkApply').addEventListener('click', applyBulk);
+document.getElementById('bulkDelete').addEventListener('click', bulkDeletePosts);
 document.getElementById('bulkCopyPublish').addEventListener('click', copyPublishList);
 document.getElementById('bulkClearSel').addEventListener('click', function () {
   selected = {};
