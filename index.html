@@ -82,6 +82,7 @@
   #kwWrap tr[data-kwhead] { cursor: pointer; }
   .kw-drag { cursor: grab; color: #8a978d; margin-right: 4px; user-select: none; -webkit-user-select: none; }
   .kw-drag:active { cursor: grabbing; }
+  #kwWrap tr.kw-drop-target { outline: 2px dashed #2fae5f; outline-offset: -2px; background: #1d2a1f; }
   .kw-plus { margin-left: 6px; padding: 0 6px; min-width: 22px; height: 20px; line-height: 18px; border-radius: 6px; font-size: 14px; vertical-align: middle; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
@@ -529,7 +530,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -4882,10 +4883,10 @@ function kwHubState(hubId) {
   if (!st.runTopics || typeof st.runTopics !== "object") st.runTopics = {};
   return st;
 }
-async function kwSaveState() {
+async function kwSaveState(strict) {
   var note = document.getElementById('kwNote');
   try { await workerCallWithPin("saveKwRecommender", { state: kwState }); if (note) note.textContent = "Saved."; }
-  catch (e) { if (note) note.textContent = "Save failed: " + e.message; }
+  catch (e) { if (note) note.textContent = "Save failed: " + e.message; if (strict) throw e; }
 }
 async function kwAddCluster(hubId) {
   if (hubId) kwSetHub(hubId);
@@ -5246,27 +5247,53 @@ async function kwRemoveTopic(name) {
   kwLoad(kwHubId);
 }
 
+// Every checker drag is a database write (Evan, Dec 10 2026), and a move
+// overwrites hierarchy as needed to erase conflict. For a topic that means:
+// the topic gets a Topics DB record if it only lived in checker state, the
+// Clusters DB is authority (the topic is removed from EVERY other cluster
+// row, duplicates included, and added to the target), and the old KV state
+// (topicClusters + oldTopics) is overwritten to match so it can never
+// resurrect the old arrangement. No downstream record carries a cluster
+// relation, so there is nothing below the topic to cascade. Failures are
+// named per cluster, never silent.
 async function kwMoveTopicInHub(hubId, topic, cluster) {
+  var known = ((kwTopicsCache && kwTopicsCache.topics) || []).concat(Object.keys(topicRows).map(function (id) { return topicRows[id]; }))
+    .some(function (tp) { return tp.name === topic && (tp.hub || []).indexOf(hubId) >= 0; });
+  if (!known) {
+    var tc = await workerCallWithPin("createTopic", { name: topic, hubId: hubId });
+    topicRows[tc.id] = { id: tc.id, name: tc.name || topic, hub: [hubId], keywords: "", audience: "", todo: "" };
+    topicNames[tc.id] = tc.name || topic;
+    if (kwTopicsCache && !kwTopicsCache.topics.some(function (tp) { return tp.id === tc.id; })) kwTopicsCache.topics.push(topicRows[tc.id]);
+  }
   var rows = await kwClustersForHub(hubId);
   if (!rows.length) rows = await kwSeedClustersDbFor(hubId);
-  var cur = "";
-  rows.forEach(function (r) { if (r.topics.indexOf(topic) >= 0) cur = r.name; });
-  if (cur === cluster) return;
-  var jobs = [];
-  rows.forEach(function (r) {
-    var has = r.topics.indexOf(topic) >= 0;
-    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: kwJoinClusterTopics(r.topics.filter(function (t) { return t !== topic; })) }));
-    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: kwJoinClusterTopics(r.topics.concat([topic])) }));
-  });
-  if (cluster && !rows.some(function (r) { return r.name === cluster; })) {
-    jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: cluster, topics: kwJoinClusterTopics([topic]) }));
+  var failed = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var want = r.name === cluster
+      ? (r.topics.indexOf(topic) >= 0 ? r.topics : r.topics.concat([topic]))
+      : r.topics.filter(function (t) { return t !== topic; });
+    if (want.length === r.topics.length && want.every(function (t, j) { return t === r.topics[j]; })) continue;
+    try { await workerCallWithPin("saveCluster", r.id ? { id: r.id, name: r.name, topics: kwJoinClusterTopics(want) } : { hubId: hubId, name: r.name, topics: kwJoinClusterTopics(want) }); }
+    catch (e) { failed.push(r.name + " (" + e.message + ")"); }
   }
-  await Promise.all(jobs);
+  if (cluster && !rows.some(function (r) { return r.name === cluster; })) {
+    try { await workerCallWithPin("saveCluster", { hubId: hubId, name: cluster, topics: kwJoinClusterTopics([topic]) }); }
+    catch (e) { failed.push(cluster + " (" + e.message + ")"); }
+  }
   delete kwClusterCache[hubId];
   var fresh = await kwClustersForHub(hubId);
   if (hubId === kwHubId) { kwClusterRows = fresh; kwBuildClusterMap(); }
+  if (failed.length) throw new Error("cluster rows that did not save: " + failed.join("; "));
+  var st = kwHubState(hubId);
+  st.topicClusters[topic] = cluster;
+  (st.oldTopics || []).forEach(function (ot) { if (ot.topic === topic) ot.cluster = cluster; });
+  if (cluster) {
+    if (st.clusterList.indexOf(cluster) < 0) st.clusterList.push(cluster);
+    st.removedClusters = st.removedClusters.filter(function (c) { return c !== cluster; });
+  }
+  await kwSaveState(true);
 }
-
 async function kwMoveTopicDb(topic, cluster) {
   await kwMoveTopicInHub(kwHubId, topic, cluster);
   kwLoad(kwHubId);
@@ -5940,6 +5967,7 @@ function kwHubRowsHtml() {
     var open = !!kwOpenNiches[g.key]; // niches default collapsed, like every other level
     var tot = g.runs.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
     var h = '<tr data-kwhead="niche" data-kwheadkey="' + esc(g.key) + '"' + H + '><td style="padding:2px 10px 2px 48px">' + kwHeadingSelBox(posts, hubId)
+      + (g.id ? '<span class="kw-drag" draggable="true" data-kwdragniche="' + esc(g.id) + '" data-kwdragname="' + esc(g.name) + '" data-kwdragtopicname="' + esc(t) + '"' + H + ' title="Drag this niche onto a topic in any hub">⠿</span>' : '')
       + '<span data-kwnichehead="' + esc(g.key) + '"' + H + ' style="cursor:pointer">' + (open ? '▾' : '▸') + '</span> '
       + (g.id ? '<span data-kweditniche="' + esc(g.id) + '"' + H + ' title="Edit this niche" style="cursor:pointer; text-decoration:underline dotted"><strong>' + esc(g.name) + '</strong></span>'
               : '<strong style="color:#8a978d">No niche</strong>')
@@ -6073,13 +6101,72 @@ function kwRender() {
   if (focus && kwHubData[focus]) kwSetHub(focus);
   kwRenderTopControls(ids);
 }
+
+// A niche dropped on a topic is a real database move, like a run drop:
+// the niche takes the target Hub + Topic together, its runs take the
+// target Hub when it changed, and every post in those runs takes
+// Hub/Topic/Niche — placement only, never content (cascadeRunPosts does
+// a fresh getContent read, so collapsed/hidden posts move too). A topic
+// that only exists in checker state is created in the database first,
+// the same route a run drop uses. Dropping a niche on its own topic
+// writes nothing. Partial failures are named, never silent.
+async function kwMoveNicheToTopic(d, targetHubId, topicName) {
+  if (d.hubId === targetHubId && d.topicName === topicName) return; // its own topic: no writes
+  var topicId = null;
+  kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(targetHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
+  var niche = kwTopicsCache.niches.filter(function (n) { return n.id === d.id; })[0] || nicheRows[d.id] || null;
+  if (topicId && niche && (niche.topic || []).indexOf(topicId) >= 0) return; // already under that topic: no writes
+  var clusterName = kwTopicCluster[topicName] || "";
+  var nicheName = d.name || (niche && niche.name) || nicheNames[d.id] || "Niche";
+  var runs = ((await workerCall("getRuns", {})).runs || []).filter(function (r) { return (r.niche || []).indexOf(d.id) >= 0; });
+  if (!topicId) {
+    var tc = await workerCallWithPin("createTopic", { name: topicName, hubId: targetHubId });
+    topicId = tc.id;
+    topicRows[topicId] = { id: topicId, name: tc.name || topicName, hub: [targetHubId], keywords: "", audience: "", todo: "" };
+    topicNames[topicId] = tc.name || topicName;
+    kwTopicsCache.topics.push(topicRows[topicId]);
+  }
+  var note = document.getElementById('kwNote');
+  if (note) note.textContent = "Moving " + nicheName + " to " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…";
+  await workerCallWithPin("updateCategory", { kind: "niche", id: d.id, fields: { "Hub": [targetHubId], "Topic": [topicId] } });
+  var failed = [], total = 0, done = 0;
+  for (var i = 0; i < runs.length; i++) {
+    var run = runs[i];
+    if ((run.hub || []).indexOf(targetHubId) < 0) {
+      try { await workerCallWithPin("updateCategory", { kind: "run", id: run.id, fields: { "Hub": [targetHubId] } }); }
+      catch (e) { failed.push({ name: "run " + (run.name || run.id), error: e.message }); }
+    }
+    try {
+      var moved = await cascadeRunPosts(run.id, targetHubId, topicId, d.id, gatePin(), function (msg) { if (note) note.textContent = msg; });
+      total += moved.total; done += moved.done;
+      moved.failed.forEach(function (f) { failed.push({ name: f.name, error: f.error }); });
+    } catch (e) { failed.push({ name: "posts in " + (run.name || run.id), error: e.message }); }
+    clearRunCheckerTopics(run.id);
+  }
+  kwRunsCache = null;
+  kwTopicsCache = null;
+  openCheckerPlacement(targetHubId, topicName, clusterName);
+  kwOpenClusters[clusterName] = true; // No cluster ("") too
+  kwOpenNiches[d.id] = true;
+  kwSaveContext();
+  await kwSaveState(true);
+  await loadAll();
+  await kwLoad(targetHubId);
+  var msg = failed.length
+    ? nicheName + " moved, but " + failed.length + " did not move: " + failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ")
+    : nicheName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + runs.length + " run" + (runs.length === 1 ? "" : "s") + ", " + done + " post" + (done === 1 ? "" : "s") + ").";
+  if (note) note.textContent = msg;
+  if (failed.length) alert(msg);
+}
 function kwBindChecker(wrap) {
   function hubOf(el) { var id = el.getAttribute('data-kwhub'); if (id) kwSetHub(id); return id; }
-  // One topic or one run per drag, by its handle only: clear any text
+  var kwDragKind = null; // what is being dragged, so only real targets highlight
+  // One topic, niche or run per drag, by its handle only: clear any text
   // selection, send the exact payload, and use a small label as the drag
   // image so Chrome never shows the cluster or table as the ghost.
   function kwDragStart(e, payload, label) {
     e.stopPropagation();
+    kwDragKind = payload.kind;
     try { var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (err) {}
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', JSON.stringify(payload));
@@ -6095,7 +6182,11 @@ function kwBindChecker(wrap) {
   var kwTable = wrap.querySelector ? wrap.querySelector('table') : null;
   if (kwTable) kwTable.addEventListener('dragstart', function (e) {
     var t = e.target;
-    if (!t || !t.closest || !t.closest('[data-kwdragrun],[data-kwdragtopic]')) e.preventDefault();
+    if (!t || !t.closest || !t.closest('[data-kwdragrun],[data-kwdragniche],[data-kwdragtopic]')) e.preventDefault();
+  });
+  if (kwTable) kwTable.addEventListener('dragend', function () {
+    kwDragKind = null;
+    wrap.querySelectorAll('.kw-drop-target').forEach(function (r) { r.classList.remove('kw-drop-target'); });
   });
   wrap.querySelectorAll('th[data-kwsort]').forEach(function (th) {
     th.style.cursor = 'pointer';
@@ -6243,23 +6334,36 @@ function kwBindChecker(wrap) {
       kwDragStart(e, { kind: 'run', id: sp.getAttribute('data-kwdragrun'), hubId: sp.getAttribute('data-kwhub') }, sp.getAttribute('data-kwdragname') || 'Run');
     });
   });
+  wrap.querySelectorAll('[data-kwdragniche]').forEach(function (sp) {
+    sp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    sp.addEventListener('dragstart', function (e) {
+      kwDragStart(e, { kind: 'niche', id: sp.getAttribute('data-kwdragniche'), name: sp.getAttribute('data-kwdragname') || '', topicName: sp.getAttribute('data-kwdragtopicname') || '', hubId: sp.getAttribute('data-kwhub') }, sp.getAttribute('data-kwdragname') || 'Niche');
+    });
+  });
   wrap.querySelectorAll('[data-kwdragtopic]').forEach(function (sp) {
     sp.addEventListener('click', function (ev) { ev.stopPropagation(); });
     sp.addEventListener('dragstart', function (e) {
       kwDragStart(e, { kind: 'topic', name: sp.getAttribute('data-kwdragtopic'), hubId: sp.getAttribute('data-kwhub') }, sp.getAttribute('data-kwdragtopic') || 'Topic');
     });
   });
-  wrap.querySelectorAll('[data-kwtopic]').forEach(function (sp) {
-    sp.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+  wrap.querySelectorAll('tr[data-kwhead="topic"]').forEach(function (sp) {
+    sp.addEventListener('dragover', function (e) {
+      if (kwDragKind !== 'run' && kwDragKind !== 'niche') return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'; sp.classList.add('kw-drop-target');
+    });
+    sp.addEventListener('dragleave', function () { sp.classList.remove('kw-drop-target'); });
     sp.addEventListener('drop', async function (e) {
       e.preventDefault();
+      sp.classList.remove('kw-drop-target');
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (d.kind !== 'run') return; // runs may move to a topic in any hub
+        if (d.kind !== 'run' && d.kind !== 'niche') return; // runs and niches may move to a topic in any hub
         var sourceHubId = d.hubId || "";
         var targetHubId = sp.getAttribute('data-kwhub');
         hubOf(sp);
-        var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
+        var topicName = sp.getAttribute('data-kwheadkey');
+        if (d.kind === 'niche') { await kwMoveNicheToTopic(d, targetHubId, topicName); return; }
+        var topicId = null;
         kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(kwHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
         var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
         if (!topicId) {
@@ -6286,34 +6390,51 @@ function kwBindChecker(wrap) {
         var note = document.getElementById('kwNote');
         var runName = runNames[d.id] || "Run";
         if (note) note.textContent = "Moving " + runName + " to " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…";
+        // Upstream wins: the picked niche itself takes the target Hub + Topic,
+        // so a stale niche hub can never conflict with where the run landed.
+        await workerCallWithPin("updateCategory", { kind: "niche", id: pick.id, fields: { "Hub": [targetHubId], "Topic": [topicId] } });
         await workerCallWithPin("updateCategory", { kind: "run", id: d.id, fields: { "Hub": [targetHubId], "Niche": [pick.id] } });
         var moved = await cascadeRunPosts(d.id, targetHubId, topicId, pick.id, gatePin(), function (msg) { if (note) note.textContent = msg; });
         clearRunCheckerTopics(d.id);
         kwRunsCache = null;
         kwTopicsCache = null;
         openCheckerPlacement(targetHubId, topicName, kwTopicCluster[topicName] || "");
-        await kwSaveState();
+        await kwSaveState(true);
         await loadAll();
         await kwLoad(targetHubId);
         if (note) note.textContent = moved.failed.length
           ? runName + " moved, but " + moved.failed.length + " of " + moved.total + " posts did not move: " + moved.failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ")
           : runName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + moved.done + " post" + (moved.done === 1 ? "" : "s") + ").";
         if (moved.failed.length) alert(note ? note.textContent : "Some posts did not move.");
-      } catch (err) { alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')'); }
+      } catch (err) {
+        // Never show a move that did not save: drop caches and re-read the database.
+        kwRunsCache = null; kwTopicsCache = null; kwClusterCache = {};
+        try { await kwLoad(kwHubId); } catch (e2) {}
+        alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')');
+      }
     });
   });
-  wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
-    h.addEventListener('dragover', function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+  wrap.querySelectorAll('tr[data-kwhead="cluster"]').forEach(function (h) {
+    h.addEventListener('dragover', function (e) {
+      if (kwDragKind !== 'topic') return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'; h.classList.add('kw-drop-target');
+    });
+    h.addEventListener('dragleave', function () { h.classList.remove('kw-drop-target'); });
     h.addEventListener('drop', async function (e) {
       e.preventDefault();
+      h.classList.remove('kw-drop-target');
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
         if (d.kind !== 'topic' || d.hubId !== h.getAttribute('data-kwhub')) return; // never move a topic across hubs
         hubOf(h);
-        var c = h.getAttribute('data-kwchead');
+        var c = h.getAttribute('data-kwheadkey');
         kwOpenClusters[c] = true;
         await kwMoveTopicDb(d.name, c);
-      } catch (err) { alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')'); }
+      } catch (err) {
+        kwRunsCache = null; kwTopicsCache = null; kwClusterCache = {};
+        try { await kwLoad(kwHubId); } catch (e2) {}
+        alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')');
+      }
     });
   });
 }
