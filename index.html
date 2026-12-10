@@ -95,7 +95,11 @@
     align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px;
   }
   .modal-overlay.open { display: flex; }
-  .modal { width: min(94vw, 640px); background: #1a211c; border: 1px solid #2a332d; border-radius: 12px; padding: 20px; }
+  .modal { width: min(94vw, 640px); background: #1a211c; border: 1px solid #2a332d; border-radius: 12px; padding: 20px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #43524a #141a15; }
+  .modal::-webkit-scrollbar, #kwModal > div::-webkit-scrollbar, #ckHubModal > div::-webkit-scrollbar, #ckTodoModal > div::-webkit-scrollbar { width: 10px; }
+  .modal::-webkit-scrollbar-track, #kwModal > div::-webkit-scrollbar-track, #ckHubModal > div::-webkit-scrollbar-track, #ckTodoModal > div::-webkit-scrollbar-track { background: #141a15; }
+  .modal::-webkit-scrollbar-thumb, #kwModal > div::-webkit-scrollbar-thumb, #ckHubModal > div::-webkit-scrollbar-thumb, #ckTodoModal > div::-webkit-scrollbar-thumb { background: #43524a; border-radius: 6px; }
+  #kwModal > div, #ckHubModal > div, #ckTodoModal > div { scrollbar-width: thin; scrollbar-color: #43524a #141a15; }
   .modal h2 { font-size: 20px; margin-bottom: 4px; }
   .modal .sub { font-size: 14px; color: #b9c4bb; margin-bottom: 16px; }
   .modal .field { margin-bottom: 12px; }
@@ -1544,18 +1548,18 @@ function catNicheOptions(hubId, topicId, cur) {
     .filter(function (n) { return (n.hub || []).indexOf(hubId) >= 0 && (n.topic || []).indexOf(topicId) >= 0; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); })
     .forEach(function (n) { o += '<option value="' + n.id + '"' + (n.id === cur ? ' selected' : '') + '>' + esc(n.name) + '</option>'; });
-  return o;
+  return o + '<option value="__new__">+ Add new…</option>';
 }
 
 function appendRunPlacement(row) {
   var hubId = (row.hub || [])[0] || "";
   var curNiche = (row.niche || [])[0] || "";
   var curTopic = curNiche && nicheRows[curNiche] ? (nicheRows[curNiche].topic || [])[0] || "" : "";
-  catTarget.place = { hubId: hubId };
+  catTarget.place = { hubId: hubId, topicOrig: curTopic };
   var topics = Object.keys(topicRows).map(function (k) { return topicRows[k]; })
     .filter(function (t) { return (t.hub || []).indexOf(hubId) >= 0 || t.id === curTopic; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
-  var tOpts = '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === curTopic ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('');
+  var tOpts = '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === curTopic ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '<option value="__new__">+ Add new…</option>';
   var clusterHtml = '<div class="field"><label for="cat_p_cluster">Cluster (of the topic)</label><select id="cat_p_cluster"><option value="">Loading…</option></select></div>';
   document.getElementById('catFields').innerHTML +=
     '<div class="field"><label for="cat_p_topic">Topic</label><select id="cat_p_topic">' + tOpts + '</select></div>'
@@ -1563,9 +1567,36 @@ function appendRunPlacement(row) {
     + clusterHtml
     + '<p class="sub">Topic, niche and cluster all save to the database — a run sits under a topic through its niche, and the topic\'s cluster lives in the Clusters database.</p>';
   var tSel = document.getElementById('cat_p_topic');
-  tSel.addEventListener('change', function () {
+  tSel.addEventListener('change', async function () {
+    if (tSel.value === "__new__") {
+      var nm = (window.prompt("Name the new topic:") || "").trim();
+      if (!nm) { tSel.value = catTarget.place.topicOrig || ""; return; }
+      try {
+        var res = await workerCallWithPin("createTopic", { name: nm, hubId: hubId });
+        topicRows[res.id] = { id: res.id, name: res.name || nm, hub: [hubId], keywords: "", audience: "", todo: "" };
+        topicNames[res.id] = res.name || nm;
+        var o = document.createElement('option'); o.value = res.id; o.textContent = res.name || nm;
+        tSel.appendChild(o); tSel.value = res.id;
+      } catch (e) { window.alert("Could not create the topic: " + e.message); tSel.value = catTarget.place.topicOrig || ""; return; }
+    }
     document.getElementById('cat_p_niche').innerHTML = catNicheOptions(hubId, tSel.value, "");
     fillCatCluster(hubId, tSel.value);
+  });
+  var nSel = document.getElementById('cat_p_niche');
+  nSel.addEventListener('change', async function () {
+    if (nSel.value !== "__new__") return;
+    var nm = (window.prompt("Name the new niche:") || "").trim();
+    if (!nm) { nSel.value = ""; return; }
+    try {
+      var body = { name: nm, hubId: hubId };
+      var tId = document.getElementById('cat_p_topic').value;
+      if (tId && tId !== "__new__") body.topicId = tId;
+      var res = await workerCallWithPin("createNiche", body);
+      nicheRows[res.id] = { id: res.id, name: res.name || nm, hub: [hubId], keywords: "", audience: "", topic: body.topicId ? [body.topicId] : [], todo: "" };
+      nicheNames[res.id] = res.name || nm;
+      var o = document.createElement('option'); o.value = res.id; o.textContent = res.name || nm;
+      nSel.appendChild(o); nSel.value = res.id;
+    } catch (e) { window.alert("Could not create the niche: " + e.message); nSel.value = ""; }
   });
   var cSel = document.getElementById('cat_p_cluster');
   cSel.addEventListener('change', function () {
