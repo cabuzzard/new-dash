@@ -414,18 +414,18 @@
 
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
-    <p class="lede">Which Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub. Drag an account by its ⠿ handle onto a hub — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. This table needs your PIN: email and phone are never an open read.</p>
+    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub. Drag an account by its ⠿ handle onto a hub — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. This table needs your PIN: email and phone are never an open read.</p>
     <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
     <div class="lg-add">
-      <select id="lgAddPlatform" aria-label="Platform"><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
-      <input id="lgAddName" type="text" placeholder="Name / handle / email / number" aria-label="Name or handle">
+      <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
+      <input id="lgAddName" type="text" placeholder="Domain / name / handle / email / number" aria-label="Name or handle">
       <input id="lgAddUrl" type="url" placeholder="URL (optional)" aria-label="URL (optional)">
       <select id="lgAddHub" aria-label="Hub"><option value="">Unassigned</option></select>
       <button id="lgAddBtn" type="button">+ Add</button>
     </div>
     <div id="loginsWrap" style="overflow-x:auto"></div>
     <style>
-      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:1240px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
+      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:1480px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
       #loginsTab .lg-table th, #loginsTab .lg-table td { border-bottom:1px solid #2a332d; padding:8px 9px; text-align:left; vertical-align:top; }
       #loginsTab .lg-table th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; white-space:nowrap; }
       #loginsTab .lg-hub { font-weight:600; white-space:nowrap; width:210px; }
@@ -3642,7 +3642,7 @@ function showDashTab(name) {
 
 
 // --- logins tab (social media account mapper) --------------------------------
-// One row per hub, Facebook / Instagram / Email / Phone / YouTube columns,
+// One row per hub, Domain / Facebook / Instagram / Email / Phone / YouTube columns,
 // and an Unassigned row in the same columns. Accounts are chips dragged by
 // their ⠿ handle only; an account can only land in its own platform's cell
 // (or that platform's pool). The add form creates a row through the
@@ -3655,7 +3655,7 @@ function showDashTab(name) {
 // never be dropped on a hub (the worker refuses it too). Primary accounts
 // sort first in a cell; Repurpose needed / Verify access show as tags.
 var lgHubs = [], lgLogins = [], lgDrag = null, lgSaving = false;
-var LG_PLATFORMS = ["Facebook", "Instagram", "Email", "Phone", "YouTube"];
+var LG_PLATFORMS = ["Domain", "Facebook", "Instagram", "Email", "Phone", "YouTube"];
 
 function lgStatus(msg, isErr) {
   var el = document.getElementById('loginsStatus');
@@ -3696,6 +3696,7 @@ function lgChipHtml(l) {
   else if (/\bSecondary\b/.test(n)) tags += '<span class="lg-tag">Secondary</span>';
   if (/Repurpose needed/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Repurpose needed</span>';
   if (/verify access/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Verify access</span>';
+  if (/^Candidate only/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Candidate</span>';
   var name = esc(l.name || l.handle || "(unnamed)");
   var href = /^https?:\/\//.test(l.url || "") ? l.url
     : (l.platform === "Email" && /^[^\s@]+@[^\s@]+$/.test(l.name || "") ? "mailto:" + l.name
@@ -3856,7 +3857,7 @@ async function lgAdd() {
   var nameEl = document.getElementById('lgAddName'), urlEl = document.getElementById('lgAddUrl');
   var name = nameEl.value.trim(), url = urlEl.value.trim();
   var hubId = document.getElementById('lgAddHub').value || "";
-  if (!name) { lgStatus("Type a name, handle, email, or number first — nothing was created.", true); nameEl.focus(); return; }
+  if (!name) { lgStatus("Type a domain, name, handle, email, or number first — nothing was created.", true); nameEl.focus(); return; }
   var btn = document.getElementById('lgAddBtn');
   lgSaving = true; if (btn) btn.disabled = true;
   lgStatus("Adding " + platform + " " + name + "…");
