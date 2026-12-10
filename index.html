@@ -4167,6 +4167,11 @@ function kwSplitList(str) {
   String(str || "").split(/[,\n;]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { var lk = k.toLowerCase(); if (!seen[lk]) { seen[lk] = 1; out.push(k); } });
   return out;
 }
+function kwSplitListExact(str) {
+  var out = [], seen = {};
+  String(str || "").split(/[,\n;]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } });
+  return out;
+}
 function kwCoreTokens(kws) {
   var stop = { "the": 1, "and": 1, "for": 1, "with": 1, "your": 1, "you": 1, "best": 1, "near": 1, "me": 1, "of": 1, "in": 1, "a": 1, "an": 1, "to": 1, "how": 1, "what": 1, "is": 1 };
   var freq = {};
@@ -4403,7 +4408,7 @@ async function kwClustersForHub(hubId) {
   var cd = await workerCall("getClusters", {});
   var byHub = {};
   (cd.clusters || []).forEach(function (c) {
-    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitList(c.topics || "") }); });
+    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitListExact(c.topics || "") }); });
   });
   Object.keys(byHub).forEach(function (h) { kwClusterCache[h] = byHub[h]; });
   if (!kwClusterCache[hubId]) kwClusterCache[hubId] = [];
