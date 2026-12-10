@@ -248,6 +248,31 @@
     background: linear-gradient(135deg, transparent 50%, #43524a 50%, #43524a 60%, transparent 60%, transparent 72%, #43524a 72%, #43524a 82%, transparent 82%);
   }
   .modal .field textarea#writePrompt { min-height: 80px; }
+  /* Drag-save status bar (Evan, Dec 10, 2026): progress used to be small
+     text at the top of the checker, invisible when scrolled down. This
+     bar is fixed at the bottom of the window, always visible while a
+     drag saves. Bottom-left so it clears the Notes button (bottom-right,
+     z 39); z 290 sits above the tables, bulk bar and editor modals (230)
+     and below the Notes flyout (300). */
+  #kwSaveBar {
+    position: fixed; left: 16px; bottom: 16px; z-index: 290; display: none;
+    align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 170px));
+    padding: 12px 16px; background: #1a211c; color: #e8ece9;
+    border: 1px solid #2fae5f; border-radius: 12px;
+    box-shadow: 0 10px 36px rgba(0,0,0,.6); font-size: 14px; line-height: 1.4;
+  }
+  #kwSaveBar.open { display: flex; }
+  #kwSaveBar.err { border-color: #ed8936; }
+  #kwSaveBar .kw-save-spin {
+    flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid #43524a; border-top-color: #2fae5f;
+    animation: kwSaveSpin .8s linear infinite;
+  }
+  #kwSaveBar.done .kw-save-spin, #kwSaveBar.err .kw-save-spin { display: none; }
+  @keyframes kwSaveSpin { to { transform: rotate(360deg); } }
+  #kwSaveBar .kw-save-x { flex: 0 0 auto; padding: 2px 10px; min-height: 30px; }
+  tr.kw-saving-row { opacity: .45; }
+  tr.kw-saving-row td { background: rgba(47,174,95,.12); }
   /* Fixed layout: the table is exactly as wide as its container — never
      beyond the borders. Columns share the width; hiding columns (column
      groups) gives the rest more room. (Was min-width: 2600px, which forced
@@ -798,6 +823,7 @@
       </div>
     </div>
   </div>
+  <div id="kwSaveBar" role="status" aria-live="polite"><span class="kw-save-spin"></span><span id="kwSaveText"></span><button id="kwSaveX" class="ghost kw-save-x" type="button" style="display:none">✕</button></div>
   <button id="notesBtn" class="notes-fab" type="button">Notes</button>
 </main>
 <script>
@@ -1715,26 +1741,125 @@ function catTopicOptions(hubId, cur) {
   return '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === cur ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '<option value="__new__">+ Add new…</option>';
 }
 
+// --- drag-save status bar -------------------------------------------------
+// One save at a time, always visible (Evan, Dec 10, 2026). The bar shows
+// the moment a drag drops, names what is moving where and the step it is
+// on, holds Done for a few seconds, and holds failures (named) until
+// dismissed. While a save is in flight no new drag can start, so writes
+// never overlap.
+var kwSaveBusy = false, kwSaveMsg = "", kwSaveT0 = 0, kwSaveTick = null, kwSaveHide = null, kwSaveRow = null;
+function kwSaveRender() {
+  var el = document.getElementById('kwSaveText');
+  if (!el) return;
+  var secs = kwSaveT0 ? Math.round((Date.now() - kwSaveT0) / 1000) : 0;
+  el.textContent = kwSaveMsg + (secs >= 2 ? "  (" + secs + "s)" : "");
+}
+function kwSaveBegin(msg, row) {
+  if (kwSaveBusy) return false;
+  kwSaveBusy = true;
+  kwSaveMsg = msg;
+  kwSaveT0 = Date.now();
+  if (kwSaveHide) { clearTimeout(kwSaveHide); kwSaveHide = null; }
+  if (kwSaveTick) clearInterval(kwSaveTick);
+  kwSaveTick = setInterval(kwSaveRender, 500);
+  kwSaveRow = row || null;
+  if (kwSaveRow && kwSaveRow.classList) kwSaveRow.classList.add('kw-saving-row');
+  var bar = document.getElementById('kwSaveBar');
+  if (bar) {
+    bar.className = 'open';
+    var x = document.getElementById('kwSaveX');
+    if (x) x.style.display = 'none';
+  }
+  kwSaveRender();
+  return true;
+}
+function kwSaveStep(msg) { if (kwSaveBusy) { kwSaveMsg = msg; kwSaveRender(); } }
+function kwSaveEnd(msg, isErr) {
+  kwSaveBusy = false;
+  if (kwSaveTick) { clearInterval(kwSaveTick); kwSaveTick = null; }
+  if (kwSaveRow && kwSaveRow.classList) kwSaveRow.classList.remove('kw-saving-row');
+  kwSaveRow = null;
+  kwSaveMsg = msg;
+  var bar = document.getElementById('kwSaveBar');
+  if (!bar) return;
+  bar.className = 'open ' + (isErr ? 'err' : 'done');
+  var x = document.getElementById('kwSaveX');
+  if (x) {
+    x.style.display = '';
+    x.onclick = function () { bar.className = ''; if (kwSaveHide) clearTimeout(kwSaveHide); };
+  }
+  kwSaveRender();
+  kwSaveT0 = 0;
+  if (!isErr) kwSaveHide = setTimeout(function () { if (!kwSaveBusy) bar.className = ''; }, 6000);
+}
+function kwSaveCancel() {
+  // A cancelled pick / no-op drop: nothing was written, bar goes away.
+  kwSaveBusy = false;
+  if (kwSaveTick) { clearInterval(kwSaveTick); kwSaveTick = null; }
+  if (kwSaveRow && kwSaveRow.classList) kwSaveRow.classList.remove('kw-saving-row');
+  kwSaveRow = null; kwSaveT0 = 0;
+  var bar = document.getElementById('kwSaveBar');
+  if (bar) bar.className = '';
+}
+function kwFindHeadRow(kind, key, hubId) {
+  var found = null;
+  document.querySelectorAll('tr[data-kwhead="' + kind + '"]').forEach(function (tr) {
+    if (!found && tr.getAttribute('data-kwheadkey') === String(key) && (!hubId || tr.getAttribute('data-kwhub') === hubId)) found = tr;
+  });
+  return found;
+}
+
 // Upstream overwrites downstream, placement only: every post in a moved
 // run takes the run's new Hub / Topic / Niche. Run and all content fields
 // are left exactly as they are. A fresh getContent read includes collapsed
-// and hidden posts; failures are named, never silent.
-async function cascadeRunPosts(runId, hubId, topicId, nicheId, pin, progress) {
-  var content = (await workerCall("getContent", {})).content || [];
+// and hidden posts; a caller moving several runs (niche drag) reads the
+// content ONCE and passes it in. Posts already exactly correct are
+// skipped, the rest write 3 at a time (Notion is the bottleneck), and
+// failures are named, never silent. A 429 stops the cascade cold — no
+// retry loop — and the unattempted posts are named as not moved.
+async function cascadeRunPosts(runId, hubId, topicId, nicheId, pin, progress, content) {
+  if (!content) content = (await workerCall("getContent", {})).content || [];
   var posts = content.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
-  var done = 0, failed = [];
-  for (var i = 0; i < posts.length; i++) {
-    if (progress) progress("Moving posts " + (i + 1) + " of " + posts.length + "…");
-    try {
-      await workerCall("updateContent", { rowId: posts[i].id, properties: {
-        "Hub": [hubId],
-        "Topic": topicId ? [topicId] : [],
-        "Niche": nicheId ? [nicheId] : []
-      } }, pin);
-      done++;
-    } catch (e) { failed.push({ id: posts[i].id, name: posts[i].name || posts[i].id, error: e.message }); }
+  function exact(have, want) {
+    have = have || [];
+    return have.length === want.length && want.every(function (id) { return have.indexOf(id) >= 0; });
   }
-  return { total: posts.length, done: done, failed: failed };
+  var todo = [], skipped = 0;
+  posts.forEach(function (r) {
+    if (exact(r.hub, [hubId]) && exact(r.topic, topicId ? [topicId] : []) && exact(r.niche, nicheId ? [nicheId] : [])) skipped++;
+    else todo.push(r);
+  });
+  var done = 0, failed = [], next = 0, stopped = false, attempted = {};
+  function report() {
+    if (progress) progress("Writing posts " + (done + failed.length) + " of " + todo.length
+      + (skipped ? " (" + skipped + " already correct)" : "") + "…");
+  }
+  report();
+  async function worker() {
+    while (!stopped && next < todo.length) {
+      var post = todo[next++];
+      attempted[post.id] = true;
+      try {
+        await workerCall("updateContent", { rowId: post.id, properties: {
+          "Hub": [hubId],
+          "Topic": topicId ? [topicId] : [],
+          "Niche": nicheId ? [nicheId] : []
+        } }, pin);
+        done++;
+      } catch (e) {
+        failed.push({ id: post.id, name: post.name || post.id, error: e.message });
+        if (e.status === 429 || /429|rate.?limit/i.test(e.message || "")) stopped = true;
+      }
+      report();
+    }
+  }
+  var lanes = [];
+  for (var i = 0; i < Math.min(3, todo.length); i++) lanes.push(worker());
+  await Promise.all(lanes);
+  if (stopped) todo.forEach(function (r) {
+    if (!attempted[r.id]) failed.push({ id: r.id, name: r.name || r.id, error: "not attempted — Notion rate limit, cascade stopped" });
+  });
+  return { total: posts.length, done: done, skipped: skipped, failed: failed, rateLimited: stopped };
 }
 function clearRunCheckerTopics(runId) {
   if (typeof kwState === "undefined" || !kwState) return;
@@ -1880,6 +2005,13 @@ async function saveCategoryModal() {
     placementChanged = selHub !== (place.hubOrig || "") || selTopic !== (place.topicOrig || "") || selNiche !== (place.nicheOrig || "");
   }
   var btn = document.getElementById('catSave');
+  // A run placement save cascades posts like a drag, so it gets the same
+  // always-visible status bar and the same one-save-at-a-time rule.
+  var catBar = target.kind === "run" && placementChanged;
+  if (catBar && !kwSaveBegin("Saving " + (fields["Name"] || "run") + " — writing the run…", kwFindHeadRow('run', target.id, ""))) {
+    err.textContent = "Another move is still saving — wait for the status bar to finish.";
+    return;
+  }
   btn.disabled = true;
   try {
     await workerCall("updateCategory", { kind: target.kind, id: target.id, fields: fields }, pin);
@@ -1890,13 +2022,15 @@ async function saveCategoryModal() {
       if (tName && cVal !== (place.clusterOrig || "")) await kwMoveTopicInHub(selHub, tName, cVal);
     }
     if (target.kind === "run" && placementChanged) {
-      var moved = await cascadeRunPosts(target.id, selHub, selTopic, selNiche, pin, function (msg) { err.textContent = msg; });
+      var moved = await cascadeRunPosts(target.id, selHub, selTopic, selNiche, pin, function (msg) { err.textContent = msg; kwSaveStep("Saving " + (fields["Name"] || "run") + " — " + msg); });
       if (moved.failed.length) {
         btn.disabled = false;
         err.textContent = "Run moved, but " + moved.failed.length + " of " + moved.total + " posts did not move: " + moved.failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ") + ". Save again to retry.";
+        kwSaveEnd(err.textContent, true);
         kwRunsCache = null; kwTopicsCache = null;
         return;
       }
+      catBar = { done: moved.done, skipped: moved.skipped || 0 };
       clearRunCheckerTopics(target.id);
       if (typeof kwInited !== "undefined" && kwInited) await kwSaveState();
       openCheckerPlacement(selHub, selTopic && topicRows[selTopic] ? topicRows[selTopic].name : "", cVal);
@@ -1905,13 +2039,16 @@ async function saveCategoryModal() {
     closeCategoryModal();
     kwRunsCache = null;
     kwTopicsCache = null;
+    if (catBar) kwSaveStep("Saving " + (fields["Name"] || "run") + " — refreshing…");
     await loadAll(); // a rename or move ripples across headers and pickers — refresh everything
     render();
     if (typeof kwLoad === "function" && typeof kwHubId !== "undefined" && (kwInited || kwHubId)) await kwLoad(selHub || kwHubId);
     if (todoTabLoaded) renderToDoTab();
+    if (catBar) kwSaveEnd((fields["Name"] || "Run") + " moved (" + (catBar.done || 0) + " posts written" + (catBar.skipped ? ", " + catBar.skipped + " already correct" : "") + ").", false);
   } catch (e) {
     btn.disabled = false;
     err.textContent = "Could not save — " + e.message;
+    if (catBar) kwSaveEnd(err.textContent, true);
   }
 }
 
@@ -5296,7 +5433,8 @@ async function kwMoveTopicInHub(hubId, topic, cluster) {
 }
 async function kwMoveTopicDb(topic, cluster) {
   await kwMoveTopicInHub(kwHubId, topic, cluster);
-  kwLoad(kwHubId);
+  kwSaveStep("Saving " + topic + " — refreshing…");
+  await kwLoad(kwHubId);
 }
 
 // --- Keyword Checker new post -------------------------------------------------
@@ -6118,7 +6256,9 @@ async function kwMoveNicheToTopic(d, targetHubId, topicName) {
   if (topicId && niche && (niche.topic || []).indexOf(topicId) >= 0) return; // already under that topic: no writes
   var clusterName = kwTopicCluster[topicName] || "";
   var nicheName = d.name || (niche && niche.name) || nicheNames[d.id] || "Niche";
+  kwSaveStep("Saving " + nicheName + " → " + (hubNames[targetHubId] || "hub") + " · " + topicName + " — reading runs and posts…");
   var runs = ((await workerCall("getRuns", {})).runs || []).filter(function (r) { return (r.niche || []).indexOf(d.id) >= 0; });
+  var content = (await workerCall("getContent", {})).content || []; // once, for every run in the niche
   if (!topicId) {
     var tc = await workerCallWithPin("createTopic", { name: topicName, hubId: targetHubId });
     topicId = tc.id;
@@ -6128,8 +6268,9 @@ async function kwMoveNicheToTopic(d, targetHubId, topicName) {
   }
   var note = document.getElementById('kwNote');
   if (note) note.textContent = "Moving " + nicheName + " to " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…";
+  kwSaveStep("Saving " + nicheName + " → " + (hubNames[targetHubId] || "hub") + " · " + topicName + " — writing the niche…");
   await workerCallWithPin("updateCategory", { kind: "niche", id: d.id, fields: { "Hub": [targetHubId], "Topic": [topicId] } });
-  var failed = [], total = 0, done = 0;
+  var failed = [], total = 0, done = 0, skipped = 0;
   for (var i = 0; i < runs.length; i++) {
     var run = runs[i];
     if ((run.hub || []).indexOf(targetHubId) < 0) {
@@ -6137,8 +6278,9 @@ async function kwMoveNicheToTopic(d, targetHubId, topicName) {
       catch (e) { failed.push({ name: "run " + (run.name || run.id), error: e.message }); }
     }
     try {
-      var moved = await cascadeRunPosts(run.id, targetHubId, topicId, d.id, gatePin(), function (msg) { if (note) note.textContent = msg; });
-      total += moved.total; done += moved.done;
+      var runLabel = "Saving " + nicheName + " — run " + (i + 1) + " of " + runs.length + " (" + (run.name || run.id) + "): ";
+      var moved = await cascadeRunPosts(run.id, targetHubId, topicId, d.id, gatePin(), function (msg) { if (note) note.textContent = msg; kwSaveStep(runLabel + msg); }, content);
+      total += moved.total; done += moved.done; skipped += moved.skipped || 0;
       moved.failed.forEach(function (f) { failed.push({ name: f.name, error: f.error }); });
     } catch (e) { failed.push({ name: "posts in " + (run.name || run.id), error: e.message }); }
     clearRunCheckerTopics(run.id);
@@ -6150,13 +6292,15 @@ async function kwMoveNicheToTopic(d, targetHubId, topicName) {
   kwOpenNiches[d.id] = true;
   kwSaveContext();
   await kwSaveState(true);
+  kwSaveStep("Saving " + nicheName + " — refreshing…");
   await loadAll();
   await kwLoad(targetHubId);
   var msg = failed.length
     ? nicheName + " moved, but " + failed.length + " did not move: " + failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ")
-    : nicheName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + runs.length + " run" + (runs.length === 1 ? "" : "s") + ", " + done + " post" + (done === 1 ? "" : "s") + ").";
+    : nicheName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + runs.length + " run" + (runs.length === 1 ? "" : "s") + ", " + done + " post" + (done === 1 ? "" : "s") + " written" + (skipped ? ", " + skipped + " already correct" : "") + ").";
   if (note) note.textContent = msg;
   if (failed.length) alert(msg);
+  return { msg: msg, failed: failed.length };
 }
 function kwBindChecker(wrap) {
   function hubOf(el) { var id = el.getAttribute('data-kwhub'); if (id) kwSetHub(id); return id; }
@@ -6165,6 +6309,7 @@ function kwBindChecker(wrap) {
   // selection, send the exact payload, and use a small label as the drag
   // image so Chrome never shows the cluster or table as the ghost.
   function kwDragStart(e, payload, label) {
+    if (kwSaveBusy) { e.preventDefault(); return; } // one save at a time
     e.stopPropagation();
     kwDragKind = payload.kind;
     try { var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (err) {}
@@ -6182,7 +6327,7 @@ function kwBindChecker(wrap) {
   var kwTable = wrap.querySelector ? wrap.querySelector('table') : null;
   if (kwTable) kwTable.addEventListener('dragstart', function (e) {
     var t = e.target;
-    if (!t || !t.closest || !t.closest('[data-kwdragrun],[data-kwdragniche],[data-kwdragtopic]')) e.preventDefault();
+    if (kwSaveBusy || !t || !t.closest || !t.closest('[data-kwdragrun],[data-kwdragniche],[data-kwdragtopic]')) e.preventDefault();
   });
   if (kwTable) kwTable.addEventListener('dragend', function () {
     kwDragKind = null;
@@ -6362,7 +6507,13 @@ function kwBindChecker(wrap) {
         var targetHubId = sp.getAttribute('data-kwhub');
         hubOf(sp);
         var topicName = sp.getAttribute('data-kwheadkey');
-        if (d.kind === 'niche') { await kwMoveNicheToTopic(d, targetHubId, topicName); return; }
+        var dragName = d.kind === 'niche' ? (d.name || "Niche") : (runNames[d.id] || "Run");
+        if (!kwSaveBegin("Saving " + dragName + " → " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…", kwFindHeadRow(d.kind, d.id, sourceHubId))) return;
+        if (d.kind === 'niche') {
+          var nres = await kwMoveNicheToTopic(d, targetHubId, topicName);
+          if (!nres) kwSaveCancel(); else kwSaveEnd(nres.msg, !!nres.failed);
+          return;
+        }
         var topicId = null;
         kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(kwHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
         var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
@@ -6384,33 +6535,39 @@ function kwBindChecker(wrap) {
         var pick = niches[0];
         if (niches.length > 1) {
           var ans = window.prompt('Which niche in ' + topicName + '?\n' + niches.map(function (n, i) { return (i + 1) + '. ' + n.name; }).join('\n'), '1');
-          if (!ans) return;
+          if (!ans) { kwSaveCancel(); return; }
           pick = niches[parseInt(ans, 10) - 1] || niches[0];
         }
         var note = document.getElementById('kwNote');
         var runName = runNames[d.id] || "Run";
         if (note) note.textContent = "Moving " + runName + " to " + (hubNames[targetHubId] || "hub") + " · " + topicName + "…";
+        kwSaveStep("Saving " + runName + " → " + (hubNames[targetHubId] || "hub") + " · " + topicName + " — writing the run…");
         // Upstream wins: the picked niche itself takes the target Hub + Topic,
         // so a stale niche hub can never conflict with where the run landed.
         await workerCallWithPin("updateCategory", { kind: "niche", id: pick.id, fields: { "Hub": [targetHubId], "Topic": [topicId] } });
         await workerCallWithPin("updateCategory", { kind: "run", id: d.id, fields: { "Hub": [targetHubId], "Niche": [pick.id] } });
-        var moved = await cascadeRunPosts(d.id, targetHubId, topicId, pick.id, gatePin(), function (msg) { if (note) note.textContent = msg; });
+        var moved = await cascadeRunPosts(d.id, targetHubId, topicId, pick.id, gatePin(), function (msg) { if (note) note.textContent = msg; kwSaveStep("Saving " + runName + " — " + msg); });
         clearRunCheckerTopics(d.id);
         kwRunsCache = null;
         kwTopicsCache = null;
         openCheckerPlacement(targetHubId, topicName, kwTopicCluster[topicName] || "");
         await kwSaveState(true);
+        kwSaveStep("Saving " + runName + " — refreshing…");
         await loadAll();
         await kwLoad(targetHubId);
-        if (note) note.textContent = moved.failed.length
+        var doneMsg = moved.failed.length
           ? runName + " moved, but " + moved.failed.length + " of " + moved.total + " posts did not move: " + moved.failed.map(function (f) { return f.name + " (" + f.error + ")"; }).join("; ")
-          : runName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + moved.done + " post" + (moved.done === 1 ? "" : "s") + ").";
-        if (moved.failed.length) alert(note ? note.textContent : "Some posts did not move.");
+          : runName + " moved to " + (hubNames[targetHubId] || "hub") + " · " + topicName + " (" + moved.done + " post" + (moved.done === 1 ? "" : "s") + " written" + (moved.skipped ? ", " + moved.skipped + " already correct" : "") + ").";
+        if (note) note.textContent = doneMsg;
+        kwSaveEnd(doneMsg, !!moved.failed.length);
+        if (moved.failed.length) alert(doneMsg);
       } catch (err) {
         // Never show a move that did not save: drop caches and re-read the database.
         kwRunsCache = null; kwTopicsCache = null; kwClusterCache = {};
         try { await kwLoad(kwHubId); } catch (e2) {}
-        alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')');
+        var failMsg = 'The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')';
+        kwSaveEnd(failMsg, true);
+        alert(failMsg);
       }
     });
   });
@@ -6428,12 +6585,16 @@ function kwBindChecker(wrap) {
         if (d.kind !== 'topic' || d.hubId !== h.getAttribute('data-kwhub')) return; // never move a topic across hubs
         hubOf(h);
         var c = h.getAttribute('data-kwheadkey');
+        if (!kwSaveBegin("Saving " + d.name + " → " + (c || "No cluster") + " — writing the clusters…", kwFindHeadRow('topic', d.name, d.hubId))) return;
         kwOpenClusters[c] = true;
         await kwMoveTopicDb(d.name, c);
+        kwSaveEnd(d.name + " moved to " + (c || "No cluster") + ".", false);
       } catch (err) {
         kwRunsCache = null; kwTopicsCache = null; kwClusterCache = {};
         try { await kwLoad(kwHubId); } catch (e2) {}
-        alert('The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')');
+        var failMsg = 'The move did not save in the database. It needs your PIN entered in the dash. (' + (err.message || err) + ')';
+        kwSaveEnd(failMsg, true);
+        alert(failMsg);
       }
     });
   });
