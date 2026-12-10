@@ -293,6 +293,7 @@
     <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
     <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
     <button id="tabBtnHubs" class="page-tab" type="button">Hubs</button>
+    <button id="tabBtnLogins" class="page-tab" type="button">Logins</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -410,6 +411,33 @@
     </style>
   </div>
 
+
+  <div id="loginsTab" style="display:none">
+    <h1>logins</h1>
+    <p class="lede">Which Facebook page and Instagram account belong to which hub. Drag an account by its ⠿ handle onto a hub — Facebook only lands in the Facebook column, Instagram only in Instagram — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it.</p>
+    <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
+    <div id="loginsWrap" style="overflow-x:auto"></div>
+    <style>
+      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:720px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
+      #loginsTab .lg-table th, #loginsTab .lg-table td { border-bottom:1px solid #2a332d; padding:8px 9px; text-align:left; vertical-align:top; }
+      #loginsTab .lg-table th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; white-space:nowrap; }
+      #loginsTab .lg-hub { font-weight:600; white-space:nowrap; width:210px; }
+      #loginsTab .lg-pool td { border-top:2px solid #43524a; background:#171e18; }
+      #loginsTab .lg-pool-note { font-size:11.5px; font-weight:400; color:#8a978d; }
+      #loginsTab .lg-cell.lg-drop-target { outline:2px dashed #2fae5f; outline-offset:-2px; background:#1d2a1f; }
+      #loginsTab .lg-chip { display:inline-flex; align-items:center; gap:6px; margin:0 6px 6px 0; padding:4px 10px 4px 6px; background:#1a211c; border:1px solid #2a332d; border-radius:999px; white-space:nowrap; }
+      #loginsTab .lg-chip a { color:#a8d5b0; text-decoration:none; }
+      #loginsTab .lg-chip a:hover { text-decoration:underline; }
+      #loginsTab .lg-chip.lg-never { border-color:#8a4a3a; color:#c9a294; }
+      #loginsTab .lg-drag { cursor:grab; color:#8a978d; user-select:none; -webkit-user-select:none; padding:0 2px; }
+      #loginsTab .lg-drag:active { cursor:grabbing; }
+      #loginsTab .lg-tag { font-size:10.5px; line-height:1.5; padding:0 6px; border:1px solid #43524a; border-radius:999px; color:#8a978d; white-space:nowrap; }
+      #loginsTab .lg-tag-primary { border-color:#2fae5f; color:#7fb98a; }
+      #loginsTab .lg-tag-warn { border-color:#8a6a2a; color:#f6ad55; }
+      #loginsTab .lg-tag-never { border-color:#8a4a3a; color:#e08a8a; font-weight:700; }
+      #loginsTab .lg-gap { color:#8a978d; font-style:italic; }
+    </style>
+  </div>
 
   <div id="ckTodoModal" style="display:none; position:fixed; inset:0; background:rgba(20,18,14,.45); z-index:200; align-items:center; justify-content:center">
     <div style="background:#1d241e; border:1px solid #2a332d; border-radius:10px; padding:18px; width:min(520px, 92vw); box-shadow:0 12px 40px rgba(0,0,0,.25)">
@@ -3580,16 +3608,19 @@ function showDashTab(name) {
   document.getElementById('todoTab').style.display = name === "todo" ? "" : "none";
   document.getElementById('checklistTab').style.display = name === "checklist" ? "" : "none";
   document.getElementById('hubsTab').style.display = name === "hubs" ? "" : "none";
+  document.getElementById('loginsTab').style.display = name === "logins" ? "" : "none";
   document.getElementById('designerTab').style.display = name === "hubs" && hubSubCurrent === "designer" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
   document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
   document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
   document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
+  document.getElementById('tabBtnLogins').classList.toggle('active', name === "logins");
   if (name === "content") placeBulkBar("content");
   if (name === "hubs" && hubSubCurrent === "kw") placeBulkBar("kw");
   if (name === "links" && !linksLoaded) loadLinksTab();
   if (name === "checklist") loadChecklist();
+  if (name === "logins") loadLoginsTab();
   if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
   if (name === "todo" && !todoTabLoaded) {
     todoTabLoaded = true;
@@ -3598,6 +3629,202 @@ function showDashTab(name) {
   }
 }
 
+
+// --- logins tab (social media account mapper) --------------------------------
+// One row per hub, a Facebook column and an Instagram column, and an
+// Unassigned row in the same columns. Accounts are chips dragged by their
+// ⠿ handle only; a Facebook account can only land in a Facebook cell (or
+// the Facebook pool), Instagram only in Instagram. Every drop saves the
+// account's Hub relation in the Logins DB through the PIN-gated
+// updateLoginHub action (Runs and Notes untouched) and counts only when
+// the worker reads it back — a failed save alerts and puts the chip back,
+// never silent. An account whose Notes say NEVER USE has no handle and can
+// never be dropped on a hub (the worker refuses it too). Primary accounts
+// sort first in a cell; Repurpose needed / Verify access show as tags.
+var lgHubs = [], lgLogins = [], lgDrag = null, lgSaving = false;
+
+function lgStatus(msg, isErr) {
+  var el = document.getElementById('loginsStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = isErr ? "live-note err" : "live-note";
+  el.style.margin = "0";
+}
+function lgIsNeverUse(l) { return /NEVER USE/.test(l.notes || ""); }
+function lgIsPrimary(l) {
+  var n = l.notes || "";
+  if (/Primary (Facebook|Instagram)\b/.test(n)) return true;
+  return /\bPrimary\b/.test(n) && !/\bSecondary\b/.test(n);
+}
+function lgSorted(list) {
+  return list.slice().sort(function (a, b) {
+    var pa = lgIsPrimary(a) ? 0 : 1, pb = lgIsPrimary(b) ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+}
+function lgKnownHubIds(l) {
+  var known = {};
+  lgHubs.forEach(function (h) { known[h.id] = true; });
+  return (l.hub || []).filter(function (id) { return known[id]; });
+}
+function lgAccountsFor(platform, hubId) {
+  return lgSorted(lgLogins.filter(function (l) {
+    if (l.platform !== platform) return false;
+    var hubs = lgKnownHubIds(l);
+    return hubId ? hubs.indexOf(hubId) >= 0 : hubs.length === 0;
+  }));
+}
+function lgChipHtml(l) {
+  var n = l.notes || "", tags = "";
+  if (lgIsNeverUse(l)) tags += '<span class="lg-tag lg-tag-never">NEVER USE</span>';
+  else if (lgIsPrimary(l)) tags += '<span class="lg-tag lg-tag-primary">Primary</span>';
+  else if (/\bSecondary\b/.test(n)) tags += '<span class="lg-tag">Secondary</span>';
+  if (/Repurpose needed/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Repurpose needed</span>';
+  if (/verify access/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Verify access</span>';
+  var name = esc(l.name || l.handle || "(unnamed)");
+  var label = /^https?:\/\//.test(l.url || "")
+    ? '<a href="' + esc(l.url) + '" target="_blank" rel="noopener" draggable="false">' + name + '</a>'
+    : name;
+  var handle = lgIsNeverUse(l) ? ""
+    : '<span class="lg-drag" draggable="true" data-lgdrag="' + esc(l.id) + '" title="Drag this account to a hub, or to Unassigned">⠿</span>';
+  return '<span class="lg-chip' + (lgIsNeverUse(l) ? ' lg-never' : '') + '" data-lgchip="' + esc(l.id) + '"'
+    + (n ? ' title="' + esc(n) + '"' : '') + '>' + handle + label + tags + '</span>';
+}
+function lgCellHtml(platform, hubId) {
+  var list = lgAccountsFor(platform, hubId);
+  var inner = list.length
+    ? list.map(lgChipHtml).join("")
+    : '<span class="lg-gap">' + (hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
+  return '<td class="lg-cell" data-lgdrop="1" data-lgplatform="' + esc(platform) + '" data-lghub="' + esc(hubId || "") + '">' + inner + '</td>';
+}
+function renderLogins() {
+  var wrap = document.getElementById('loginsWrap');
+  if (!wrap) return;
+  var html = '<table class="lg-table"><thead><tr><th>Hub</th><th>Facebook</th><th>Instagram</th></tr></thead><tbody>';
+  lgHubs.forEach(function (h) {
+    html += '<tr><td class="lg-hub">' + esc(h.name) + '</td>'
+      + lgCellHtml("Facebook", h.id) + lgCellHtml("Instagram", h.id) + '</tr>';
+  });
+  html += '<tr class="lg-pool"><td class="lg-hub">Unassigned<div class="lg-pool-note">drop here to unassign</div></td>'
+    + lgCellHtml("Facebook", "") + lgCellHtml("Instagram", "") + '</tr>';
+  html += '</tbody></table>';
+  var other = lgLogins.filter(function (l) { return l.platform !== "Facebook" && l.platform !== "Instagram"; });
+  if (other.length) {
+    html += '<p class="live-note">Not in the table (other platforms): '
+      + other.map(function (l) { return esc((l.platform || "?") + " " + (l.name || "")); }).join(", ") + '</p>';
+  }
+  wrap.innerHTML = html;
+  lgBind(wrap);
+}
+async function lgDrop(loginId, platform, hubId) {
+  var l = lgLogins.filter(function (x) { return x.id === loginId; })[0];
+  if (!l || lgSaving) return false;
+  if (l.platform !== platform) {
+    lgStatus((l.name || "That account") + " is " + l.platform + " — it can only go in a " + l.platform + " cell. Nothing was saved.", true);
+    return false;
+  }
+  if (hubId && lgIsNeverUse(l)) {
+    window.alert((l.name || "That account") + " is marked NEVER USE — it cannot be assigned to a hub. Nothing was saved.");
+    return false;
+  }
+  var previous = (l.hub || []).slice();
+  var desired = hubId ? [hubId] : [];
+  if (previous.length === desired.length && previous.every(function (id, i) { return id === desired[i]; })) return false;
+  var hubName = "";
+  lgHubs.forEach(function (h) { if (h.id === hubId) hubName = h.name; });
+  l.hub = desired.slice(); // optimistic; put back exactly if the save fails
+  lgSaving = true;
+  renderLogins();
+  lgStatus("Saving " + (l.name || "") + "…");
+  try {
+    var res = await workerCallWithPin("updateLoginHub", { loginId: l.id, hubIds: desired });
+    var back = (res.hubIds || []).slice().sort(), want = desired.slice().sort();
+    if (back.length !== want.length || back.some(function (id, i) { return id !== want[i]; })) {
+      throw new Error("the saved hub did not read back");
+    }
+    l.hub = (res.hubIds || []).slice();
+    lgSaving = false;
+    renderLogins();
+    lgStatus("Saved " + (l.name || "") + (hubId ? " → " + hubName : " → Unassigned") + " (read back from Logins).");
+    return true;
+  } catch (e) {
+    l.hub = previous;
+    lgSaving = false;
+    renderLogins();
+    var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
+    lgStatus("Not saved: " + msg, true);
+    window.alert("That move was NOT saved — " + (l.name || "the account") + " is back where it was.\n\n" + msg);
+    return false;
+  }
+}
+function lgBind(wrap) {
+  // Handle-only drags: grabbing chip or table text never starts a native
+  // text-selection drag, and the ghost is one small label, never the table.
+  var table = wrap.querySelector ? wrap.querySelector('table') : null;
+  if (table) table.addEventListener('dragstart', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !t.closest('[data-lgdrag]')) e.preventDefault();
+  });
+  wrap.querySelectorAll('[data-lgdrag]').forEach(function (h) {
+    h.addEventListener('dragstart', function (e) {
+      e.stopPropagation();
+      var l = lgLogins.filter(function (x) { return x.id === h.getAttribute('data-lgdrag'); })[0];
+      if (!l || lgSaving || lgIsNeverUse(l)) { e.preventDefault(); return; }
+      lgDrag = { id: l.id, platform: l.platform, name: l.name || "" };
+      try { var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges(); } catch (err) {}
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', JSON.stringify({ lgLogin: l.id, platform: l.platform })); } catch (err) {}
+      try {
+        var ghost = document.createElement('div');
+        ghost.textContent = l.name || "";
+        ghost.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;padding:4px 10px;background:#232a25;color:#e8ece9;border:1px solid #2fae5f;border-radius:6px;font-size:13px;white-space:nowrap;pointer-events:none';
+        document.body.appendChild(ghost);
+        e.dataTransfer.setDragImage(ghost, 10, 10);
+        setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 0);
+      } catch (err) {}
+    });
+    h.addEventListener('dragend', function () {
+      lgDrag = null;
+      wrap.querySelectorAll('.lg-drop-target').forEach(function (c) { c.classList.remove('lg-drop-target'); });
+    });
+  });
+  wrap.querySelectorAll('[data-lgdrop]').forEach(function (cell) {
+    var platform = cell.getAttribute('data-lgplatform');
+    var hubId = cell.getAttribute('data-lghub') || "";
+    cell.addEventListener('dragover', function (e) {
+      if (!lgDrag || lgDrag.platform !== platform || lgSaving) return; // wrong platform: not a drop target at all
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      cell.classList.add('lg-drop-target');
+    });
+    cell.addEventListener('dragleave', function () { cell.classList.remove('lg-drop-target'); });
+    cell.addEventListener('drop', function (e) {
+      e.preventDefault();
+      cell.classList.remove('lg-drop-target');
+      var id = lgDrag ? lgDrag.id : "";
+      if (!id && e.dataTransfer) {
+        try { id = (JSON.parse(e.dataTransfer.getData('text/plain')) || {}).lgLogin || ""; } catch (err) {}
+      }
+      lgDrag = null;
+      if (id) lgDrop(id, platform, hubId);
+    });
+  });
+}
+async function loadLoginsTab() {
+  lgStatus("Loading logins…");
+  try {
+    var both = await Promise.all([workerCall("getHubs", {}), workerCall("getLogins", {})]);
+    lgHubs = both[0].hubs || [];
+    lgLogins = both[1].logins || [];
+    checklistLogins = lgLogins; // the checklist reads the same live rows
+    renderLogins();
+    lgStatus(lgLogins.length + " accounts · " + lgHubs.length + " hubs — live from Logins. Drag an account by its ⠿ handle; every drop saves to the Logins database.");
+  } catch (e) {
+    lgStatus("Logins unavailable — " + ((e && e.message) || "worker error"), true);
+  }
+}
+// --- end logins tab -----------------------------------------------------------
 
 // --- checklist tab --------------------------------------------------------------
 // One row per run, one column per hurdle to publication, stages computed live
@@ -6116,6 +6343,8 @@ document.getElementById('tabBtnLinks').addEventListener('click', function () { s
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
 document.getElementById('tabBtnHubs').addEventListener('click', function () { showDashTab("hubs"); });
+document.getElementById('tabBtnLogins').addEventListener('click', function () { showDashTab("logins"); });
+document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('hubSubBtnBuild').addEventListener('click', function () { showHubSub("build"); });
 document.getElementById('hubSubBtnKw').addEventListener('click', function () { showHubSub("kw"); });
 document.getElementById('hubSubBtnDesigner').addEventListener('click', function () { showHubSub("designer"); });
