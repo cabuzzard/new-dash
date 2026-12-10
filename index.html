@@ -442,12 +442,9 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
-    <p style="margin:0 0 6px"><label>Hub <select id="kwHubSel"></select></label> <button id="kwAddClusterBtn" class="ghost" type="button">Add cluster</button> <button id="kwAddTopicBtn" class="ghost" type="button">Add topic</button> <button id="kwNewPostBtn" type="button">New post</button> <button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
-    <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Pick a hub.</p></div>
-    <p style="margin:12px 0 4px"><strong>New keyword run</strong> — type seed ideas, one per line, and run them: each seed expands through Google suggest (the seed plus how to / what is / best / why / cost of), and the results enter the table as recommended rows with level, topic and intent worked out.</p>
-    <p style="margin:0 0 6px"><textarea id="kwIdeas" rows="3" style="width:min(560px,100%)" placeholder="One keyword idea per line"></textarea></p>
-    <p style="margin:0"><button id="kwRunBtn" class="ghost" type="button">Run keyword run</button></p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
+    <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Loading hubs…</p></div>
     </div>
   </div>
 
@@ -3545,7 +3542,6 @@ function renderChecklist() {
       else if (checklistSortLevels.length === 1 && checklistSortLevels[0].key === key) checklistSortLevels[0].dir = -checklistSortLevels[0].dir;
       else checklistSortLevels = [{ key: key, dir: 1 }];
       renderChecklist();
-    if (typeof kwHubId !== 'undefined' && kwHubId) kwLoad(kwHubId);
     });
     th.addEventListener('dragstart', function (e) {
       dragKey = key; suppressClick = true; th.classList.add('dragging');
@@ -3625,8 +3621,10 @@ document.getElementById('kwModalClose').addEventListener('click', function () { 
 var kwModalCtx = null;
 var kwLastByC = {};
 async function kwModalSave(terms) {
-  var ctx = kwModalCtx, st = kwHubState(kwHubId);
+  var ctx = kwModalCtx;
   if (!ctx) return;
+  if (ctx.hubId) kwSetHub(ctx.hubId);
+  var st = kwHubState(kwHubId);
   if (ctx.kind === 'run') {
     var cur = kwRunKw[ctx.key] || [], merged = cur.slice();
     terms.forEach(function (t) { if (merged.indexOf(t) < 0) merged.push(t); });
@@ -3644,7 +3642,7 @@ async function kwModalSave(terms) {
     topic = ts[parseInt(ans, 10) - 1] || ts[0];
   }
   var have = {};
-  (st.runKws || []).forEach(function (r) { have[(r.topic || '') + '|' + r.kw.toLowerCase()] = true; });
+  (st.runKws || []).forEach(function (r) { have[((r && r.topic) || '') + '|' + String(r && r.kw ? r.kw : r).toLowerCase()] = true; });
   (st.oldTopics || []).forEach(function (ot) { kwSplitList(ot.keywords).forEach(function (k) { have[ot.topic + '|' + k.toLowerCase()] = true; }); });
   terms.forEach(function (t) { var k = topic + '|' + t.toLowerCase(); if (!have[k]) { st.runKws.push({ kw: t, topic: topic }); have[k] = true; } });
   await kwSaveState();
@@ -4190,6 +4188,33 @@ document.getElementById('notesBtn').addEventListener('click', openNotes);
 
 // --- keyword recommender (hub build section) ---
 var kwState = {}, kwHubId = "", kwRows = [], kwTopicsCache = null, kwSort = { key: "level", dir: 1 };
+// All hubs render as collapse headers in one table. The checker globals
+// below are the ACTIVE hub's context; kwHubData holds one snapshot per
+// hub and kwSetHub swaps them, so same names in different hubs (Trending,
+// data search, research, main) never share rows, open state, or maps.
+var kwHubData = {}, kwOpenHubs = {}, kwIdeaDrafts = {}, kwInited = false, kwLoadSeq = 0, kwLoadChain = Promise.resolve();
+var kwByT = {}, kwHubTotals = { runs: 0, posts: 0 }, kwUnplacedRuns = [], kwNoRunPosts = [], kwMainCount = 0, kwOpenUnplaced = false;
+function kwNum(v) { return v ? String(v) : ""; } // zeros blank, at every level
+function kwSearches(v) { return v ? "~" + v.toLocaleString("en-US") : ""; }
+function kwHubIds() { return Object.keys(hubNames).sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); }); }
+function kwSaveContext() {
+  if (!kwHubId) return;
+  kwHubData[kwHubId] = { rows: kwRows, openTopics: kwOpenTopics, openClusters: kwOpenClusters, hubTopicNames: kwHubTopicNames, runCounts: kwRunCounts, runList: kwRunList, runPosts: kwRunPosts, runKw: kwRunKw, clusterRows: kwClusterRows, topicCluster: kwTopicCluster, clusterNamesList: kwClusterNamesList, lastByC: kwLastByC, byT: kwByT, totals: kwHubTotals, unplacedRuns: kwUnplacedRuns, noRunPosts: kwNoRunPosts, mainCount: kwMainCount, openUnplaced: kwOpenUnplaced };
+}
+function kwSetHub(hubId) {
+  if (!hubId || hubId === kwHubId) return kwHubId;
+  kwSaveContext();
+  kwHubId = hubId;
+  var d = kwHubData[hubId] || {};
+  kwRows = d.rows || []; kwOpenTopics = d.openTopics || {}; kwOpenClusters = d.openClusters || {};
+  kwHubTopicNames = d.hubTopicNames || []; kwRunCounts = d.runCounts || {}; kwRunList = d.runList || {};
+  kwRunPosts = d.runPosts || {}; kwRunKw = d.runKw || {}; kwClusterRows = d.clusterRows || [];
+  kwTopicCluster = d.topicCluster || {}; kwClusterNamesList = d.clusterNamesList || [];
+  kwLastByC = d.lastByC || {}; kwByT = d.byT || {}; kwHubTotals = d.totals || { runs: 0, posts: 0 };
+  kwUnplacedRuns = d.unplacedRuns || []; kwNoRunPosts = d.noRunPosts || []; kwMainCount = d.mainCount || 0;
+  kwOpenUnplaced = !!d.openUnplaced;
+  return kwHubId;
+}
 function kwIntent(kw) {
   var k = " " + kw.toLowerCase() + " ";
   if (/\b(not working|problem|problems|mistake|mistakes|broken|fix|repair|help with|frustrat|struggl|leak|damage)\b/.test(k)) return "Pain";
@@ -4269,60 +4294,82 @@ async function kwSaveState() {
   try { await workerCallWithPin("saveKwRecommender", { state: kwState }); if (note) note.textContent = "Saved."; }
   catch (e) { if (note) note.textContent = "Save failed: " + e.message; }
 }
-async function kwInit() {
-  var sel = document.getElementById('kwHubSel');
-  if (!sel || sel.options.length) return;
-  Object.keys(hubNames).sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); }).forEach(function (id) {
-    var o = document.createElement('option'); o.value = id; o.textContent = hubNames[id]; sel.appendChild(o);
-  });
-  sel.addEventListener('change', function () { kwLoad(sel.value); });
-  var btn = document.getElementById('kwRunBtn');
-  if (btn) btn.addEventListener('click', kwRunIdeas);
-  var ab = document.getElementById('kwAddClusterBtn');
-  if (ab) ab.addEventListener('click', async function () {
-    var name = (window.prompt("Name the new cluster:") || "").trim();
-    if (!name) return;
-    if (!kwClusterRows.length) await kwSeedClustersDb();
-    if (!kwClusterRows.some(function (r) { return r.name === name; })) {
-      await workerCallWithPin("saveCluster", { hubId: kwHubId, name: name, topics: "" });
-    }
-    kwOpenClusters[name] = true;
+async function kwAddCluster(hubId) {
+  if (hubId) kwSetHub(hubId);
+  var name = (window.prompt("Name the new cluster in " + (hubNames[kwHubId] || "this hub") + ":") || "").trim();
+  if (!name) return;
+  if (!kwClusterRows.length) await kwSeedClustersDb();
+  if (!kwClusterRows.some(function (r) { return r.name === name; })) {
+    await workerCallWithPin("saveCluster", { hubId: kwHubId, name: name, topics: "" });
+  }
+  kwOpenHubs[kwHubId] = true;
+  kwOpenClusters[name] = true;
+  kwLoad(kwHubId);
+}
+async function kwAddTopic(hubId) {
+  if (hubId) kwSetHub(hubId);
+  var name = (window.prompt("Name the new topic in " + (hubNames[kwHubId] || "this hub") + ":") || "").trim();
+  if (!name) return;
+  try {
+    await workerCallWithPin("createTopic", { name: name, hubId: kwHubId });
+    kwOpenHubs[kwHubId] = true;
+    kwTopicsCache = null;
     kwLoad(kwHubId);
-  });
+  } catch (e) { window.alert("Could not add the topic — " + e.message); }
+}
+async function kwInit() {
+  if (kwInited || !Object.keys(hubNames).length) return;
+  kwInited = true;
   var etb = document.getElementById('kwEmptyToggle');
   if (etb) etb.addEventListener('click', kwToggleEmpty);
-  var atb = document.getElementById('kwAddTopicBtn');
-  if (atb) atb.addEventListener('click', async function () {
-    var name = (window.prompt("Name the new topic:") || "").trim();
-    if (!name) return;
-    try {
-      await workerCallWithPin("createTopic", { name: name, hubId: kwHubId });
-      kwTopicsCache = null;
-      kwLoad(kwHubId);
-    } catch (e) { window.alert("Could not add the topic — " + e.message); }
-  });
   try { var d = await workerCall("getKwRecommender", {}); kwState = d.state || {}; } catch (e) { kwState = {}; }
-  if (sel.value) kwLoad(sel.value);
+  kwLoad();
 }
-async function kwLoad(hubId) {
-  kwHubId = hubId;
+async function kwEnsureCaches() {
+  var jobs = [];
+  if (!kwTopicsCache) jobs.push(Promise.all([workerCall("getTopics", {}), workerCall("getNiches", {})]).then(function (a) {
+    kwTopicsCache = { topics: a[0].topics || [], niches: a[1].niches || [] };
+  }));
+  if (!kwRunsCache) jobs.push(Promise.all([workerCall("getRuns", {}), workerCall("getContent", {})]).then(function (a) {
+    kwRunsCache = { runs: a[0].runs || [], content: a[1].content || [] };
+  }));
+  if (!Object.keys(typeNames).length) jobs.push(workerCall("getTypes", {}).then(function (td) {
+    (td.types || []).forEach(function (t) { typeNames[t.id] = t.name; typeRows[t.id] = t; });
+  }).catch(function () {}));
+  await Promise.all(jobs);
+}
+function kwLoad(focusHubId) {
+  // Serialize refreshes: an edit can null a cache while an earlier load
+  // is still building hubs, and overlapping loads must never race.
+  kwLoadChain = kwLoadChain.then(function () { return kwLoadNow(focusHubId); }, function () { return kwLoadNow(focusHubId); });
+  return kwLoadChain;
+}
+async function kwLoadNow(focusHubId) {
+  var seq = ++kwLoadSeq;
   var wrap = document.getElementById('kwWrap'), note = document.getElementById('kwNote');
-  wrap.innerHTML = '<p class="live-note">Loading keywords…</p>';
+  if (!Object.keys(kwHubData).length && wrap) wrap.innerHTML = '<p class="live-note">Loading hubs…</p>';
   try {
-    if (!kwTopicsCache) {
-      var t = await workerCall("getTopics", {}), n = await workerCall("getNiches", {});
-      kwTopicsCache = { topics: t.topics || [], niches: n.niches || [] };
+    await kwEnsureCaches();
+    var ids = kwHubIds();
+    kwClusterCache = {}; // one fresh getClusters read covers every hub
+    if (ids.length) { try { await kwClustersForHub(ids[0]); } catch (e) {} }
+    var research = {};
+    await Promise.all(ids.map(function (id) {
+      return workerCall("getResearch", { hubId: id }).then(function (r) { research[id] = r; }).catch(function () { research[id] = {}; });
+    }));
+    if (seq !== kwLoadSeq) return;
+    for (var i = 0; i < ids.length; i++) {
+      kwSetHub(ids[i]); // keeps this hub's open clusters/topics across refreshes
+      await kwBuildHubData(ids[i], research[ids[i]] || {});
+      kwSaveContext();
     }
-    if (!kwRunsCache) {
-      var rr = await workerCall("getRuns", {}), cc = await workerCall("getContent", {});
-      kwRunsCache = { runs: rr.runs || [], content: cc.content || [] };
-    }
-    if (!Object.keys(typeNames).length) {
-      try {
-        var td = await workerCall("getTypes", {});
-        (td.types || []).forEach(function (t) { typeNames[t.id] = t.name; typeRows[t.id] = t; });
-      } catch (e) {}
-    }
+    if (seq !== kwLoadSeq) return;
+    kwSetHub(ids.indexOf(focusHubId) >= 0 ? focusHubId : (ids.indexOf(kwHubId) >= 0 ? kwHubId : ids[0]));
+    kwRender();
+    if (note) note.textContent = ids.length + " hubs · " + ids.reduce(function (x, id) { return x + ((kwHubData[id] || {}).rows || []).length; }, 0) + " keywords. Click a hub to open it. Click a column heading to sort within headings; Ctrl+click adds a level, Alt+click removes one.";
+  } catch (e) { if (wrap) wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
+}
+async function kwBuildHubData(hubId, res) {
     try { await kwFetchClusters(); } catch (e) { kwClusterRows = []; kwBuildClusterMap(); }
     var topicNameById = {};
     kwTopicsCache.topics.forEach(function (tp) { topicNameById[tp.id] = tp.name; });
@@ -4369,8 +4416,19 @@ async function kwLoad(hubId) {
       (kwRunPosts[rid] = kwRunPosts[rid] || []).push({ id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", ") });
     });
     Object.keys(kwRunPosts).forEach(function (rid) { kwRunPosts[rid].sort(function (a, b) { return a.name.localeCompare(b.name); }); });
-    var res = await workerCall("getResearch", { hubId: hubId });
+    // True hub totals for the collapse header, unplaced included.
+    var hubRuns = kwRunsCache.runs.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0; });
+    var hubContent = kwRunsCache.content.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0; });
+    kwHubTotals = { runs: hubRuns.length, posts: hubContent.length };
+    var placedRunIds = {};
+    Object.keys(kwRunList).forEach(function (t) { kwRunList[t].forEach(function (rn) { placedRunIds[rn.id] = 1; }); });
+    kwUnplacedRuns = hubRuns.filter(function (r) { return !placedRunIds[r.id]; }).map(function (r) { return { id: r.id, name: r.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    kwNoRunPosts = hubContent.filter(function (r) { return !(r.run || []).length; }).map(function (row) {
+      var postTypes = (row.type || []).map(function (id) { return typeNames[id] || id; });
+      return { id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", ") };
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var mainKws = kwSplitList(String((res.properties || {})["Keywords"] || ""));
+    kwMainCount = mainKws.length;
     var topicNames = {};
     kwTopicsCache.topics.forEach(function (tp) { topicNames[tp.id] = tp.name; });
     var assign = {}, topicVocab = [];
@@ -4427,12 +4485,9 @@ async function kwLoad(hubId) {
       });
     });
     recKws.forEach(function (r) { if (!inTable[r.kw.toLowerCase()]) { rows.push(mkRow(r.kw, "Recommended", r.from)); inTable[r.kw.toLowerCase()] = 1; } });
-    st.runKws.forEach(function (k) { if (!inTable[k.toLowerCase()]) { rows.push(mkRow(k, "Run", null)); inTable[k.toLowerCase()] = 1; } });
+    st.runKws.forEach(function (k) { var kw = k && k.kw ? k.kw : k; if (kw && !inTable[String(kw).toLowerCase()]) { rows.push(mkRow(String(kw), "Run", k && k.topic ? k.topic : null)); inTable[String(kw).toLowerCase()] = 1; } });
     st.ideas.forEach(function (k) { if (!inTable[k.toLowerCase()]) rows.push(mkRow(k, "Idea", null)); });
     kwRows = rows;
-    kwRender();
-    note.textContent = rows.length + " keywords shown · " + mainKws.length + " in the main set · " + st.oldTopics.length + " old topics listed. Click a column heading to sort within headings; Ctrl+click adds a level, Alt+click removes one.";
-  } catch (e) { wrap.innerHTML = '<p class="live-note">Could not load keywords: ' + esc(e.message) + '</p>'; }
 }
 var kwOpenTopics = {};
 var kwOpenClusters = {};
@@ -4519,9 +4574,10 @@ async function kwRenameCluster(oldName) {
   kwLoad(kwHubId);
 }
 
-var kwTopicEditName = "";
+var kwTopicEditName = "", kwTopicEditHubId = "";
 function kwOpenTopicEdit(name) {
   kwTopicEditName = name;
+  kwTopicEditHubId = kwHubId;
   document.getElementById('kwTopicName').value = name;
   var cur = kwTopicCluster[name] || "";
   var sel = document.getElementById('kwTopicCluster');
@@ -4532,6 +4588,7 @@ function kwOpenTopicEdit(name) {
 }
 function kwCloseTopicEdit() { document.getElementById('kwTopicModal').style.display = "none"; }
 async function kwSaveTopicEdit() {
+  if (kwTopicEditHubId) kwSetHub(kwTopicEditHubId);
   var name = (document.getElementById('kwTopicName').value || "").trim();
   var cluster = document.getElementById('kwTopicCluster').value;
   var msg = document.getElementById('kwTopicMsg');
@@ -4631,7 +4688,7 @@ async function kwMoveTopicDb(topic, cluster) {
 // Topics are the checker's own topics, keyword topics included; a keyword
 // topic with no Topics DB record gets one on create. Unplaced niches and
 // runs stay pickable and are linked to the picked upstream record.
-var kwNewPostSel = { cluster: "", topic: "", niche: "", run: "" };
+var kwNewPostSel = { cluster: "", topic: "", niche: "", run: "" }, kwNewPostHubId = "";
 
 function kwNewPostParse(v) {
   v = v || "";
@@ -4733,8 +4790,8 @@ function kwNewPostRunLabel(run, duplicate) {
   if (!duplicate) return run.name;
   var niche = (run.niche || [])[0] ? kwNewPostNichesDb().filter(function (n) { return n.id === run.niche[0]; })[0] : null;
   var m = /^Topic: (.+?)\./.exec(run.todo || "");
-  var hint = niche ? niche.name : m ? m[1] : (kwRunPosts[run.id] || []).length + " posts";
-  return run.name + " — " + hint;
+  var hint = niche ? niche.name : m ? m[1] : ((kwRunPosts[run.id] || []).length ? (kwRunPosts[run.id] || []).length + " posts" : "");
+  return hint ? run.name + " — " + hint : run.name;
 }
 function kwNewPostRunOptions() {
   var topicName = kwNewPostTopicName();
@@ -4762,6 +4819,7 @@ function kwNewPostRunOptions() {
   return options;
 }
 function kwNewPostRefresh() {
+  if (kwNewPostHubId) kwSetHub(kwNewPostHubId);
   var options = kwNewPostClusterOptions();
   if (!kwNewPostHas(options, kwNewPostSel.cluster)) kwNewPostSel.cluster = "";
   kwNewPostSetOptions('kwNewPostCluster', options, kwNewPostSel.cluster);
@@ -4883,8 +4941,10 @@ function kwNewPostOnRun() {
   }
   kwNewPostRefresh();
 }
-function kwOpenNewPost() {
-  if (!kwHubId) { window.alert("Pick a hub first."); return; }
+function kwOpenNewPost(hubId) {
+  if (hubId) kwSetHub(hubId);
+  if (!kwHubId) { window.alert("Open a hub first."); return; }
+  kwNewPostHubId = kwHubId;
   kwNewPostSel = { cluster: "", topic: "", niche: "", run: "" };
   document.getElementById('kwNewPostHub').textContent = hubNames[kwHubId] || "this hub";
   document.getElementById('kwNewPostTitle').value = "";
@@ -4898,6 +4958,7 @@ function kwCloseNewPost() {
   document.getElementById('kwNewPostModal').classList.remove('open');
 }
 async function kwSubmitNewPost() {
+  if (kwNewPostHubId) kwSetHub(kwNewPostHubId);
   var err = document.getElementById('kwNewPostErr');
   var topicName = kwNewPostTopicName();
   var title = (document.getElementById('kwNewPostTitle').value || "").trim();
@@ -4948,6 +5009,7 @@ async function kwSubmitNewPost() {
     var created = await workerCallWithPin("createContent", { properties: props });
 
     kwCloseNewPost();
+    kwOpenHubs[kwHubId] = true;
     kwOpenClusters[clusterName] = true;
     kwOpenTopics[topicName] = true;
     if (runId) kwOpenRuns[runId] = true;
@@ -4962,7 +5024,6 @@ async function kwSubmitNewPost() {
     btn.disabled = false;
   }
 }
-document.getElementById('kwNewPostBtn').addEventListener('click', kwOpenNewPost);
 document.getElementById('kwNewPostCluster').addEventListener('change', kwNewPostOnCluster);
 document.getElementById('kwNewPostTopic').addEventListener('change', kwNewPostOnTopic);
 document.getElementById('kwNewPostNiche').addEventListener('change', kwNewPostOnNiche);
@@ -4985,7 +5046,7 @@ function kwToggleEmpty() {
     btn.textContent = kwHideEmpty ? 'Show empty' : 'Hide empty';
     btn.setAttribute('aria-pressed', kwHideEmpty ? 'true' : 'false');
   }
-  if (kwHubId) kwRender();
+  if (Object.keys(kwHubData).length || kwHubId) kwRender();
 }
 function kwSortClick(key, e) {
   if (e.altKey) { kwSortLevels = kwSortLevels.filter(function (l) { return l.key !== key; }); }
@@ -4997,16 +5058,40 @@ function kwSortClick(key, e) {
   else kwSortLevels = [{ key: key, dir: 1 }];
   kwRender();
 }
-function kwRender() {
-  var wrap = document.getElementById('kwWrap');
-  var st = kwHubState(kwHubId);
-  var pv = function (v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; };
-  var removed = st.removedClusters || [];
+function kwPv(v) { var n = parseFloat(String(v || "").replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : n; }
+function kwSortArrow(key) {
+  for (var ai = 0; ai < kwSortLevels.length; ai++) if (kwSortLevels[ai].key === key) return ' <span class="ck-arrow">' + (kwSortLevels[ai].dir === 1 ? "▲" : "▼") + (kwSortLevels.length > 1 ? (ai + 1) + "" : "") + '</span>';
+  return '';
+}
+function kwSortedWithin(items, valuesFor, fallback) {
+  if (!kwSortLevels.length) return items.slice();
+  return items.map(function (item, index) { return { item: item, values: valuesFor(item), index: index }; }).sort(function (a, b) {
+    for (var li = 0; li < kwSortLevels.length; li++) {
+      var lv = kwSortLevels[li], va = a.values[lv.key], vb = b.values[lv.key];
+      if (typeof va === "string" && typeof vb === "string" && (!va || !vb)) {
+        if (va !== vb) return va ? -1 : 1; // empties always last, either direction
+        continue;
+      }
+      var c = (typeof va === "number" && typeof vb === "number") ? va - vb : String(va).localeCompare(String(vb));
+      if (c) return c * lv.dir;
+    }
+    return fallback(a.item, b.item) || a.index - b.index;
+  }).map(function (x) { return x.item; });
+}
+// One hub's rows: the collapse header (true hub totals, visible while
+// collapsed), then, when open, its controls and the existing
+// Cluster -> Topic -> Runs -> Posts drill-down plus an Unplaced section
+// for runs under no topic and posts with no run, so the header counts
+// reconcile. The caller sets this hub's context first (kwSetHub); every
+// interactive element carries data-kwhub so handlers can set it again.
+function kwHubRowsHtml() {
+  var hubId = kwHubId, H = ' data-kwhub="' + esc(hubId) + '"';
+  var st = kwHubState(hubId);
+  var pv = kwPv;
   var byT = {}, order = [];
   kwRows.forEach(function (r) { var t = r.topic || "—"; if (!byT[t]) { byT[t] = []; order.push(t); } byT[t].push(r); });
   (kwHubTopicNames || []).forEach(function (t) { if (!byT[t]) { byT[t] = []; order.push(t); } });
   function clusterOf(t) { return kwTopicCluster[t] || ""; }
-  var cOrder = [];
   var byC = {};
   order.forEach(function (t) {
     var c = clusterOf(t);
@@ -5014,16 +5099,16 @@ function kwRender() {
     byC[c].push({ t: t, rows: byT[t], tot: byT[t].reduce(function (x, r) { return x + pv(r.volume); }, 0) });
   });
   Object.keys(byC).forEach(function (c) { byC[c].sort(function (a, b) { return b.tot - a.tot || a.t.localeCompare(b.t); }); });
-  cOrder = kwClusterNamesList.filter(function (c) { return byC[c]; });
+  var cOrder = kwClusterNamesList.filter(function (c) { return byC[c]; });
   cOrder.sort(function (a, b) {
     var ta = byC[a].reduce(function (x, e) { return x + e.tot; }, 0), tb = byC[b].reduce(function (x, e) { return x + e.tot; }, 0);
     return tb - ta || a.localeCompare(b);
   });
-  var allClusters = kwClusterNamesList.slice().sort(function (a, b) { return a.localeCompare(b); });
   var sections = cOrder.slice();
   kwClusterNamesList.forEach(function (c) { if (sections.indexOf(c) < 0) sections.push(c); });
   if (byC[""]) sections.push("");
-  var R = ' style="text-align:right"';
+  kwByT = byT;
+  kwLastByC = byC;
   function topicPosts(t) { return (kwRunList[t] || []).reduce(function (x, rn) { return x + (kwRunPosts[rn.id] || []).length; }, 0); }
   function kwTypesForPosts(posts) {
     var seen = {}, out = [];
@@ -5045,26 +5130,58 @@ function kwRender() {
     });
     return kwTypesForPosts(posts);
   }
-  function kwArrow(key) {
-    for (var ai = 0; ai < kwSortLevels.length; ai++) if (kwSortLevels[ai].key === key) return ' <span class="ck-arrow">' + (kwSortLevels[ai].dir === 1 ? "\u25b2" : "\u25bc") + (kwSortLevels.length > 1 ? (ai + 1) + "" : "") + '</span>';
-    return '';
+  function runSearches(id) { return (kwRunKw[id] || []).reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0); }
+  function postHtml(pn, pad) {
+    return '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="6"></td></tr>';
   }
-  function kwSortedWithin(items, valuesFor, fallback) {
-    if (!kwSortLevels.length) return items.slice();
-    return items.map(function (item, index) { return { item: item, values: valuesFor(item), index: index }; }).sort(function (a, b) {
-      for (var li = 0; li < kwSortLevels.length; li++) {
-        var lv = kwSortLevels[li], va = a.values[lv.key], vb = b.values[lv.key];
-        if (typeof va === "string" && typeof vb === "string" && (!va || !vb)) {
-          if (va !== vb) return va ? -1 : 1; // empties always last, either direction
-          continue;
-        }
-        var c = (typeof va === "number" && typeof vb === "number") ? va - vb : String(va).localeCompare(String(vb));
-        if (c) return c * lv.dir;
-      }
-      return fallback(a.item, b.item) || a.index - b.index;
-    }).map(function (x) { return x.item; });
+  function sortedPosts(posts, c) {
+    return kwSortedWithin(posts || [], function (pn) {
+      return { name: (pn.name || "").toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: (pn.type || "").toLowerCase(), keywords: 0, searches: 0, runs: 0, posts: 0, todo: 0, brief: 0 };
+    }, function (a, b) { return a.name.localeCompare(b.name); });
   }
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Topic / Run' + kwArrow("name") + '</th><th data-kwsort="cluster" style="text-align:left; padding:2px 10px 4px 0">Cluster' + kwArrow("cluster") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwArrow("type") + '</th><th data-kwsort="keywords"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Keywords' + kwArrow("keywords") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwArrow("brief") + '</th></tr>';
+  function sortedRuns(runs, c) {
+    return kwSortedWithin(runs || [], function (rn) {
+      return { name: (rn.name || "").toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: kwRunType(rn.id).toLowerCase(), keywords: (kwRunKw[rn.id] || []).length, searches: runSearches(rn.id), runs: 0, posts: (kwRunPosts[rn.id] || []).length, todo: runRows[rn.id] && runRows[rn.id].todo ? 1 : 0, brief: runRows[rn.id] && runRows[rn.id].brief ? 1 : 0 };
+    }, function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function runHtml(rn, c, pad) {
+    var posts = sortedPosts(kwRunPosts[rn.id] || [], c);
+    var rOpen = !!kwOpenRuns[rn.id];
+    var rkws = kwRunKw[rn.id] || [];
+    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px"><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
+      + '<td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(kwRunType(rn.id)) + '</td>'
+      + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(rkws.length) || ' ') + '</span></td>'
+      + '<td style="text-align:right; padding:1px 10px 1px 0">' + kwSearches(runSearches(rn.id)) + '</td>'
+      + '<td></td>'
+      + '<td style="text-align:right; padding:1px 0">' + kwNum(posts.length) + '</td>'
+      + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
+      + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
+    if (rOpen) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
+    return h;
+  }
+  var hubOpen = !!kwOpenHubs[hubId];
+  var allPosts = [];
+  Object.keys(kwRunPosts).forEach(function (rid) { allPosts = allPosts.concat(kwRunPosts[rid]); });
+  allPosts = allPosts.concat(kwNoRunPosts || []);
+  var parts = [];
+  if (kwClusterNamesList.length) parts.push(kwClusterNamesList.length + (kwClusterNamesList.length === 1 ? ' cluster' : ' clusters'));
+  if ((kwHubTopicNames || []).length) parts.push(kwHubTopicNames.length + (kwHubTopicNames.length === 1 ? ' topic' : ' topics'));
+  var html = '<tr style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px"><strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong></td>'
+    + '<td style="padding:7px 10px 7px 0; color:#b9c4bb">' + esc(parts.join(' · ')) + '</td>'
+    + '<td style="padding:7px 10px 7px 0; color:#b9c4bb">' + esc(kwTypesForPosts(allPosts)) + '</td>'
+    + '<td style="text-align:right; padding:7px 10px 7px 0">' + kwNum(kwRows.length) + '</td>'
+    + '<td style="text-align:right; padding:7px 10px 7px 0">' + kwSearches(kwRows.reduce(function (x, r) { return x + pv(r.volume); }, 0)) + '</td>'
+    + '<td style="text-align:right; padding:7px 10px 7px 0"><strong>' + kwNum(kwHubTotals.runs) + '</strong></td>'
+    + '<td style="text-align:right; padding:7px 0"><strong>' + kwNum(kwHubTotals.posts) + '</strong></td><td></td><td></td></tr>';
+  if (!hubOpen) return html;
+  html += '<tr><td colspan="9" style="padding:6px 0 8px 16px">'
+    + '<button data-kwaddcluster="1"' + H + ' class="ghost" type="button">Add cluster</button> '
+    + '<button data-kwaddtopic="1"' + H + ' class="ghost" type="button">Add topic</button> '
+    + '<button data-kwnewpost="1"' + H + ' type="button">New post</button> '
+    + '<span class="live-note" style="margin:0 6px 0 14px">New keyword run in ' + esc(hubNames[hubId] || 'this hub') + ':</span>'
+    + '<textarea data-kwideas="' + esc(hubId) + '"' + H + ' rows="2" style="width:min(340px,100%); vertical-align:middle" placeholder="One keyword idea per line">' + esc(kwIdeaDrafts[hubId] || '') + '</textarea> '
+    + '<button data-kwrunideas="1"' + H + ' class="ghost" type="button">Run keyword run</button>'
+    + '</td></tr>';
   sections.forEach(function (c) {
     var list = kwSortedWithin(byC[c] || [], function (e) {
       return { name: e.t.toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: kwTopicType(e.t).toLowerCase(), keywords: e.rows.length, searches: e.tot, runs: kwRunCounts[e.t] || 0, posts: topicPosts(e.t), todo: 0, brief: 0 };
@@ -5074,68 +5191,89 @@ function kwRender() {
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
     var cposts = list.reduce(function (x, e) { return x + topicPosts(e.t); }, 0);
-    var ctype = kwClusterType(list);
-    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '" style="padding:5px 10px 5px 0; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '" style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '" title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '" title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(ctype) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + ckw + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (ctot ? '~' + ctot.toLocaleString('en-US') : '—') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cruns ? cruns : '') + '</td><td style="text-align:right; padding:5px 0">' + (cposts ? cposts : '') + '</td><td></td><td></td></tr>';
+    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '"' + H + ' style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(kwClusterType(list)) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(ckw) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(ctot) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(cruns) + '</td><td style="text-align:right; padding:5px 0">' + kwNum(cposts) + '</td><td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
-      html += '<tr><td style="padding:2px 10px 2px 16px"><span data-kwtopic="' + esc(e.t) + '" style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '" title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '" title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
+      html += '<tr><td style="padding:2px 10px 2px 32px"><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
         + '<td></td><td style="padding:2px 10px 2px 0; color:#b9c4bb">' + esc(kwTopicType(e.t)) + '</td>'
-        + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '" title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + e.rows.length + '</span></td>'
-        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (e.tot ? '~' + e.tot.toLocaleString('en-US') : '—') + '</td>'
-        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (kwRunCounts[e.t] ? kwRunCounts[e.t] : '') + '</td>'
-        + '<td style="text-align:right; padding:2px 0">' + (topicPosts(e.t) ? topicPosts(e.t) : '') + '</td><td></td><td></td></tr>';
-      if (open) {
-        var rns = kwSortedWithin(kwRunList[e.t] || [], function (rn) {
-          var rkws = kwRunKw[rn.id] || [];
-          return { name: (rn.name || "").toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: kwRunType(rn.id).toLowerCase(), keywords: rkws.length, searches: rkws.reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0), runs: 0, posts: (kwRunPosts[rn.id] || []).length, todo: runRows[rn.id] && runRows[rn.id].todo ? 1 : 0, brief: runRows[rn.id] && runRows[rn.id].brief ? 1 : 0 };
-        }, function (a, b) { return a.name.localeCompare(b.name); });
-        rns.forEach(function (rn) {
-          var posts = kwSortedWithin(kwRunPosts[rn.id] || [], function (pn) {
-            return { name: (pn.name || "").toLowerCase(), cluster: (c || "No cluster").toLowerCase(), type: (pn.type || "").toLowerCase(), keywords: 0, searches: 0, runs: 0, posts: 0, todo: 0, brief: 0 };
-          }, function (a, b) { return a.name.localeCompare(b.name); });
-          var rOpen = !!kwOpenRuns[rn.id];
-          var rkws = kwRunKw[rn.id] || [];
-          var rtot = rkws.reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0);
-          html += '<tr><td colspan="2" style="padding:1px 10px 1px 46px"><span data-kwrun="' + rn.id + '" style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '" title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
-            + '<td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(kwRunType(rn.id)) + '</td>'
-            + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '" title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + rkws.length + '</span></td>'
-            + '<td style="text-align:right; padding:1px 10px 1px 0">' + (rtot ? '~' + rtot.toLocaleString('en-US') : '—') + '</td>'
-            + '<td></td>'
-            + '<td style="text-align:right; padding:1px 0">' + (posts.length ? posts.length : '') + '</td>'
-            + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '">' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
-            + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '">' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
-          if (rOpen) posts.forEach(function (pn) { html += '<tr><td colspan="2" style="padding:1px 10px 1px 66px; color:#d7ddd8"><span data-kwpost="' + pn.id + '" title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="6"></td></tr>'; });
-        });
-      }
+        + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(e.rows.length) || ' ') + '</span></td>'
+        + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwSearches(e.tot) + '</td>'
+        + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwNum(kwRunCounts[e.t] || 0) + '</td>'
+        + '<td style="text-align:right; padding:2px 0">' + kwNum(topicPosts(e.t)) + '</td><td></td><td></td></tr>';
+      if (open) sortedRuns(kwRunList[e.t] || [], c).forEach(function (rn) { html += runHtml(rn, c, 62); });
     });
   });
+  if ((kwUnplacedRuns || []).length || (kwNoRunPosts || []).length) {
+    var uPosts = [];
+    kwUnplacedRuns.forEach(function (rn) { uPosts = uPosts.concat(kwRunPosts[rn.id] || []); });
+    uPosts = uPosts.concat(kwNoRunPosts || []);
+    var uKw = kwUnplacedRuns.reduce(function (x, rn) { return x + (kwRunKw[rn.id] || []).length; }, 0);
+    var uTot = kwUnplacedRuns.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
+    html += '<tr style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer"><strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong></td><td></td>'
+      + '<td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(kwTypesForPosts(uPosts)) + '</td>'
+      + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(uKw) + '</td>'
+      + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(uTot) + '</td>'
+      + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(kwUnplacedRuns.length) + '</td>'
+      + '<td style="text-align:right; padding:5px 0">' + kwNum(uPosts.length) + '</td><td></td><td></td></tr>';
+    if (kwOpenUnplaced) {
+      sortedRuns(kwUnplacedRuns, "Unplaced").forEach(function (rn) { html += runHtml(rn, "Unplaced", 46); });
+      sortedPosts(kwNoRunPosts || [], "Unplaced").forEach(function (pn) { html += postHtml(pn, 46); });
+    }
+  }
+  return html;
+}
+function kwRender() {
+  var wrap = document.getElementById('kwWrap');
+  var ids = kwHubIds().filter(function (id) { return kwHubData[id] || id === kwHubId; });
+  if (!wrap || !ids.length) return;
+  var focus = kwHubId;
+  var R = ' style="text-align:right"';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Run' + kwSortArrow("name") + '</th><th data-kwsort="cluster" style="text-align:left; padding:2px 10px 4px 0">Cluster' + kwSortArrow("cluster") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="keywords"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Keywords' + kwSortArrow("keywords") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwSortArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
-  kwLastByC = byC;
   wrap.innerHTML = html;
+  kwBindChecker(wrap);
+  if (focus && kwHubData[focus]) kwSetHub(focus);
+}
+function kwBindChecker(wrap) {
+  function hubOf(el) { var id = el.getAttribute('data-kwhub'); if (id) kwSetHub(id); return id; }
   wrap.querySelectorAll('th[data-kwsort]').forEach(function (th) {
     th.style.cursor = 'pointer';
     th.title = 'Click to sort within headings; Ctrl+click adds a level; Alt+click removes one';
     th.addEventListener('click', function (e) { kwSortClick(th.getAttribute('data-kwsort'), e); });
   });
-  wrap.querySelectorAll('[data-kwtodo]').forEach(function (td) { td.addEventListener('click', function () { openRunTodoModal(td.getAttribute('data-kwtodo')); }); });
-  wrap.querySelectorAll('[data-kwbrief]').forEach(function (td) { td.addEventListener('click', function () { openRunBriefModal(td.getAttribute('data-kwbrief')); }); });
+  wrap.querySelectorAll('[data-kwhubhead]').forEach(function (h) {
+    h.addEventListener('click', function () { var id = hubOf(h); kwOpenHubs[id] = !kwOpenHubs[id]; kwRender(); });
+  });
+  wrap.querySelectorAll('[data-kwaddcluster]').forEach(function (b) { b.addEventListener('click', function () { return kwAddCluster(hubOf(b)); }); });
+  wrap.querySelectorAll('[data-kwaddtopic]').forEach(function (b) { b.addEventListener('click', function () { return kwAddTopic(hubOf(b)); }); });
+  wrap.querySelectorAll('[data-kwnewpost]').forEach(function (b) { b.addEventListener('click', function () { kwOpenNewPost(hubOf(b)); }); });
+  wrap.querySelectorAll('[data-kwrunideas]').forEach(function (b) { b.addEventListener('click', function () { return kwRunIdeas(hubOf(b)); }); });
+  wrap.querySelectorAll('[data-kwideas]').forEach(function (ta) {
+    ta.addEventListener('input', function () { kwIdeaDrafts[ta.getAttribute('data-kwideas')] = ta.value; });
+  });
+  wrap.querySelectorAll('[data-kwunplaced]').forEach(function (h) {
+    h.addEventListener('click', function () { hubOf(h); kwOpenUnplaced = !kwOpenUnplaced; kwRender(); });
+  });
+  wrap.querySelectorAll('[data-kwtodo]').forEach(function (td) { td.addEventListener('click', function () { hubOf(td); openRunTodoModal(td.getAttribute('data-kwtodo')); }); });
+  wrap.querySelectorAll('[data-kwbrief]').forEach(function (td) { td.addEventListener('click', function () { hubOf(td); openRunBriefModal(td.getAttribute('data-kwbrief')); }); });
   wrap.querySelectorAll('[data-kwchead]').forEach(function (h) {
-    h.addEventListener('click', function () { var c = h.getAttribute('data-kwchead'); kwOpenClusters[c] = !kwOpenClusters[c]; kwRender(); });
+    h.addEventListener('click', function () { hubOf(h); var c = h.getAttribute('data-kwchead'); kwOpenClusters[c] = !kwOpenClusters[c]; kwRender(); });
   });
   wrap.querySelectorAll('[data-kwcedit]').forEach(function (x) {
-    x.addEventListener('click', function (ev) { ev.stopPropagation(); kwRenameCluster(x.getAttribute('data-kwcedit')); });
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); hubOf(x); kwRenameCluster(x.getAttribute('data-kwcedit')); });
   });
   wrap.querySelectorAll('[data-kwtren]').forEach(function (x) {
-    x.addEventListener('click', function (ev) { ev.stopPropagation(); kwOpenTopicEdit(x.getAttribute('data-kwtren')); });
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); hubOf(x); kwOpenTopicEdit(x.getAttribute('data-kwtren')); });
   });
   wrap.querySelectorAll('[data-kwtrem]').forEach(function (x) {
-    x.addEventListener('click', function (ev) { ev.stopPropagation(); kwRemoveTopic(x.getAttribute('data-kwtrem')); });
+    x.addEventListener('click', function (ev) { ev.stopPropagation(); hubOf(x); kwRemoveTopic(x.getAttribute('data-kwtrem')); });
   });
   wrap.querySelectorAll('[data-kwcdel]').forEach(function (x) {
     x.addEventListener('click', async function (ev) {
-      ev.stopPropagation();
+      ev.stopPropagation(); hubOf(x);
       var c = x.getAttribute('data-kwcdel');
       if (!window.confirm('Remove cluster "' + c + '"? Its topics move to No cluster.')) return;
       if (!kwClusterRows.length) await kwSeedClustersDb();
@@ -5154,57 +5292,58 @@ function kwRender() {
   function kwTableHtml(rows) {
     if (!rows.length) return '<p class="live-note" style="margin:0">No keywords yet.</p>';
     var h = '<table style="border-collapse:collapse; font-size:13px"><tr><th style="text-align:left; padding:2px 10px 4px 0">Keyword</th><th style="text-align:left; padding:2px 10px 4px 0">Searches/mo</th><th style="text-align:left">Intent</th></tr>';
-    rows.slice().sort(function (a, b) { return pv(b.volume) - pv(a.volume) || a.kw.localeCompare(b.kw); }).forEach(function (r) {
-      h += '<tr><td style="padding:1px 10px 1px 0; color:#2fae5f">' + esc(r.kw) + '</td><td style="padding:1px 10px 1px 0">' + (r.volume ? esc(r.volume) : '—') + '</td><td>' + (r.intent || '') + '</td></tr>';
+    rows.slice().sort(function (a, b) { return kwPv(b.volume) - kwPv(a.volume) || a.kw.localeCompare(b.kw); }).forEach(function (r) {
+      h += '<tr><td style="padding:1px 10px 1px 0; color:#2fae5f">' + esc(r.kw) + '</td><td style="padding:1px 10px 1px 0">' + (kwPv(r.volume) ? esc(r.volume) : '') + '</td><td>' + (r.intent || '') + '</td></tr>';
     });
     return h + '</table>';
   }
   wrap.querySelectorAll('[data-kwmcluster]').forEach(function (sp) {
     sp.addEventListener('click', function (ev) {
-      ev.stopPropagation();
+      ev.stopPropagation(); var hubId = hubOf(sp);
       var c = sp.getAttribute('data-kwmcluster'), rows = [];
-      (byC[c] || []).forEach(function (e) { rows = rows.concat(byT[e.t]); });
-      kwShowModal('Keywords — ' + (c || 'No cluster'), kwTableHtml(rows), { kind: 'cluster', key: c, label: c || 'No cluster' });
+      (kwLastByC[c] || []).forEach(function (e) { rows = rows.concat(kwByT[e.t] || []); });
+      kwShowModal('Keywords — ' + (hubNames[hubId] || '') + ' · ' + (c || 'No cluster'), kwTableHtml(rows), { kind: 'cluster', key: c, label: c || 'No cluster', hubId: hubId });
     });
   });
   wrap.querySelectorAll('[data-kwmtopic]').forEach(function (sp) {
     sp.addEventListener('click', function () {
-      var t = sp.getAttribute('data-kwmtopic');
-      kwShowModal('Keywords — ' + t, kwTableHtml(byT[t] || []), { kind: 'topic', key: t, label: t });
+      var hubId = hubOf(sp), t = sp.getAttribute('data-kwmtopic');
+      kwShowModal('Keywords — ' + (hubNames[hubId] || '') + ' · ' + t, kwTableHtml(kwByT[t] || []), { kind: 'topic', key: t, label: t, hubId: hubId });
     });
   });
   wrap.querySelectorAll('[data-kwmrun]').forEach(function (sp) {
     sp.addEventListener('click', function () {
-      var id = sp.getAttribute('data-kwmrun'), vols = st.volumes || {};
+      var hubId = hubOf(sp), id = sp.getAttribute('data-kwmrun'), vols = kwHubState(hubId).volumes || {};
       var rows = (kwRunKw[id] || []).map(function (k) { return { kw: k, volume: vols[k.toLowerCase()] || '', intent: '' }; });
-      kwShowModal('Run keywords — ' + sp.getAttribute('data-kwmrunname'), rows.length ? kwTableHtml(rows) : '<p class="live-note" style="margin:0">No keyword research on this run yet. Run a seed below to start it.</p>', { kind: 'run', key: id, label: sp.getAttribute('data-kwmrunname') });
+      kwShowModal('Run keywords — ' + (hubNames[hubId] || '') + ' · ' + sp.getAttribute('data-kwmrunname'), rows.length ? kwTableHtml(rows) : '<p class="live-note" style="margin:0">No keyword research on this run yet. Run a seed below to start it.</p>', { kind: 'run', key: id, label: sp.getAttribute('data-kwmrunname'), hubId: hubId });
     });
   });
   wrap.querySelectorAll('[data-kwpost]').forEach(function (sp) {
-    sp.addEventListener('click', function () { openWriteModal(sp.getAttribute('data-kwpost')); });
+    sp.addEventListener('click', function () { hubOf(sp); openWriteModal(sp.getAttribute('data-kwpost')); });
   });
   wrap.querySelectorAll('[data-kweditrun]').forEach(function (sp) {
-    sp.addEventListener('click', function () { openCategoryModal('run', sp.getAttribute('data-kweditrun')); });
+    sp.addEventListener('click', function () { hubOf(sp); openCategoryModal('run', sp.getAttribute('data-kweditrun')); });
     sp.setAttribute('draggable', 'true');
-    sp.title = 'Edit this run — or drag it onto a topic';
-    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: sp.getAttribute('data-kweditrun') })); });
+    sp.title = 'Edit this run — or drag it onto a topic in this hub';
+    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: sp.getAttribute('data-kweditrun'), hubId: sp.getAttribute('data-kwhub') })); });
   });
   wrap.querySelectorAll('[data-kwrun]').forEach(function (h) {
-    h.addEventListener('click', function () { var id = h.getAttribute('data-kwrun'); kwOpenRuns[id] = !kwOpenRuns[id]; kwRender(); });
+    h.addEventListener('click', function () { hubOf(h); var id = h.getAttribute('data-kwrun'); kwOpenRuns[id] = !kwOpenRuns[id]; kwRender(); });
     h.setAttribute('draggable', 'true');
-    h.title = 'Drag onto a topic to move this run';
-    h.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: h.getAttribute('data-kwrun') })); });
+    h.title = 'Drag onto a topic in this hub to move this run';
+    h.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'run', id: h.getAttribute('data-kwrun'), hubId: h.getAttribute('data-kwhub') })); });
   });
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (sp) {
     sp.setAttribute('draggable', 'true');
-    sp.title = 'Drag onto a cluster to move this topic';
-    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'topic', name: sp.getAttribute('data-kwtopic') })); });
+    sp.title = 'Drag onto a cluster in this hub to move this topic';
+    sp.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'topic', name: sp.getAttribute('data-kwtopic'), hubId: sp.getAttribute('data-kwhub') })); });
     sp.addEventListener('dragover', function (e) { e.preventDefault(); });
     sp.addEventListener('drop', async function (e) {
       e.preventDefault();
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (d.kind !== 'run') return;
+        if (d.kind !== 'run' || d.hubId !== sp.getAttribute('data-kwhub')) return; // never move a run across hubs
+        hubOf(sp);
         var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
         kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(kwHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
         var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
@@ -5245,7 +5384,8 @@ function kwRender() {
       e.preventDefault();
       try {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
-        if (d.kind !== 'topic') return;
+        if (d.kind !== 'topic' || d.hubId !== h.getAttribute('data-kwhub')) return; // never move a topic across hubs
+        hubOf(h);
         var c = h.getAttribute('data-kwchead');
         kwOpenClusters[c] = true;
         await kwMoveTopicDb(d.name, c);
@@ -5253,11 +5393,12 @@ function kwRender() {
     });
   });
   wrap.querySelectorAll('[data-kwtopic]').forEach(function (h) {
-    h.addEventListener('click', function () { var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
+    h.addEventListener('click', function () { hubOf(h); var t = h.getAttribute('data-kwtopic'); kwOpenTopics[t] = !kwOpenTopics[t]; kwRender(); });
   });
 }
-async function kwRunIdeas() {
-  var ta = document.getElementById('kwIdeas'), note = document.getElementById('kwNote');
+async function kwRunIdeas(hubId) {
+  if (hubId) kwSetHub(hubId);
+  var ta = document.querySelector('[data-kwideas="' + kwHubId + '"]'), note = document.getElementById('kwNote');
   if (!ta || !kwHubId) return;
   var seeds = kwSplitList(ta.value);
   if (!seeds.length) { if (note) note.textContent = "Type at least one seed idea first."; return; }
@@ -5266,11 +5407,12 @@ async function kwRunIdeas() {
   try { var d = await workerCall("kwRun", { seeds: seeds }); found = d.keywords || []; }
   catch (e) { if (note) note.textContent = "Run failed: " + e.message; return; }
   var st = kwHubState(kwHubId), have = {};
-  st.runKws.forEach(function (k) { have[k.toLowerCase()] = 1; });
+  st.runKws.forEach(function (k) { have[String(k && k.kw ? k.kw : k).toLowerCase()] = 1; });
   kwRows.forEach(function (r) { have[r.kw.toLowerCase()] = 1; });
   var added = 0;
   found.forEach(function (k) { if (!have[k.toLowerCase()]) { st.runKws.push(k); have[k.toLowerCase()] = 1; added++; } });
   ta.value = "";
+  kwIdeaDrafts[kwHubId] = "";
   if (note) note.textContent = added ? "Run done — " + added + " new keywords entered the table." : "The run found nothing new for those seeds.";
   if (added) await kwSaveState();
   kwLoad(kwHubId);
