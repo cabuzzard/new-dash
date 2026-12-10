@@ -5677,6 +5677,8 @@ function kwSortArrow(key) {
   return '';
 }
 function kwSortedWithin(items, valuesFor, fallback) {
+  // Drop any stale level for a column the checker no longer shows (e.g. Posts).
+  kwSortLevels = kwSortLevels.filter(function (l) { return ["name", "type", "searches", "runs", "todo", "brief"].indexOf(l.key) >= 0; });
   if (!kwSortLevels.length) return items.slice();
   return items.map(function (item, index) { return { item: item, values: valuesFor(item), index: index }; }).sort(function (a, b) {
     for (var li = 0; li < kwSortLevels.length; li++) {
@@ -5774,16 +5776,16 @@ function kwHubRowsHtml() {
   }
   function runSearches(id) { return (kwRunKw[id] || []).reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0); }
   function postHtml(pn, pad) {
-    return '<tr><td style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><input type="checkbox" class="kw-sel" data-kwselpost="' + esc(pn.id) + '"' + H + (selected[pn.id] ? ' checked' : '') + ' title="Select this post for bulk edit"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="5"></td></tr>';
+    return '<tr><td style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><input type="checkbox" class="kw-sel" data-kwselpost="' + esc(pn.id) + '"' + H + (selected[pn.id] ? ' checked' : '') + ' title="Select this post for bulk edit"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="4"></td></tr>';
   }
   function sortedPosts(posts, c) {
     return kwSortedWithin(posts || [], function (pn) {
-      return { name: (pn.name || "").toLowerCase(), type: (pn.type || "").toLowerCase(), searches: 0, runs: 0, posts: 0, todo: 0, brief: 0 };
+      return { name: (pn.name || "").toLowerCase(), type: (pn.type || "").toLowerCase(), searches: 0, runs: 0, todo: 0, brief: 0 };
     }, function (a, b) { return a.name.localeCompare(b.name); });
   }
   function sortedRuns(runs, c) {
     return kwSortedWithin(runs || [], function (rn) {
-      return { name: (rn.name || "").toLowerCase(), type: "", searches: runSearches(rn.id), runs: 0, posts: (kwRunPosts[rn.id] || []).length, todo: runRows[rn.id] && runRows[rn.id].todo ? 1 : 0, brief: runRows[rn.id] && runRows[rn.id].brief ? 1 : 0 };
+      return { name: (rn.name || "").toLowerCase(), type: "", searches: runSearches(rn.id), runs: 0, todo: runRows[rn.id] && runRows[rn.id].todo ? 1 : 0, brief: runRows[rn.id] && runRows[rn.id].brief ? 1 : 0 };
     }, function (a, b) { return a.name.localeCompare(b.name); });
   }
   function runHtml(rn, c, pad, ctx) {
@@ -5798,7 +5800,6 @@ function kwHubRowsHtml() {
       + '<td></td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(runSearches(rn.id)) || '—') + '</span></td>'
       + '<td></td>'
-      + '<td style="text-align:right; padding:1px 0">' + kwNum(posts.length) + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
     if (rOpen) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
@@ -5831,7 +5832,7 @@ function kwHubRowsHtml() {
   function sortedNiches(groups, c) {
     return kwSortedWithin(groups || [], function (g) {
       var posts = nichePostList(g);
-      return { name: g.name.toLowerCase(), type: "", searches: g.runs.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0), runs: g.runs.length, posts: posts.length, todo: 0, brief: 0 };
+      return { name: g.name.toLowerCase(), type: "", searches: g.runs.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0), runs: g.runs.length, todo: 0, brief: 0 };
     }, function (a, b) { return (!a.id) - (!b.id) || a.name.localeCompare(b.name); });
   }
   function nicheHtml(g, t, c) {
@@ -5846,7 +5847,7 @@ function kwHubRowsHtml() {
       + '</td><td></td>'
       + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwSearches(tot) + '</td>'
       + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwNum(g.runs.length) + '</td>'
-      + '<td style="text-align:right; padding:2px 0">' + kwNum(posts.length) + '</td><td></td><td></td></tr>';
+      + '<td></td><td></td></tr>';
     if (open) sortedRuns(g.runs, c).forEach(function (rn) { h += runHtml(rn, c, 78, { topic: t, cluster: c }); });
     return h;
   }
@@ -5860,17 +5861,16 @@ function kwHubRowsHtml() {
   var html = '<tr style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + (parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td></td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + kwSearches(kwRows.reduce(function (x, r) { return x + pv(r.volume); }, 0)) + '</td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0"><strong>' + kwNum(kwHubTotals.runs) + '</strong></td>'
-    + '<td style="text-align:right; padding:7px 0"><strong>' + kwNum(kwHubTotals.posts) + '</strong></td><td></td><td></td></tr>';
+    + '<td></td><td></td></tr>';
   if (!hubOpen) return html;
   sections.forEach(function (c) {
     var list = kwSortedWithin(byC[c] || [], function (e) {
-      return { name: e.t.toLowerCase(), type: "", searches: e.tot, runs: kwRunCounts[e.t] || 0, posts: topicPosts(e.t), todo: 0, brief: 0 };
+      return { name: e.t.toLowerCase(), type: "", searches: e.tot, runs: kwRunCounts[e.t] || 0, todo: 0, brief: 0 };
     }, function (a, b) { return b.tot - a.tot || a.t.localeCompare(b.t); });
     var cOpen = !!kwOpenClusters[c];
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
-    var cposts = list.reduce(function (x, e) { return x + topicPosts(e.t); }, 0);
-    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0"><span data-kwmcluster="' + esc(c) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(ctot) || '—') + '</span></td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(cruns) + '</td><td style="text-align:right; padding:5px 0">' + kwNum(cposts) + '</td><td></td><td></td></tr>';
+    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0"><span data-kwmcluster="' + esc(c) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(ctot) || '—') + '</span></td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(cruns) + '</td><td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
@@ -5879,7 +5879,7 @@ function kwHubRowsHtml() {
         + '<td></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(e.tot) || '—') + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwNum(kwRunCounts[e.t] || 0) + '</td>'
-        + '<td style="text-align:right; padding:2px 0">' + kwNum(topicPosts(e.t)) + '</td><td></td><td></td></tr>';
+        + '<td></td><td></td></tr>';
       if (open) sortedNiches(topicNicheGroups(e.t), c).forEach(function (g) { html += nicheHtml(g, e.t, c); });
     });
   });
@@ -5891,7 +5891,7 @@ function kwHubRowsHtml() {
     html += '<tr style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(uPosts, hubId) + '<strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong></td><td></td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(uTot) + '</td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(kwUnplacedRuns.length) + '</td>'
-      + '<td style="text-align:right; padding:5px 0">' + kwNum(uPosts.length) + '</td><td></td><td></td></tr>';
+      + '<td></td><td></td></tr>';
     if (kwOpenUnplaced) {
       sortedRuns(kwUnplacedRuns, "Unplaced").forEach(function (rn) { html += runHtml(rn, "Unplaced", 46, { unplaced: true, cluster: "" }); });
       sortedPosts(kwNoRunPosts || [], "Unplaced").forEach(function (pn) { html += postHtml(pn, 46); });
@@ -5954,7 +5954,7 @@ function kwRender() {
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwSortArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
   kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
