@@ -1560,10 +1560,10 @@ function appendRunPlacement(row) {
     .filter(function (t) { return (t.hub || []).indexOf(hubId) >= 0 || t.id === curTopic; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
   var tOpts = '<option value="">No topic</option>' + topics.map(function (t) { return '<option value="' + t.id + '"' + (t.id === curTopic ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '<option value="__new__">+ Add new…</option>';
-  var clusterHtml = '<div class="field"><label for="cat_p_cluster">Cluster (of the topic)</label><select id="cat_p_cluster"><option value="">Loading…</option></select></div>';
+  var clusterHtml = '<div class="field"><label for="cat_p_cluster">Cluster (of the topic) <button type="button" class="ghost" id="cat_p_cluster_add">+ Add new</button></label><select id="cat_p_cluster"><option value="">Loading…</option></select></div>';
   document.getElementById('catFields').innerHTML +=
-    '<div class="field"><label for="cat_p_topic">Topic</label><select id="cat_p_topic">' + tOpts + '</select></div>'
-    + '<div class="field"><label for="cat_p_niche">Niche</label><select id="cat_p_niche">' + catNicheOptions(hubId, curTopic, curNiche) + '</select></div>'
+    '<div class="field"><label for="cat_p_topic">Topic <button type="button" class="ghost" id="cat_p_topic_add">+ Add new</button></label><select id="cat_p_topic">' + tOpts + '</select></div>'
+    + '<div class="field"><label for="cat_p_niche">Niche <button type="button" class="ghost" id="cat_p_niche_add">+ Add new</button></label><select id="cat_p_niche">' + catNicheOptions(hubId, curTopic, curNiche) + '</select></div>'
     + clusterHtml
     + '<p class="sub">Topic, niche and cluster all save to the database — a run sits under a topic through its niche, and the topic\'s cluster lives in the Clusters database.</p>';
   var tSel = document.getElementById('cat_p_topic');
@@ -1598,6 +1598,9 @@ function appendRunPlacement(row) {
       nSel.appendChild(o); nSel.value = res.id;
     } catch (e) { window.alert("Could not create the niche: " + e.message); nSel.value = ""; }
   });
+  document.getElementById('cat_p_topic_add').addEventListener('click', function () { var t = document.getElementById('cat_p_topic'); t.value = '__new__'; t.dispatchEvent(new Event('change')); });
+  document.getElementById('cat_p_niche_add').addEventListener('click', function () { var t = document.getElementById('cat_p_niche'); t.value = '__new__'; t.dispatchEvent(new Event('change')); });
+  document.getElementById('cat_p_cluster_add').addEventListener('click', function () { var t = document.getElementById('cat_p_cluster'); t.value = '__new__'; t.dispatchEvent(new Event('change')); });
   var cSel = document.getElementById('cat_p_cluster');
   cSel.addEventListener('change', function () {
     if (cSel.value !== "__new__") return;
@@ -2303,6 +2306,7 @@ function renderAcList(f) {
   if (addAcIsParent(f) && typed && !acExact(f, typed) && !items.length) {
     html += '<div class="ac-item ac-note">No match — pick an existing row</div>';
   }
+  if (addAcAllowNew(f) && !items.some(function (it) { return it.isNew; })) html += '<div class="ac-item ac-new" data-addnew="1">+ Add new…</div>';
   box.innerHTML = html;
   box.classList.add('open');
   acOpenKey = f.key;
@@ -2351,6 +2355,7 @@ function acItemDown(f, e) {
   var t = e.target || null;
   var guard = 0;
   while (t && guard < 5) {
+    if (t.getAttribute && t.getAttribute('data-addnew')) { var nm = (window.prompt('Name the new ' + (f.label || 'value') + ':') || '').trim(); if (nm) acPick(f, nm, true); return; }
     var idx = (t.getAttribute && t.getAttribute('data-idx'));
     if (idx !== null && idx !== undefined && idx !== '') { acPickIndex(f.key, parseInt(idx, 10)); return; }
     if (t === e.currentTarget) return;
@@ -4617,7 +4622,21 @@ function kwRender() {
         var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
         kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName) topicId = tp.id; });
         var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
-        if (!topicId || !niches.length) { alert('"' + topicName + '" has no niches yet - a run joins a topic through a niche. Give the topic a niche first, then drag the run in.'); return; }
+        if (!topicId) {
+          var tc = await workerCallWithPin("createTopic", { name: topicName, hubId: kwHubId });
+          topicId = tc.id;
+          topicRows[topicId] = { id: topicId, name: tc.name || topicName, hub: [kwHubId], keywords: "", audience: "", todo: "" };
+          topicNames[topicId] = tc.name || topicName;
+          kwTopicsCache.topics.push(topicRows[topicId]);
+        }
+        if (!niches.length) {
+          var nc = await workerCallWithPin("createNiche", { name: topicName, hubId: kwHubId, topicId: topicId });
+          var nrow = { id: nc.id, name: nc.name || topicName, hub: [kwHubId], topic: [topicId], keywords: "", audience: "", todo: "" };
+          nicheRows[nc.id] = nrow;
+          nicheNames[nc.id] = nrow.name;
+          kwTopicsCache.niches.push(nrow);
+          niches = [nrow];
+        }
         var pick = niches[0];
         if (niches.length > 1) {
           var ans = window.prompt('Which niche in ' + topicName + '?\n' + niches.map(function (n, i) { return (i + 1) + '. ' + n.name; }).join('\n'), '1');
