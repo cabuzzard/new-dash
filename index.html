@@ -65,6 +65,7 @@
   .bulk-bar input[type="text"], .bulk-bar input[type="url"] { flex: 1 1 260px; min-width: 200px; }
   .bulk-bar label { font-size: 14px; color: #b9c4bb; }
   .kw-sel { margin: 0 6px 0 0; vertical-align: middle; cursor: pointer; }
+  .kw-sel:disabled { cursor: default; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -5121,11 +5122,12 @@ function kwSortedWithin(items, valuesFor, fallback) {
   }).map(function (x) { return x.item; });
 }
 // Checker bulk-edit selection. Each render registers one exact post-id set
-// per heading that contains posts (hub, cluster incl. No cluster, topic,
-// run, Unplaced) — computed from the checker structure itself, nested and
-// collapsed/hidden posts included, deduped, and hub-scoped because each
-// hub's rows are built from its own snapshot. Ticking a heading selects
-// exactly that set in the global `selected`; unticking removes exactly it.
+// per heading (hub, cluster incl. No cluster, topic, run, Unplaced) —
+// computed from the checker structure itself, nested and collapsed/hidden
+// posts included, deduped, and hub-scoped because each hub's rows are
+// built from its own snapshot. Ticking a heading selects exactly that set
+// in the global `selected`; unticking removes exactly it. Empty headings
+// still get a disabled box so every level keeps the same indent.
 var kwSelSets = [];
 function kwPostIds(posts) {
   var seen = {}, out = [];
@@ -5134,10 +5136,13 @@ function kwPostIds(posts) {
 }
 function kwHeadingSelBox(posts, hubId) {
   var ids = kwPostIds(posts);
-  if (!ids.length) return "";
   var idx = kwSelSets.length;
   kwSelSets.push(ids);
-  return '<input type="checkbox" class="kw-sel" data-kwselset="' + idx + '" data-kwhub="' + esc(hubId) + '" title="Select every post under this heading for bulk edit">';
+  // The wrapper stops clicks even when the box is disabled (a disabled
+  // input fires no click of its own, so the heading would get it).
+  return '<span data-kwselwrap="1"><input type="checkbox" class="kw-sel" data-kwselset="' + idx + '" data-kwhub="' + esc(hubId) + '"'
+    + (ids.length ? ' title="Select every post under this heading for bulk edit"' : ' disabled title="No posts under this heading"')
+    + '></span>';
 }
 function kwSyncSelChecks(wrap) {
   wrap = wrap || document.getElementById('kwWrap');
@@ -5322,7 +5327,11 @@ function kwBindChecker(wrap) {
     th.addEventListener('click', function (e) { kwSortClick(th.getAttribute('data-kwsort'), e); });
   });
   // Bulk-edit boxes: never toggle a collapse, open an editor, start a
-  // drag, or open the keyword modal — clicks stop here.
+  // drag, or open the keyword modal — clicks stop here. The wrapper
+  // covers disabled empty-heading boxes too.
+  wrap.querySelectorAll('[data-kwselwrap]').forEach(function (w) {
+    w.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  });
   wrap.querySelectorAll('input[data-kwselpost]').forEach(function (box) {
     box.addEventListener('click', function (ev) { ev.stopPropagation(); });
     box.addEventListener('change', function (ev) {
