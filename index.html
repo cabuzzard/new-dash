@@ -5751,7 +5751,7 @@ document.getElementById('kwNewPostModal').addEventListener('click', function (e)
 
 var kwOpenRuns = {};
 var kwSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes; rows sort only inside their existing headings
-var kwHideEmpty = false; // when true, topic rows with no runs are hidden; cluster headings and totals stay as they are
+var kwHideEmpty = false; // when true, every heading with no runs inside it (transitively) is removed up through cluster; hubs and runs always stay
 function kwToggleEmpty() {
   kwHideEmpty = !kwHideEmpty;
   var btn = document.getElementById('kwEmptyToggle');
@@ -5970,6 +5970,11 @@ function kwHubRowsHtml() {
     var cOpen = !!kwOpenClusters[c];
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
+    // Hide empty removes the whole cluster (No cluster included) when no
+    // topic under it has a run. This must be checked before the heading
+    // is rendered, not only inside an open cluster: clusters start
+    // collapsed, so filtering topics alone looked like nothing happened.
+    if (kwHideEmpty && !list.some(function (e) { return (kwRunList[e.t] || []).length > 0; })) return;
     html += '<tr data-kwhead="cluster" data-kwheadkey="' + esc(c) + '"' + H + ' style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : '<span data-kwmcluster="' + esc(c) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(ctot) || '—') + '</span>') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : kwNum(cruns)) + '</td><td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
@@ -5980,10 +5985,14 @@ function kwHubRowsHtml() {
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : '<span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(e.tot) || '—') + '</span>') + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwNum(kwRunCounts[e.t] || 0)) + '</td>'
         + '<td></td><td></td></tr>';
-      if (open) sortedNiches(topicNicheGroups(e.t), c).forEach(function (g) { html += nicheHtml(g, e.t, c); });
+      if (open) {
+        var groups = topicNicheGroups(e.t);
+        if (kwHideEmpty) groups = groups.filter(function (g) { return g.runs.length > 0; });
+        sortedNiches(groups, c).forEach(function (g) { html += nicheHtml(g, e.t, c); });
+      }
     });
   });
-  if ((kwUnplacedRuns || []).length || (kwNoRunPosts || []).length) {
+  if ((kwUnplacedRuns || []).length || (!kwHideEmpty && (kwNoRunPosts || []).length)) {
     var uPosts = [];
     kwUnplacedRuns.forEach(function (rn) { uPosts = uPosts.concat(kwRunPosts[rn.id] || []); });
     uPosts = uPosts.concat(kwNoRunPosts || []);
