@@ -4209,6 +4209,17 @@ function kwSplitListExact(str) {
   String(str || "").split(/[,\n;]/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } });
   return out;
 }
+// Cluster topic lists are newline-separated: topic names themselves can
+// contain commas ("Garden Plants, Flowers & Botanical Gifts"), so a comma
+// split would break them. Rows saved before Dec 9 2026 are comma-separated
+// with no comma names, so a list with no newline still splits on commas.
+function kwSplitClusterTopics(str) {
+  var raw = String(str || "");
+  if (raw.indexOf("\n") < 0) return kwSplitListExact(raw);
+  var out = [], seen = {};
+  raw.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } });
+  return out;
+}
 function kwCoreTokens(kws) {
   var stop = { "the": 1, "and": 1, "for": 1, "with": 1, "your": 1, "you": 1, "best": 1, "near": 1, "me": 1, "of": 1, "in": 1, "a": 1, "an": 1, "to": 1, "how": 1, "what": 1, "is": 1 };
   var freq = {};
@@ -4454,7 +4465,7 @@ async function kwClustersForHub(hubId) {
   var cd = await workerCall("getClusters", {});
   var byHub = {};
   (cd.clusters || []).forEach(function (c) {
-    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitListExact(c.topics || "") }); });
+    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitClusterTopics(c.topics || "") }); });
   });
   Object.keys(byHub).forEach(function (h) { kwClusterCache[h] = byHub[h]; });
   if (!kwClusterCache[hubId]) kwClusterCache[hubId] = [];
@@ -4483,7 +4494,7 @@ async function kwSeedClustersDbFor(hubId) {
   sm.names.forEach(function (c) { if (!byName[c]) byName[c] = []; });
   var names = Object.keys(byName);
   for (var i = 0; i < names.length; i++) {
-    await workerCallWithPin("saveCluster", { hubId: hubId, name: names[i], topics: byName[names[i]].join(", ") });
+    await workerCallWithPin("saveCluster", { hubId: hubId, name: names[i], topics: byName[names[i]].join("\n") });
   }
   delete kwClusterCache[hubId];
   return kwClustersForHub(hubId);
@@ -4500,7 +4511,7 @@ async function kwRenameCluster(oldName) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var row = kwClusterRows.filter(function (r) { return r.name === oldName; })[0];
   try {
-    if (row) await workerCallWithPin("saveCluster", { id: row.id, name: name, topics: row.topics.join(", ") });
+    if (row) await workerCallWithPin("saveCluster", { id: row.id, name: name, topics: row.topics.join("\n") });
   } catch (e) { window.alert("The rename did not save — " + e.message); return; }
   kwLoad(kwHubId);
 }
@@ -4556,7 +4567,7 @@ async function kwDoRenameTopic(oldName, name) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.map(function (t) { return t === oldName ? name : t; }).join(", ") }));
+    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.map(function (t) { return t === oldName ? name : t; }).join("\n") }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4575,7 +4586,7 @@ async function kwRemoveTopic(name) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(name) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== name; }).join(", ") }));
+    if (r.topics.indexOf(name) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== name; }).join("\n") }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4591,8 +4602,8 @@ async function kwMoveTopicInHub(hubId, topic, cluster) {
   var jobs = [];
   rows.forEach(function (r) {
     var has = r.topics.indexOf(topic) >= 0;
-    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.filter(function (t) { return t !== topic; }).join(", ") }));
-    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.concat([topic]).join(", ") }));
+    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.filter(function (t) { return t !== topic; }).join("\n") }));
+    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.concat([topic]).join("\n") }));
   });
   if (cluster && !rows.some(function (r) { return r.name === cluster; })) {
     jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: cluster, topics: topic }));
@@ -5192,7 +5203,7 @@ function kwRender() {
         var d = JSON.parse(e.dataTransfer.getData('text/plain'));
         if (d.kind !== 'run') return;
         var topicName = sp.getAttribute('data-kwtopic'), topicId = null;
-        kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName) topicId = tp.id; });
+        kwTopicsCache.topics.forEach(function (tp) { if (tp.name === topicName && (tp.hub || []).indexOf(kwHubId) >= 0) topicId = tp.id; }); // hub-filtered: Trending exists in many hubs
         var niches = kwTopicsCache.niches.filter(function (n) { return (n.topic || []).indexOf(topicId) >= 0; });
         if (!topicId) {
           var tc = await workerCallWithPin("createTopic", { name: topicName, hubId: kwHubId });
