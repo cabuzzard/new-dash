@@ -4220,6 +4220,9 @@ function kwSplitClusterTopics(str) {
   raw.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (k) { if (!seen[k]) { seen[k] = 1; out.push(k); } });
   return out;
 }
+// Always end with a newline so even a single comma-named topic reads back
+// as a newline list, never as a legacy comma list.
+function kwJoinClusterTopics(list) { return (list || []).length ? list.join("\n") + "\n" : ""; }
 function kwCoreTokens(kws) {
   var stop = { "the": 1, "and": 1, "for": 1, "with": 1, "your": 1, "you": 1, "best": 1, "near": 1, "me": 1, "of": 1, "in": 1, "a": 1, "an": 1, "to": 1, "how": 1, "what": 1, "is": 1 };
   var freq = {};
@@ -4494,7 +4497,7 @@ async function kwSeedClustersDbFor(hubId) {
   sm.names.forEach(function (c) { if (!byName[c]) byName[c] = []; });
   var names = Object.keys(byName);
   for (var i = 0; i < names.length; i++) {
-    await workerCallWithPin("saveCluster", { hubId: hubId, name: names[i], topics: byName[names[i]].join("\n") });
+    await workerCallWithPin("saveCluster", { hubId: hubId, name: names[i], topics: kwJoinClusterTopics(byName[names[i]]) });
   }
   delete kwClusterCache[hubId];
   return kwClustersForHub(hubId);
@@ -4511,7 +4514,7 @@ async function kwRenameCluster(oldName) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var row = kwClusterRows.filter(function (r) { return r.name === oldName; })[0];
   try {
-    if (row) await workerCallWithPin("saveCluster", { id: row.id, name: name, topics: row.topics.join("\n") });
+    if (row) await workerCallWithPin("saveCluster", { id: row.id, name: name, topics: kwJoinClusterTopics(row.topics) });
   } catch (e) { window.alert("The rename did not save — " + e.message); return; }
   kwLoad(kwHubId);
 }
@@ -4567,7 +4570,7 @@ async function kwDoRenameTopic(oldName, name) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.map(function (t) { return t === oldName ? name : t; }).join("\n") }));
+    if (r.topics.indexOf(oldName) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: kwJoinClusterTopics(r.topics.map(function (t) { return t === oldName ? name : t; })) }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4586,7 +4589,7 @@ async function kwRemoveTopic(name) {
   if (!kwClusterRows.length) await kwSeedClustersDb();
   var jobs = [];
   kwClusterRows.forEach(function (r) {
-    if (r.topics.indexOf(name) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: r.topics.filter(function (t) { return t !== name; }).join("\n") }));
+    if (r.topics.indexOf(name) >= 0) jobs.push(workerCallWithPin("saveCluster", { hubId: kwHubId, name: r.name, topics: kwJoinClusterTopics(r.topics.filter(function (t) { return t !== name; })) }));
   });
   await Promise.all(jobs);
   kwTopicsCache = null;
@@ -4602,11 +4605,11 @@ async function kwMoveTopicInHub(hubId, topic, cluster) {
   var jobs = [];
   rows.forEach(function (r) {
     var has = r.topics.indexOf(topic) >= 0;
-    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.filter(function (t) { return t !== topic; }).join("\n") }));
-    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: r.topics.concat([topic]).join("\n") }));
+    if (r.name === cur && has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: kwJoinClusterTopics(r.topics.filter(function (t) { return t !== topic; })) }));
+    if (r.name === cluster && !has) jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: r.name, topics: kwJoinClusterTopics(r.topics.concat([topic])) }));
   });
   if (cluster && !rows.some(function (r) { return r.name === cluster; })) {
-    jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: cluster, topics: topic }));
+    jobs.push(workerCallWithPin("saveCluster", { hubId: hubId, name: cluster, topics: kwJoinClusterTopics([topic]) }));
   }
   await Promise.all(jobs);
   delete kwClusterCache[hubId];
