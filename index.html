@@ -64,6 +64,7 @@
   .bulk-bar textarea { flex: 1 1 320px; min-width: 220px; }
   .bulk-bar input[type="text"], .bulk-bar input[type="url"] { flex: 1 1 260px; min-width: 200px; }
   .bulk-bar label { font-size: 14px; color: #b9c4bb; }
+  .kw-sel { margin: 0 6px 0 0; vertical-align: middle; cursor: pointer; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -314,8 +315,10 @@
   </div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
 
+  <div id="bulkBarSlotContent">
   <div id="bulkBar" class="bulk-bar" style="display:none">
     <div class="row">
+      <b id="bulkSelCount"></b>
       <label for="bulkField">Bulk edit — set this field on all selected rows:</label>
       <select id="bulkField"><option value="">— pick a field —</option></select>
     </div>
@@ -344,6 +347,7 @@
     <div class="row" id="bulkCopyRow" style="display:none">
       <textarea id="bulkCopyText" rows="6" readonly></textarea>
     </div>
+  </div>
   </div>
 
   <div id="topScroll" class="top-scroll"><div id="topScrollInner"></div></div>
@@ -443,6 +447,7 @@
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
     <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold runs, runs hold posts. Everything starts collapsed. Click a keyword count (or a cluster's Keywords link) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic onto a cluster header to move it (or use its cluster dropdown). Drag a run onto a topic to move it in the database - the run takes that topic's niche (you pick when a topic has more than one). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Loading hubs…</p></div>
     </div>
@@ -1412,7 +1417,7 @@ function toggleGroupSelect(idx, on) {
   ids.forEach(function (id) {
     if (on) selected[id] = true; else delete selected[id];
   });
-  render();
+  selectionChanged();
 }
 
 // After a render, each group header's select box shows its group's state:
@@ -1740,13 +1745,43 @@ function rowHtml(row) {
   return '<tr data-rowid="' + row.id + '"' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
 }
 
+// One bulk-edit bar, two homes: the same DOM node (same fields, inputs,
+// add-new dropdowns, Apply, Copy publish list) moves between the Content
+// table and the Keyword Checker, and `selected` is one global set of post
+// ids, so a selection made in either table carries to the other.
+var bulkBarHome = "content";
+var bulkResultHold = false; // after Apply, keep the bar up so the result is readable even when every row succeeded
+function syncBulkBar() {
+  var bar = document.getElementById('bulkBar');
+  var count = Object.keys(selected).length;
+  var sc = document.getElementById('selCount');
+  if (sc) sc.textContent = count ? count + " selected" : "";
+  var bc = document.getElementById('bulkSelCount');
+  if (bc) bc.textContent = count ? count + " selected" : "";
+  if (bar) bar.style.display = (count || bulkResultHold) ? "block" : "none";
+  if (typeof kwSyncSelChecks === "function") kwSyncSelChecks();
+  liftNotesFab();
+}
+function placeBulkBar(home) {
+  var slot = document.getElementById(home === "kw" ? 'bulkBarSlotKw' : 'bulkBarSlotContent');
+  var bar = document.getElementById('bulkBar');
+  if (slot && bar && bar.parentNode !== slot) slot.appendChild(bar);
+  bulkBarHome = home;
+  syncBulkBar();
+}
+// Any manual selection change ends the post-Apply hold.
+function selectionChanged() {
+  bulkResultHold = false;
+  render();
+}
+
 // Keep the floating Notes button clear of the bulk-edit bar: while the
 // bar is showing, lift the button by the bar's height so it never covers
 // the bar's inputs or buttons.
 function liftNotesFab() {
   var notesFab = document.getElementById('notesBtn');
   if (!notesFab) return;
-  var barH = Object.keys(selected).length ? (document.getElementById('bulkBar').offsetHeight || 0) : 0;
+  var barH = (Object.keys(selected).length || bulkResultHold) ? (document.getElementById('bulkBar').offsetHeight || 0) : 0;
   notesFab.style.bottom = barH ? (barH + 16) + "px" : "";
 }
 
@@ -1765,14 +1800,11 @@ function render() {
   }
   syncGroupSelChecks();
   document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
-  var selCount = Object.keys(selected).length;
-  document.getElementById('selCount').textContent = selCount ? selCount + " selected" : "";
-  document.getElementById('bulkBar').style.display = selCount ? "block" : "none";
   // A re-render can change the selection or the display order, which would
   // make a shown manual-copy list stale — hide it; a fresh click rebuilds it.
   var copyRow = document.getElementById('bulkCopyRow');
   if (copyRow) copyRow.style.display = "none";
-  liftNotesFab();
+  syncBulkBar();
   syncTopScrollWidth();
   if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
 }
@@ -1780,14 +1812,14 @@ function render() {
 // --- multi-select -------------------------------------------------------------
 function toggleRow(id, on) {
   if (on) selected[id] = true; else delete selected[id];
-  render();
+  selectionChanged();
 }
 
 function toggleAll(on) {
   filtered.forEach(function (row) {
     if (on) selected[row.id] = true; else delete selected[row.id];
   });
-  render();
+  selectionChanged();
 }
 
 // --- bulk edit ------------------------------------------------------------------
@@ -1971,7 +2003,15 @@ async function applyBulk() {
     }
   }
   applyBtn.disabled = false;
-  await loadAll(); // refresh from Notion; selection now holds only the failed rows
+  // Refresh BOTH tables from Notion, checker caches cleared first — a bulk
+  // edit can move posts between hubs/runs/topics, so the checker structure
+  // is stale by definition. Open hubs/clusters/topics survive kwLoad.
+  // Selection now holds only the failed rows.
+  kwRunsCache = null;
+  kwTopicsCache = null;
+  await loadAll();
+  if (typeof kwLoad === "function" && (kwInited || kwHubId)) await kwLoad(kwHubId);
+  bulkResultHold = true; // result stays readable even when all rows succeeded
   if (!failed.length) {
     statusEl.textContent = "Updated " + done + " row" + (done === 1 ? "" : "s") + " — " + col.label + (clear ? " cleared." : " set.");
     statusEl.className = "live-note";
@@ -3368,7 +3408,7 @@ function showHubSub(name) {
   document.getElementById('hubSubBtnKw').classList.toggle('active', name === "kw");
   document.getElementById('hubSubBtnDesigner').classList.toggle('active', name === "designer");
   if (name === "designer") loadSiteDesigner();
-  if (name === "kw") kwInit();
+  if (name === "kw") { placeBulkBar("kw"); kwInit(); }
 }
 
 function showDashTab(name) {
@@ -3383,6 +3423,8 @@ function showDashTab(name) {
   document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
   document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
   document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
+  if (name === "content") placeBulkBar("content");
+  if (name === "hubs" && hubSubCurrent === "kw") placeBulkBar("kw");
   if (name === "links" && !linksLoaded) loadLinksTab();
   if (name === "checklist") loadChecklist();
   if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
@@ -5078,6 +5120,39 @@ function kwSortedWithin(items, valuesFor, fallback) {
     return fallback(a.item, b.item) || a.index - b.index;
   }).map(function (x) { return x.item; });
 }
+// Checker bulk-edit selection. Each render registers one exact post-id set
+// per heading that contains posts (hub, cluster incl. No cluster, topic,
+// run, Unplaced) — computed from the checker structure itself, nested and
+// collapsed/hidden posts included, deduped, and hub-scoped because each
+// hub's rows are built from its own snapshot. Ticking a heading selects
+// exactly that set in the global `selected`; unticking removes exactly it.
+var kwSelSets = [];
+function kwPostIds(posts) {
+  var seen = {}, out = [];
+  (posts || []).forEach(function (pn) { if (pn && pn.id && !seen[pn.id]) { seen[pn.id] = 1; out.push(pn.id); } });
+  return out;
+}
+function kwHeadingSelBox(posts, hubId) {
+  var ids = kwPostIds(posts);
+  if (!ids.length) return "";
+  var idx = kwSelSets.length;
+  kwSelSets.push(ids);
+  return '<input type="checkbox" class="kw-sel" data-kwselset="' + idx + '" data-kwhub="' + esc(hubId) + '" title="Select every post under this heading for bulk edit">';
+}
+function kwSyncSelChecks(wrap) {
+  wrap = wrap || document.getElementById('kwWrap');
+  if (!wrap || !wrap.querySelectorAll) return;
+  wrap.querySelectorAll('input[data-kwselpost]').forEach(function (box) {
+    box.checked = !!selected[box.getAttribute('data-kwselpost')];
+  });
+  wrap.querySelectorAll('input[data-kwselset]').forEach(function (box) {
+    var ids = kwSelSets[Number(box.getAttribute('data-kwselset'))] || [];
+    var sel = 0;
+    ids.forEach(function (id) { if (selected[id]) sel++; });
+    box.checked = ids.length > 0 && sel === ids.length;
+    box.indeterminate = sel > 0 && sel < ids.length;
+  });
+}
 // One hub's rows: the collapse header (true hub totals, visible while
 // collapsed), then, when open, its controls and the existing
 // Cluster -> Topic -> Runs -> Posts drill-down plus an Unplaced section
@@ -5118,21 +5193,21 @@ function kwHubRowsHtml() {
     return out.sort(function (a, b) { return a.localeCompare(b); }).join(", ");
   }
   function kwRunType(id) { return kwTypesForPosts(kwRunPosts[id] || []); }
-  function kwTopicType(t) {
+  function topicPostList(t) {
     var posts = [];
     (kwRunList[t] || []).forEach(function (rn) { posts = posts.concat(kwRunPosts[rn.id] || []); });
-    return kwTypesForPosts(posts);
+    return posts;
   }
-  function kwClusterType(list) {
+  function clusterPostList(list) {
     var posts = [];
-    list.forEach(function (e) {
-      (kwRunList[e.t] || []).forEach(function (rn) { posts = posts.concat(kwRunPosts[rn.id] || []); });
-    });
-    return kwTypesForPosts(posts);
+    list.forEach(function (e) { posts = posts.concat(topicPostList(e.t)); });
+    return posts;
   }
+  function kwTopicType(t) { return kwTypesForPosts(topicPostList(t)); }
+  function kwClusterType(list) { return kwTypesForPosts(clusterPostList(list)); }
   function runSearches(id) { return (kwRunKw[id] || []).reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0); }
   function postHtml(pn, pad) {
-    return '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="6"></td></tr>';
+    return '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><input type="checkbox" class="kw-sel" data-kwselpost="' + esc(pn.id) + '"' + H + (selected[pn.id] ? ' checked' : '') + ' title="Select this post for bulk edit"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="6"></td></tr>';
   }
   function sortedPosts(posts, c) {
     return kwSortedWithin(posts || [], function (pn) {
@@ -5148,7 +5223,7 @@ function kwHubRowsHtml() {
     var posts = sortedPosts(kwRunPosts[rn.id] || [], c);
     var rOpen = !!kwOpenRuns[rn.id];
     var rkws = kwRunKw[rn.id] || [];
-    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px"><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
+    var h = '<tr><td colspan="2" style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span></td>'
       + '<td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(kwRunType(rn.id)) + '</td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(rkws.length) || ' ') + '</span></td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0">' + kwSearches(runSearches(rn.id)) + '</td>'
@@ -5166,7 +5241,7 @@ function kwHubRowsHtml() {
   var parts = [];
   if (kwClusterNamesList.length) parts.push(kwClusterNamesList.length + (kwClusterNamesList.length === 1 ? ' cluster' : ' clusters'));
   if ((kwHubTopicNames || []).length) parts.push(kwHubTopicNames.length + (kwHubTopicNames.length === 1 ? ' topic' : ' topics'));
-  var html = '<tr style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px"><strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong></td>'
+  var html = '<tr style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong></td>'
     + '<td style="padding:7px 10px 7px 0; color:#b9c4bb">' + esc(parts.join(' · ')) + '</td>'
     + '<td style="padding:7px 10px 7px 0; color:#b9c4bb">' + esc(kwTypesForPosts(allPosts)) + '</td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + kwNum(kwRows.length) + '</td>'
@@ -5191,12 +5266,12 @@ function kwHubRowsHtml() {
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
     var cposts = list.reduce(function (x, e) { return x + topicPosts(e.t); }, 0);
-    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer"><strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '"' + H + ' style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(kwClusterType(list)) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(ckw) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(ctot) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(cruns) + '</td><td style="text-align:right; padding:5px 0">' + kwNum(cposts) + '</td><td></td><td></td></tr>';
+    html += '<tr style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong> <span data-kwmcluster="' + esc(c) + '"' + H + ' style="text-decoration:underline dotted; cursor:pointer">Keywords</span>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(kwClusterType(list)) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(ckw) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(ctot) + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(cruns) + '</td><td style="text-align:right; padding:5px 0">' + kwNum(cposts) + '</td><td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
-      html += '<tr><td style="padding:2px 10px 2px 32px"><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
+      html += '<tr><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(topicPostList(e.t), hubId) + '<span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
         + '<td></td><td style="padding:2px 10px 2px 0; color:#b9c4bb">' + esc(kwTopicType(e.t)) + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0"><span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwNum(e.rows.length) || ' ') + '</span></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + kwSearches(e.tot) + '</td>'
@@ -5211,7 +5286,7 @@ function kwHubRowsHtml() {
     uPosts = uPosts.concat(kwNoRunPosts || []);
     var uKw = kwUnplacedRuns.reduce(function (x, rn) { return x + (kwRunKw[rn.id] || []).length; }, 0);
     var uTot = kwUnplacedRuns.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
-    html += '<tr style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer"><strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong></td><td></td>'
+    html += '<tr style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(uPosts, hubId) + '<strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong></td><td></td>'
       + '<td style="padding:5px 10px 5px 0; color:#b9c4bb">' + esc(kwTypesForPosts(uPosts)) + '</td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwNum(uKw) + '</td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + kwSearches(uTot) + '</td>'
@@ -5231,10 +5306,12 @@ function kwRender() {
   var focus = kwHubId;
   var R = ' style="text-align:right"';
   var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Run' + kwSortArrow("name") + '</th><th data-kwsort="cluster" style="text-align:left; padding:2px 10px 4px 0">Cluster' + kwSortArrow("cluster") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="keywords"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Keywords' + kwSortArrow("keywords") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwSortArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
   wrap.innerHTML = html;
   kwBindChecker(wrap);
+  kwSyncSelChecks(wrap);
   if (focus && kwHubData[focus]) kwSetHub(focus);
 }
 function kwBindChecker(wrap) {
@@ -5243,6 +5320,28 @@ function kwBindChecker(wrap) {
     th.style.cursor = 'pointer';
     th.title = 'Click to sort within headings; Ctrl+click adds a level; Alt+click removes one';
     th.addEventListener('click', function (e) { kwSortClick(th.getAttribute('data-kwsort'), e); });
+  });
+  // Bulk-edit boxes: never toggle a collapse, open an editor, start a
+  // drag, or open the keyword modal — clicks stop here.
+  wrap.querySelectorAll('input[data-kwselpost]').forEach(function (box) {
+    box.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    box.addEventListener('change', function (ev) {
+      ev.stopPropagation(); hubOf(box);
+      var id = box.getAttribute('data-kwselpost');
+      if (box.checked) selected[id] = true; else delete selected[id];
+      placeBulkBar("kw");
+      selectionChanged();
+    });
+  });
+  wrap.querySelectorAll('input[data-kwselset]').forEach(function (box) {
+    box.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    box.addEventListener('change', function (ev) {
+      ev.stopPropagation(); hubOf(box);
+      var ids = kwSelSets[Number(box.getAttribute('data-kwselset'))] || [];
+      ids.forEach(function (id) { if (box.checked) selected[id] = true; else delete selected[id]; });
+      placeBulkBar("kw");
+      selectionChanged();
+    });
   });
   wrap.querySelectorAll('[data-kwhubhead]').forEach(function (h) {
     h.addEventListener('click', function () { var id = hubOf(h); kwOpenHubs[id] = !kwOpenHubs[id]; kwRender(); });
@@ -5733,7 +5832,9 @@ document.getElementById('bulkApply').addEventListener('click', applyBulk);
 document.getElementById('bulkCopyPublish').addEventListener('click', copyPublishList);
 document.getElementById('bulkClearSel').addEventListener('click', function () {
   selected = {};
-  render();
+  bulkResultHold = false;
+  document.getElementById('bulkStatus').textContent = "";
+  render(); // syncBulkBar also unchecks the checker boxes
 });
 document.getElementById('pinUnlock').addEventListener('click', function () {
   tryUnlock(document.getElementById('pinInput').value);
