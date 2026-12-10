@@ -352,7 +352,6 @@
       <select id="bulkNicheSel" style="display:none"></select>
       <select id="bulkTypeSel" style="display:none"></select>
       <select id="bulkTopicSel" style="display:none"></select>
-      <select id="bulkArcSel" style="display:none"></select>
       <input id="bulkOptInput" type="text" list="bulkOpts" style="display:none" placeholder="Pick or type a value">
       <datalist id="bulkOpts"></datalist>
       <label><input id="bulkClear" type="checkbox"> Clear this field</label>
@@ -504,7 +503,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold arcs and posts. An arc is a subgroup of a run: a tied group of posts around a common destination and schedule, with one type and one login. A run with no arcs shows its posts directly; once it has arcs, posts in none of them sit under No arc. The + on a niche adds a run there; the + on a run or arc adds a post there; + arc on a run starts an arc. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -557,50 +556,6 @@
       <div class="actions">
         <button id="kwNewPostCreate" type="button">Create post</button>
         <button id="kwNewPostCancel" class="ghost" type="button">Cancel</button>
-      </div>
-    </div>
-  </div>
-  <div id="kwArcModal" class="modal-overlay" style="z-index:230">
-    <div class="modal" style="width:min(94vw, 560px)">
-      <h2 id="kwArcTitle">Arc</h2>
-      <div class="sub" id="kwArcSub"></div>
-      <div class="field">
-        <label for="kwArcName">Name <span class="req">*</span></label>
-        <input id="kwArcName" type="text" placeholder="The arc name">
-      </div>
-      <div class="field">
-        <label for="kwArcType">Type</label>
-        <select id="kwArcType"></select>
-      </div>
-      <div class="field">
-        <label for="kwArcLogin">Login</label>
-        <select id="kwArcLogin"></select>
-      </div>
-      <div class="field">
-        <label for="kwArcDestination">Destination</label>
-        <input id="kwArcDestination" type="text" placeholder="Where these posts send people">
-      </div>
-      <div class="field">
-        <label for="kwArcSchedule">Schedule</label>
-        <input id="kwArcSchedule" type="text" placeholder="e.g. Mon / Wed / Fri 9 AM">
-      </div>
-      <div class="field">
-        <label for="kwArcTarget">Target (posts — leave blank for none)</label>
-        <input id="kwArcTarget" type="number" min="0" step="1" placeholder="">
-      </div>
-      <div class="field">
-        <label for="kwArcStatus">Status</label>
-        <select id="kwArcStatus"></select>
-      </div>
-      <div class="field">
-        <label for="kwArcNotes">Notes</label>
-        <textarea id="kwArcNotes" rows="3"></textarea>
-      </div>
-      <div id="kwArcErr" class="err"></div>
-      <div class="actions">
-        <button id="kwArcSave" type="button">Save arc</button>
-        <button id="kwArcCancel" class="ghost" type="button">Cancel</button>
-        <button id="kwArcDelete" class="ghost" type="button" style="color:#e08a8a; display:none">Delete arc</button>
       </div>
     </div>
   </div>
@@ -736,10 +691,6 @@
         </div>
       </div>
       <div class="field">
-        <label for="writeArc">Arc</label>
-        <select id="writeArc"></select>
-      </div>
-      <div class="field">
         <label for="writeCluster">Cluster</label>
         <select id="writeCluster"></select>
       </div>
@@ -841,7 +792,6 @@ var COLUMNS = [
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
   { key: "niche", label: "Niche", kind: "relation", rel: "niches" },
   { key: "run", label: "Run", kind: "relation", rel: "runs" },
-  { key: "arc", label: "Arc", kind: "relation", rel: "arcs" },
   { key: "type", label: "Type", kind: "relation", rel: "types" },
   { key: "style", label: "Style", kind: "relation", rel: "styles" },
   { key: "audience", label: "Audience", kind: "text" },
@@ -866,9 +816,9 @@ var PROP_NAME = {
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
   assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do",
-  style: "Style", niche: "Niche", topic: "Topic", type: "Type", arc: "Arc"
+  style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
-var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkArcSel", "bulkOptInput"];
+var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
 
 // The 23 content fields for the Add-new modal, in Notion property order.
 // kind drives the input; rel/opts drive the datalist (same names as COLUMNS).
@@ -904,11 +854,6 @@ var MODAL_FIELDS = [
 
 var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
 var assetTypeOptions = [], statusOptions = [];
-// Arcs (Evan, Dec 10 2026): a subgroup of a run — a tied group of posts
-// around a common destination and schedule. One type, one login, one
-// destination, one schedule, an editable target (blank by default; the
-// 50-per-CTA count lives on the run, never hardcoded onto an arc).
-var arcNames = {}, arcRows = {}, arcsByRun = {}, arcLoginsCache = null, kwOpenArcs = {};
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
 // The default sort: Hub, then Topic, then Niche, then Run — the full
@@ -972,69 +917,10 @@ async function tryUnlock(pin) {
   }
 }
 
-// --- arcs: shared state -------------------------------------------------------
-// One registry, fed by getArcs in loadAll and again by the checker's runs
-// cache, so nulling that cache refreshes arcs with runs and content.
-function setArcs(list) {
-  arcNames = {}; arcRows = {}; arcsByRun = {};
-  (list || []).forEach(function (a) {
-    if (!a || !a.id) return;
-    arcNames[a.id] = a.name || "";
-    arcRows[a.id] = a;
-    (a.run || []).forEach(function (rid) { (arcsByRun[rid] = arcsByRun[rid] || []).push(a); });
-  });
-  Object.keys(arcsByRun).forEach(function (rid) {
-    arcsByRun[rid].sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
-  });
-}
-function arcBelongsToRun(arcId, runId) {
-  return !!(arcId && runId && (arcsByRun[runId] || []).some(function (a) { return a.id === arcId; }));
-}
-// Partition a run's posts once: a post sits in an arc only when that arc
-// is one of THIS run's arcs. A foreign or deleted arc id never drops the
-// post — it falls to No arc, where Evan can see and re-file it.
-function kwArcPartition(runId, posts) {
-  var groups = (arcsByRun[runId] || []).map(function (a) { return { arc: a, posts: [] }; });
-  var byId = {};
-  groups.forEach(function (g) { byId[g.arc.id] = g; });
-  var noArc = [];
-  (posts || []).forEach(function (pn) {
-    if (pn.arc && byId[pn.arc]) byId[pn.arc].posts.push(pn);
-    else noArc.push(pn);
-  });
-  return { groups: groups, noArc: noArc };
-}
-// x/target only when a target is set (0/50 shows); no target = the plain
-// count, blank at zero like every other checker count.
-function kwArcCountText(count, target) {
-  var t = Number(target);
-  if (target != null && target !== "" && isFinite(t) && t > 0) return count + "/" + t;
-  return count ? String(count) : "";
-}
 // 50 posts per CTA (Evan, Dec 10): the run heading carries x/50 when the
-// run has a CTA Link. Whether 50 is total or per platform is still his
-// open call, so an arc's target stays editable and blank by default.
+// run has a CTA Link.
 function kwRunCtaText(runRec, count) {
   return (runRec && String(runRec.ctaLink || "").trim()) ? "CTA " + count + "/50" : "";
-}
-function arcLoginById(id) {
-  return (arcLoginsCache || []).filter(function (l) { return l.id === id; })[0] || null;
-}
-function arcLoginLabel(l) {
-  return l ? ((l.platform || "") + " " + (l.name || l.handle || "(unnamed)")).trim() : "";
-}
-// Logins are PIN-gated; load them once, lazily, with the checker (arc
-// headings name their login) and again on demand in the arc editor. A
-// failed read is not cached, so the editor retries instead of showing an
-// empty picker forever. Only platform + name ever render — never an
-// email, phone, or the login's notes.
-async function ensureArcLogins() {
-  if (arcLoginsCache) return arcLoginsCache;
-  try {
-    var d = await workerCallWithPin("getLogins", {});
-    arcLoginsCache = d.logins || [];
-  } catch (e) { return []; }
-  return arcLoginsCache;
 }
 
 // --- loading ---------------------------------------------------------------
@@ -1076,10 +962,6 @@ async function loadAll() {
       topicNames = {}; topicRows = {};
       (topics.topics || []).forEach(function (t) { topicNames[t.id] = t.name; topicRows[t.id] = t; });
     } catch (e) { topicNames = {}; topicRows = {}; } // older worker without getTopics: Topic pickers stay empty
-    try {
-      var arcs = await workerCallWithPin("getArcs", {});
-      setArcs(arcs.arcs || []);
-    } catch (e) { setArcs([]); } // older worker without getArcs: runs show posts directly, as before
     buildFilterOptions();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
@@ -1125,7 +1007,6 @@ function displayValue(row, col) {
   if (col.key === "niche") return (row.niche || []).map(function (id) { return nicheNames[id] || id; }).join(", ");
   if (col.key === "topic") return (row.topic || []).map(function (id) { return topicNames[id] || id; }).join(", ");
   if (col.key === "type") return (row.type || []).map(function (id) { return typeNames[id] || id; }).join(", ");
-  if (col.key === "arc") return (row.arc || []).map(function (id) { return arcNames[id] || id; }).join(", ");
   return row[col.key] || "";
 }
 
@@ -2046,10 +1927,6 @@ function placeBulkBar(home) {
 function selectionChanged() {
   bulkResultHold = false;
   render();
-  // The Arc bulk picker is scoped to the selection's one run, so a new
-  // selection rebuilds it (other pickers keep the value already picked).
-  var bf = document.getElementById('bulkField');
-  if (bf && bf.value === "arc") renderBulkValueInput();
 }
 
 // Keep the floating Notes button clear of the bulk-edit bar: while the
@@ -2104,47 +1981,13 @@ function hideValueInputs() {
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).style.display = "none"; });
 }
 
-// The one run every selected post shares, or "" — an arc belongs to one
-// run, so the Arc bulk picker only opens for a single-run selection (a
-// post with no run, or posts from two runs, keep it closed; clearing the
-// Arc field still works either way).
-function bulkSelectedRunId() {
-  var ids = Object.keys(selected);
-  if (!ids.length) return "";
-  var byId = {};
-  ((typeof kwRunsCache !== "undefined" && kwRunsCache && kwRunsCache.content) || []).forEach(function (r) { byId[r.id] = r; });
-  allRows.forEach(function (r) { byId[r.id] = r; });
-  var runs = {};
-  for (var i = 0; i < ids.length; i++) {
-    var row = byId[ids[i]];
-    if (!row || !(row.run || []).length) return "";
-    (row.run || []).forEach(function (rid) { runs[rid] = 1; });
-  }
-  var keys = Object.keys(runs);
-  return keys.length === 1 ? keys[0] : "";
-}
-
 function renderBulkValueInput() {
   var key = document.getElementById('bulkField').value;
   hideValueInputs();
   var col = null;
   for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === key) col = COLUMNS[i];
   if (!col) return;
-  var arcBulkDisabled = false;
-  if (col.kind === "relation" && col.rel === "arcs") {
-    var as = document.getElementById('bulkArcSel');
-    var bulkRunId = bulkSelectedRunId();
-    if (!bulkRunId) {
-      as.innerHTML = '<option value="">Select posts from one run</option>';
-      arcBulkDisabled = true;
-    } else if (!(arcsByRun[bulkRunId] || []).length) {
-      as.innerHTML = '<option value="">No arcs in this run yet</option>';
-      arcBulkDisabled = true;
-    } else {
-      as.innerHTML = (arcsByRun[bulkRunId] || []).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name || "(unnamed arc)") + '</option>'; }).join('');
-    }
-    as.style.display = "";
-  } else if (col.kind === "relation" && col.rel === "hubs") {
+  if (col.kind === "relation" && col.rel === "hubs") {
     var hs = document.getElementById('bulkHubSel');
     hs.innerHTML = Object.keys(hubNames).map(function (id) { return '<option value="' + id + '">' + esc(hubNames[id]) + '</option>'; }).join('');
     hs.style.display = "";
@@ -2187,7 +2030,6 @@ function renderBulkValueInput() {
   }
   document.getElementById('bulkClear').checked = false;
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = false; });
-  if (arcBulkDisabled) document.getElementById('bulkArcSel').disabled = true;
 }
 
 function readBulkValue(col) {
@@ -2198,7 +2040,6 @@ function readBulkValue(col) {
     if (col.rel === "niches") return document.getElementById('bulkNicheSel').value;
     if (col.rel === "types") return document.getElementById('bulkTypeSel').value;
     if (col.rel === "topics") return document.getElementById('bulkTopicSel').value;
-    if (col.rel === "arcs") return document.getElementById('bulkArcSel').value;
     return document.getElementById('bulkParentSel').value;
   }
   if (col.kind === "select") return document.getElementById('bulkOptInput').value;
@@ -2287,11 +2128,6 @@ async function applyBulk() {
   if (!ids.length) { statusEl.textContent = "No rows selected."; statusEl.className = "live-note err"; return; }
   var clear = document.getElementById('bulkClear').checked;
   var value = clear ? "" : readBulkValue(col);
-  if (col.key === "arc" && !clear) {
-    var arcRunId = bulkSelectedRunId();
-    if (!arcRunId) { statusEl.textContent = "Select posts from one run to set an arc — or tick “Clear this field”."; statusEl.className = "live-note err"; return; }
-    if (!arcBelongsToRun(value, arcRunId)) { statusEl.textContent = "That arc is not in the selected posts' run. Pick the arc again."; statusEl.className = "live-note err"; renderBulkValueInput(); return; }
-  }
   if (!clear && (value === "" || value == null)) {
     statusEl.textContent = "Enter a value, or tick “Clear this field”.";
     statusEl.className = "live-note err";
@@ -2306,7 +2142,6 @@ async function applyBulk() {
   }
   var sendValue = (col.kind === "relation") ? (clear ? "" : [value]) : value;
   var props = {}; props[PROP_NAME[col.key]] = sendValue;
-  if (col.key === "run") props.Arc = ""; // an arc belongs to the old run — moving runs never carries it
   var applyBtn = document.getElementById('bulkApply');
   applyBtn.disabled = true;
   var done = 0, failed = [];
@@ -3101,7 +2936,6 @@ var writeStyleId = ""; // picked Style row id ("" = no style); pre-picked from t
 var writeNicheId = ""; // picked Niche row id ("" = no niche); pre-picked from the row's saved Niche
 var writeTopicId = ""; // picked Topic row id ("" = no topic); pre-picked from the row's saved Topic
 var writeRunId = ""; // picked Run row id ("" = no run); pre-picked from the row's saved Run
-var writeArcId = ""; // picked Arc row id ("" = no arc); only ever an arc of writeRunId
 var writeRowHubId = ""; // the open row's hub id — scopes the Run picker and the add-new creates
 var writeEssential = []; // writable essential fields for the picked type
 var writeDraft = null; // the generated fields, or null before generation
@@ -3374,12 +3208,6 @@ function openWriteModal(rowId) {
   var curRun = (row.run && row.run[0]) || "";
   writeRunId = (curRun && runNames[curRun]) ? curRun : "";
   buildWriteRunSelect();
-  // The Arc picker lists only the picked run's arcs. A saved arc from
-  // another run (or a deleted one) reads as no arc here, same as in the
-  // checker — saving any change clears it rather than carrying it.
-  var curArc = (row.arc && row.arc[0]) || "";
-  writeArcId = arcBelongsToRun(curArc, writeRunId) ? curArc : "";
-  buildWriteArcSelect();
   buildWriteClusterSelect();
   document.getElementById('writeDelete').style.display = rowId ? '' : 'none';
   hideWriteAddNews();
@@ -3404,7 +3232,6 @@ function closeWriteModal(skipRefresh) {
   writeNicheId = "";
   writeTopicId = "";
   writeRunId = "";
-  writeArcId = "";
   writeRowHubId = "";
 }
 function onWriteTypeChange() {
@@ -3451,13 +3278,6 @@ function onWriteRunChange() {
   var v = document.getElementById('writeRun').value;
   if (v === "__addnew__") { document.getElementById('writeRun').value = writeRunId || ""; showWriteAddNew("run"); return; }
   writeRunId = v || "";
-  writeArcId = ""; // the old arc belongs to the old run
-  buildWriteArcSelect();
-  updateWriteGenerate();
-}
-function onWriteArcChange() {
-  var v = document.getElementById('writeArc').value;
-  writeArcId = arcBelongsToRun(v, writeRunId) ? v : "";
   updateWriteGenerate();
 }
 
@@ -3545,15 +3365,6 @@ function buildWriteRunSelect() {
     return '<option value="' + id + '">' + esc(runNames[id]) + '</option>';
   }).join('') + '<option value="__addnew__">+ Add new…</option>';
   sel.value = writeRunId || "";
-}
-function buildWriteArcSelect() {
-  var sel = document.getElementById('writeArc');
-  if (!sel) return;
-  var list = writeRunId ? (arcsByRun[writeRunId] || []) : [];
-  sel.innerHTML = '<option value="">' + (writeRunId ? (list.length ? "— no arc —" : "— no arcs in this run —") : "— pick a run first —") + '</option>'
-    + list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.name || "(unnamed arc)") + '</option>'; }).join('');
-  sel.value = writeArcId || "";
-  sel.disabled = !list.length;
 }
 
 // --- write modal add-new ------------------------------------------------------
@@ -3645,8 +3456,6 @@ async function submitWriteAddNew(kind) {
       runNiches[res.id] = [];
       writeRunId = res.id;
       buildWriteRunSelect();
-      writeArcId = ""; // a brand-new run has no arcs yet
-      buildWriteArcSelect();
     }
     document.getElementById('writeAddNew_' + kind).style.display = "none";
     input.value = "";
@@ -3677,15 +3486,11 @@ function writeClassChanged() {
   var row = writeRowObj();
   if (!row) return false;
   var cur = function (arr) { return (arr && arr[0]) || ""; };
-  // A foreign/deleted saved arc counts as no arc, so opening the editor
-  // never offers a phantom Save; a run change is a change on its own.
-  var savedArc = arcBelongsToRun(cur(row.arc), cur(row.run)) ? cur(row.arc) : "";
   return (writeTypeId || "") !== cur(row.type)
     || writeStyleId !== cur(row.style)
     || writeNicheId !== cur(row.niche)
     || writeTopicId !== cur(row.topic)
-    || writeRunId !== cur(row.run)
-    || writeArcId !== savedArc;
+    || writeRunId !== cur(row.run);
 }
 function readWriteDraft() {
   var fields = {};
@@ -3751,7 +3556,6 @@ async function saveWrite() {
       if (writeNicheId !== cur(row.niche)) props.Niche = writeNicheId ? [writeNicheId] : "";
       if (writeTopicId !== cur(row.topic)) props.Topic = writeTopicId ? [writeTopicId] : "";
       if (writeRunId !== cur(row.run)) props.Run = writeRunId ? [writeRunId] : "";
-      if (writeArcId !== cur(row.arc)) props.Arc = writeArcId ? [writeArcId] : "";
       var savedRowId = writeRowId;
       if (Object.keys(props).length) await workerCall("updateContent", { rowId: savedRowId, properties: props }, pin);
       await saveWriteCluster();
@@ -3779,7 +3583,6 @@ async function saveWrite() {
     if (writeNicheId) payload.nicheId = writeNicheId; // the picked niche saves onto the row (or the new row, in Repurpose)
     if (writeTopicId) payload.topicId = writeTopicId; // the picked topic saves onto the row (or the new row, in Repurpose)
     if (writeRunId) payload.runId = writeRunId; // the picked run: Write moves the post; Repurpose lands the new row in it
-    payload.arcId = writeArcId || ""; // always sent: "" clears, so a run move never leaves the old run's arc behind
     var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
     await saveWriteCluster();
@@ -4039,7 +3842,7 @@ async function loadLoginsTab() {
     var both = await Promise.all([workerCall("getHubs", {}), workerCallWithPin("getLogins", {})]);
     lgHubs = both[0].hubs || [];
     lgLogins = both[1].logins || [];
-    checklistLogins = lgLogins; arcLoginsCache = lgLogins; // the checklist and arc headings read the same live rows
+    checklistLogins = lgLogins;
     var hubSel = document.getElementById('lgAddHub');
     if (hubSel) {
       var keep = hubSel.value;
@@ -4068,7 +3871,7 @@ async function lgAdd() {
     var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId });
     if (!res.login || res.login.name !== name || res.login.platform !== platform) throw new Error("the created login did not read back");
     lgLogins.push(res.login);
-    checklistLogins = lgLogins; arcLoginsCache = lgLogins;
+    checklistLogins = lgLogins;
     nameEl.value = ""; urlEl.value = "";
     lgSaving = false; if (btn) btn.disabled = false;
     renderLogins();
@@ -4853,7 +4656,6 @@ document.getElementById('writeStyle').addEventListener('change', onWriteStyleCha
 document.getElementById('writeNiche').addEventListener('change', onWriteNicheChange);
 document.getElementById('writeTopic').addEventListener('change', onWriteTopicChange);
 document.getElementById('writeRun').addEventListener('change', onWriteRunChange);
-document.getElementById('writeArc').addEventListener('change', onWriteArcChange);
 document.getElementById('writeCluster').addEventListener('change', onWriteClusterChange);
 if (document.querySelectorAll) document.querySelectorAll('.write-addnew-toggle').forEach(function (b) {
   b.addEventListener('click', function () { toggleWriteAddNew(b.getAttribute('data-kind')); });
@@ -5021,12 +4823,9 @@ async function kwEnsureCaches() {
   if (!kwTopicsCache) jobs.push(Promise.all([workerCall("getTopics", {}), workerCall("getNiches", {})]).then(function (a) {
     kwTopicsCache = { topics: a[0].topics || [], niches: a[1].niches || [] };
   }));
-  if (!kwRunsCache) jobs.push(Promise.all([workerCall("getRuns", {}), workerCall("getContent", {}),
-    workerCallWithPin("getArcs", {}).catch(function () { return { arcs: [] }; })]).then(function (a) {
-    kwRunsCache = { runs: a[0].runs || [], content: a[1].content || [], arcs: a[2].arcs || [] };
-    setArcs(kwRunsCache.arcs); // arcs refresh whenever the runs cache does
+  if (!kwRunsCache) jobs.push(Promise.all([workerCall("getRuns", {}), workerCall("getContent", {})]).then(function (a) {
+    kwRunsCache = { runs: a[0].runs || [], content: a[1].content || [] };
   }));
-  if (!arcLoginsCache) jobs.push(ensureArcLogins()); // arc headings name their login; a failed read just leaves it blank
   if (!Object.keys(typeNames).length) jobs.push(workerCall("getTypes", {}).then(function (td) {
     (td.types || []).forEach(function (t) { typeNames[t.id] = t.name; typeRows[t.id] = t; });
   }).catch(function () {}));
@@ -5107,7 +4906,7 @@ async function kwBuildHubData(hubId, res) {
       var rid = (row.run || [])[0];
       if (!rid) return;
       var postTypes = (row.type || []).map(function (id) { return typeNames[id] || id; });
-      (kwRunPosts[rid] = kwRunPosts[rid] || []).push({ id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", "), arc: (row.arc || [])[0] || "" });
+      (kwRunPosts[rid] = kwRunPosts[rid] || []).push({ id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", ") });
     });
     Object.keys(kwRunPosts).forEach(function (rid) { kwRunPosts[rid].sort(function (a, b) { return a.name.localeCompare(b.name); }); });
     // True hub totals for the collapse header, unplaced included.
@@ -5119,7 +4918,7 @@ async function kwBuildHubData(hubId, res) {
     kwUnplacedRuns = hubRuns.filter(function (r) { return !placedRunIds[r.id]; }).map(function (r) { return { id: r.id, name: r.name }; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     kwNoRunPosts = hubContent.filter(function (r) { return !(r.run || []).length; }).map(function (row) {
       var postTypes = (row.type || []).map(function (id) { return typeNames[id] || id; });
-      return { id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", "), arc: (row.arc || [])[0] || "" };
+      return { id: row.id, name: row.name || "(untitled)", types: postTypes, type: postTypes.join(", ") };
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var mainKws = kwSplitList(String((res.properties || {})["Keywords"] || ""));
     kwMainCount = mainKws.length;
@@ -5655,11 +5454,8 @@ function kwOpenNewPostForRun(runId, hubId, view) {
   kwSetHub(kwNewPostHubId);
   var niche = (run.niche || [])[0] ? kwNewPostNichesDb().filter(function (n) { return n.id === run.niche[0]; })[0] : null;
   var topic = niche && (niche.topic || [])[0] ? kwNewPostTopicsDb().filter(function (t) { return t.id === niche.topic[0]; })[0] : null;
-  var directArc = arcBelongsToRun(view.arcId || "", run.id) ? arcRows[view.arcId] : null;
   kwNewPostDirect = {
     runId: run.id, runName: run.name || "run", hubId: kwNewPostHubId,
-    arcId: directArc ? directArc.id : "", arcName: directArc ? (directArc.name || "") : "",
-    arcTypeId: directArc ? ((directArc.type || [])[0] || "") : "",
     topicId: topic ? topic.id : "", topicName: topic ? topic.name : "",
     nicheId: niche ? niche.id : "", nicheName: niche ? niche.name : "",
     clusterName: topic ? (kwTopicCluster[topic.name] || "") : "",
@@ -5676,7 +5472,7 @@ function kwOpenNewPostForRun(runId, hubId, view) {
   kwNewPostSetOptions('kwNewPostTopic', [{ value: "", label: d.topicName || "No topic" }], "");
   kwNewPostSetOptions('kwNewPostNiche', [{ value: "", label: d.nicheName || "No niche" }], "");
   kwNewPostSetOptions('kwNewPostRun', [{ value: "id:" + d.runId, label: d.runName }], "id:" + d.runId);
-  document.getElementById('kwNewPostDirectNote').textContent = "Directly into " + d.runName + (d.arcId ? " · " + d.arcName : "") + " — placement is fixed to this " + (d.arcId ? "arc" : "run") + ". Title, and text direction if you want it.";
+  document.getElementById('kwNewPostDirectNote').textContent = "Directly into " + d.runName + " — placement is fixed to this run. Title, and text direction if you want it.";
   kwNewPostSetLocked(true);
   document.getElementById('kwNewPostModal').classList.add('open');
   document.getElementById('kwNewPostTitle').focus();
@@ -5758,8 +5554,6 @@ async function kwSubmitNewPost() {
       var dprops = { Name: title, Hub: direct.hubId, Run: direct.runId, Status: "Idea", "Asset Type": "single post" };
       if (direct.topicId) dprops.Topic = direct.topicId;
       if (direct.nicheId) dprops.Niche = direct.nicheId;
-      if (direct.arcId) dprops.Arc = direct.arcId;
-      if (direct.arcId && direct.arcTypeId) dprops.Type = direct.arcTypeId; // the arc's one type
       if (direction) dprops["Text Direction"] = direction;
       var dcreated = await workerCallWithPin("createContent", { properties: dprops });
       kwCloseNewPost();
@@ -5772,12 +5566,11 @@ async function kwSubmitNewPost() {
         else if (direct.viewTopic) kwOpenNiches["__none__:" + direct.viewTopic] = true;
       }
       kwOpenRuns[direct.runId] = true;
-      if (direct.arcId) kwOpenArcs[direct.arcId] = true;
       kwSaveContext();
       kwTopicsCache = null; kwRunsCache = null;
       await loadAll();
       await kwLoad(direct.hubId);
-      document.getElementById('kwNote').textContent = "Created “" + (dcreated.name || title) + "” in " + direct.runName + (direct.arcId ? " · " + direct.arcName : "") + ".";
+      document.getElementById('kwNote').textContent = "Created “" + (dcreated.name || title) + "” in " + direct.runName + ".";
     } catch (e) {
       err.textContent = e.status === 403 ? "Wrong PIN — reload the page and enter your PIN at the gate." : "Not created — " + e.message;
     } finally { dbtn.disabled = false; }
@@ -5855,150 +5648,6 @@ document.getElementById('kwNewPostRunAdd').addEventListener('click', kwNewPostAd
 document.getElementById('kwNewPostCancel').addEventListener('click', kwCloseNewPost);
 document.getElementById('kwNewPostCreate').addEventListener('click', kwSubmitNewPost);
 document.getElementById('kwNewPostModal').addEventListener('click', function (e) { if (e.target === this) kwCloseNewPost(); });
-
-// --- Keyword Checker arc editor -----------------------------------------------
-// Create / edit / delete one arc of one run. The worker's updateArc is
-// full-field, so every field is sent on every save and the current type
-// and login always stay pickable (a login the filters would hide is kept
-// as the current option rather than silently cleared). Errors show in
-// the modal, never silent; the modal only closes on a saved arc.
-var kwArcEdit = null; // { arcId, runId, hubId }
-var KW_ARC_STATUSES = ["Active", "Paused", "Done"];
-var KW_ARC_PLATFORMS = ["Facebook", "Instagram", "YouTube"]; // posting logins only — never Domain / Email / Phone
-
-function kwArcLoginOptionsHtml(logins, runId, hubId, currentId) {
-  var eligible = (logins || []).filter(function (l) {
-    if (l.id === currentId) return true; // never silently drop the saved login
-    return KW_ARC_PLATFORMS.indexOf(l.platform) >= 0 && !lgIsNeverUse(l);
-  }).sort(function (a, b) { return arcLoginLabel(a).localeCompare(arcLoginLabel(b)); });
-  var here = eligible.filter(function (l) { return (l.runs || []).indexOf(runId) >= 0 || (hubId && (l.hub || []).indexOf(hubId) >= 0); });
-  var rest = eligible.filter(function (l) { return here.indexOf(l) < 0; });
-  function opt(l) {
-    return '<option value="' + esc(l.id) + '">' + esc((l.platform || "") + " · " + (l.name || l.handle || "(unnamed)")) + '</option>';
-  }
-  var html = '<option value="">— no login —</option>';
-  if (here.length) html += '<optgroup label="This hub">' + here.map(opt).join('') + '</optgroup>';
-  if (rest.length) html += '<optgroup label="All logins">' + rest.map(opt).join('') + '</optgroup>';
-  if (currentId && !eligible.some(function (l) { return l.id === currentId; })) {
-    html += '<option value="' + esc(currentId) + '">(current login)</option>'; // logins unread: keep the saved pick
-  }
-  return html;
-}
-async function kwOpenArcEditor(opts) {
-  opts = opts || {};
-  if (opts.hubId) kwSetHub(opts.hubId);
-  var arc = opts.arcId ? arcRows[opts.arcId] : null;
-  if (opts.arcId && !arc) { window.alert("That arc could not be found — refresh the checker and try again."); return; }
-  var runId = arc ? ((arc.run || [])[0] || "") : (opts.runId || "");
-  var run = kwNewPostRunsDb().filter(function (r) { return r.id === runId; })[0] || runRows[runId];
-  if (!run) { window.alert("That run could not be found — refresh the checker and try again."); return; }
-  var hubId = opts.hubId || (run.hub || [])[0] || kwHubId;
-  kwArcEdit = { arcId: arc ? arc.id : "", runId: runId, hubId: hubId };
-  var logins = await ensureArcLogins();
-  document.getElementById('kwArcTitle').textContent = arc ? "Edit arc" : "New arc";
-  document.getElementById('kwArcSub').textContent = "In " + (run.name || "this run") + " — one type, one login, one destination, one schedule. The target is yours to set or leave blank.";
-  document.getElementById('kwArcName').value = arc ? (arc.name || "") : "";
-  var curType = arc ? ((arc.type || [])[0] || "") : "";
-  var typeSel = document.getElementById('kwArcType');
-  typeSel.innerHTML = '<option value="">— no type —</option>' + Object.keys(typeRows)
-    .sort(function (a, b) { return String(typeRows[a].name || "").localeCompare(String(typeRows[b].name || "")); })
-    .map(function (id) { return '<option value="' + esc(id) + '">' + esc(typeRows[id].name) + '</option>'; }).join('')
-    + (curType && !typeRows[curType] ? '<option value="' + esc(curType) + '">(current type)</option>' : '');
-  typeSel.value = curType;
-  var curLogin = arc ? ((arc.login || [])[0] || "") : "";
-  var loginSel = document.getElementById('kwArcLogin');
-  loginSel.innerHTML = kwArcLoginOptionsHtml(logins, runId, hubId, curLogin);
-  loginSel.value = curLogin;
-  // A new arc starts at the run's CTA Link — the destination its posts
-  // already point at — and Evan edits it from there.
-  document.getElementById('kwArcDestination').value = arc ? (arc.destination || "") : (run.ctaLink || "");
-  document.getElementById('kwArcSchedule').value = arc ? (arc.schedule || "") : "";
-  document.getElementById('kwArcTarget').value = (arc && arc.target != null && Number(arc.target) > 0) ? String(arc.target) : "";
-  var curStatus = (arc && arc.status) || "Active";
-  var statuses = KW_ARC_STATUSES.indexOf(curStatus) >= 0 ? KW_ARC_STATUSES : KW_ARC_STATUSES.concat([curStatus]);
-  var statusSel = document.getElementById('kwArcStatus');
-  statusSel.innerHTML = statuses.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join('');
-  statusSel.value = curStatus;
-  document.getElementById('kwArcNotes').value = arc ? (arc.notes || "") : "";
-  document.getElementById('kwArcErr').textContent = "";
-  document.getElementById('kwArcDelete').style.display = arc ? "" : "none";
-  document.getElementById('kwArcSave').textContent = arc ? "Save arc" : "Create arc";
-  document.getElementById('kwArcModal').classList.add('open');
-  document.getElementById('kwArcName').focus();
-}
-function kwCloseArcEditor() {
-  document.getElementById('kwArcModal').classList.remove('open');
-  kwArcEdit = null;
-}
-async function kwArcRefresh(hubId, msg) {
-  kwRunsCache = null; // arcs, runs and content all re-read
-  await loadAll();
-  if (typeof kwLoad === "function" && (kwInited || kwHubId)) await kwLoad(hubId || kwHubId);
-  var note = document.getElementById('kwNote');
-  if (note && msg) note.textContent = msg;
-}
-async function kwSaveArc() {
-  if (!kwArcEdit) return;
-  var edit = kwArcEdit;
-  var err = document.getElementById('kwArcErr');
-  var name = (document.getElementById('kwArcName').value || "").trim();
-  if (!name) { err.textContent = "Name the arc first."; document.getElementById('kwArcName').focus(); return; }
-  var targetRaw = (document.getElementById('kwArcTarget').value || "").trim();
-  var target = targetRaw === "" ? null : Number(targetRaw);
-  if (target === 0) target = null; // 0 posts is no target
-  if (target != null && (!isFinite(target) || target < 0)) { err.textContent = "The target is a number of posts, or blank for none."; return; }
-  if (!gatePin()) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
-  var body = {
-    name: name, runId: edit.runId,
-    typeId: document.getElementById('kwArcType').value || "",
-    loginId: document.getElementById('kwArcLogin').value || "",
-    destination: (document.getElementById('kwArcDestination').value || "").trim(),
-    schedule: (document.getElementById('kwArcSchedule').value || "").trim(),
-    target: target,
-    status: document.getElementById('kwArcStatus').value || "Active",
-    notes: document.getElementById('kwArcNotes').value || ""
-  };
-  var btn = document.getElementById('kwArcSave');
-  btn.disabled = true;
-  err.textContent = "Saving…";
-  try {
-    var res;
-    if (edit.arcId) { body.arcId = edit.arcId; res = await workerCallWithPin("updateArc", body); }
-    else res = await workerCallWithPin("createArc", body);
-    var saved = (res && res.arc) || {};
-    kwCloseArcEditor();
-    kwOpenRuns[edit.runId] = true;
-    if (saved.id || edit.arcId) kwOpenArcs[saved.id || edit.arcId] = true;
-    await kwArcRefresh(edit.hubId, (edit.arcId ? "Saved" : "Created") + " the arc “" + (saved.name || name) + "”.");
-  } catch (e) {
-    err.textContent = e.status === 403 ? "Wrong PIN — reload the page and enter your PIN at the gate." : "Not saved — " + e.message;
-  } finally { btn.disabled = false; }
-}
-async function kwDeleteArc() {
-  if (!kwArcEdit || !kwArcEdit.arcId) return;
-  var edit = kwArcEdit;
-  var err = document.getElementById('kwArcErr');
-  var arc = arcRows[edit.arcId] || {};
-  if (!window.confirm("Delete the arc “" + (arc.name || "") + "”? Its posts stay in the run, under No arc — no post is deleted.")) return;
-  if (!gatePin()) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
-  var btn = document.getElementById('kwArcDelete');
-  btn.disabled = true;
-  err.textContent = "Deleting…";
-  try {
-    var res = await workerCallWithPin("deleteArc", { arcId: edit.arcId });
-    kwCloseArcEditor();
-    kwOpenRuns[edit.runId] = true;
-    var n = res && res.unlinked != null ? Number(res.unlinked) : null;
-    await kwArcRefresh(edit.hubId, "Deleted the arc “" + (arc.name || "") + "”" + (n != null && isFinite(n) ? " — " + n + " post" + (n === 1 ? "" : "s") + " unlinked, none deleted." : "."));
-  } catch (e) {
-    err.textContent = e.status === 403 ? "Wrong PIN — reload the page and enter your PIN at the gate." : "Not deleted — " + e.message;
-  } finally { btn.disabled = false; }
-}
-document.getElementById('kwArcSave').addEventListener('click', kwSaveArc);
-document.getElementById('kwArcCancel').addEventListener('click', kwCloseArcEditor);
-document.getElementById('kwArcDelete').addEventListener('click', kwDeleteArc);
-document.getElementById('kwArcModal').addEventListener('click', function (e) { if (e.target === this) kwCloseArcEditor(); });
-
 
 var kwOpenRuns = {};
 var kwSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes; rows sort only inside their existing headings
@@ -6081,7 +5730,7 @@ function kwSyncSelChecks(wrap) {
 }
 // One hub's rows: the collapse header (true hub totals, visible while
 // collapsed), then, when open, the existing
-// Cluster -> Topic -> Niche -> Run -> Arc -> Posts drill-down plus an Unplaced section
+// Cluster -> Topic -> Niche -> Run -> Posts drill-down plus an Unplaced section
 // for runs under no topic and posts with no run, so the header counts
 // reconcile. The caller sets this hub's context first (kwSetHub); every
 // interactive element carries data-kwhub so handlers can set it again.
@@ -6137,42 +5786,6 @@ function kwHubRowsHtml() {
       return { name: (rn.name || "").toLowerCase(), type: "", searches: runSearches(rn.id), runs: 0, posts: (kwRunPosts[rn.id] || []).length, todo: runRows[rn.id] && runRows[rn.id].todo ? 1 : 0, brief: runRows[rn.id] && runRows[rn.id].brief ? 1 : 0 };
     }, function (a, b) { return a.name.localeCompare(b.name); });
   }
-  function sortedArcs(groups, c) {
-    return kwSortedWithin(groups || [], function (g) {
-      return { name: String(g.arc.name || "").toLowerCase(), type: "", searches: 0, runs: 0, posts: g.posts.length, todo: 0, brief: 0 };
-    }, function (a, b) { return String(a.arc.name || "").localeCompare(String(b.arc.name || "")); });
-  }
-  // One arc heading: its exact post set for bulk edit,
-  // login · schedule · destination beside the name (Type shows on post
-  // rows only, Evan Dec 10 2026; the arc's type lives in its editor),
-  // and x or x/target in Posts. Empty arcs stay visible (Hide empty is
-  // topics only) — an arc Evan just made is the point. No arc is the
-  // shelf for the rest, always last.
-  function arcHtml(rn, g, c, pad, ctx) {
-    var arc = g ? g.arc : null;
-    var posts = sortedPosts(g.posts || [], c);
-    var key = arc ? arc.id : "__noarc__:" + rn.id;
-    var open = kwOpenArcs[key] !== false; // arcs start open inside an open run
-    var meta = [];
-    if (arc) {
-      var login = arcLoginLabel(arcLoginById((arc.login || [])[0] || ""));
-      if (login) meta.push(login);
-      if (String(arc.schedule || "").trim()) meta.push(String(arc.schedule).trim());
-      if (String(arc.destination || "").trim()) meta.push(String(arc.destination).trim());
-    }
-    var h = '<tr><td style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId)
-      + '<span data-kwarchead="' + esc(key) + '"' + H + ' style="cursor:pointer">' + (open ? '▾' : '▸') + '</span> '
-      + (arc
-        ? '<span data-kweditarc="' + esc(arc.id) + '"' + H + ' title="Edit this arc" style="cursor:pointer; text-decoration:underline dotted"><strong>' + esc(arc.name || "(unnamed arc)") + '</strong></span>'
-          + (arc.status && arc.status !== "Active" ? ' <span style="color:#f6ad55; font-size:12px">' + esc(arc.status) + '</span>' : '')
-          + (meta.length ? ' <span style="color:#8a978d">' + esc(meta.join(" · ")) + '</span>' : '')
-          + '<button type="button" class="ghost kw-plus" data-kwaddpost="' + esc(rn.id) + '" data-kwparc="' + esc(arc.id) + '" data-kwptopic="' + esc(ctx.topic || "") + '" data-kwpcluster="' + esc(ctx.cluster === undefined ? c : ctx.cluster) + '" data-kwpunplaced="' + (ctx.unplaced ? "1" : "") + '"' + H + ' title="Add a post to ' + esc(arc.name || "this arc") + '">+</button>'
-        : '<strong style="color:#8a978d">No arc</strong>')
-      + '</td><td></td><td></td><td></td>'
-      + '<td style="text-align:right; padding:1px 0">' + (arc ? kwArcCountText(posts.length, arc.target) : kwNum(posts.length)) + '</td><td></td><td></td></tr>';
-    if (open) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
-    return h;
-  }
   function runHtml(rn, c, pad, ctx) {
     ctx = ctx || {};
     var posts = sortedPosts(kwRunPosts[rn.id] || [], c);
@@ -6181,23 +5794,14 @@ function kwHubRowsHtml() {
     var cta = kwRunCtaText(rec, posts.length);
     var h = '<tr><td style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in any hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span>'
       + (cta ? ' <span title="' + esc(String(rec.offer || "").trim() || rec.ctaLink || "") + '" style="color:#7fc98f; border:1px solid #2a3a2e; border-radius:8px; padding:0 6px; font-size:12px; white-space:nowrap">' + esc(cta) + '</span>' : '')
-      + '<button type="button" class="ghost kw-plus" data-kwaddpost="' + esc(rn.id) + '" data-kwptopic="' + esc(ctx.topic || "") + '" data-kwpcluster="' + esc(ctx.cluster === undefined ? c : ctx.cluster) + '" data-kwpunplaced="' + (ctx.unplaced ? "1" : "") + '"' + H + ' title="Add a post to ' + esc(rn.name) + '">+</button>'
-      + '<button type="button" class="ghost kw-plus" data-kwaddarc="' + esc(rn.id) + '"' + H + ' title="Add an arc to ' + esc(rn.name) + '" style="font-size:12px">+ arc</button></td>'
+      + '<button type="button" class="ghost kw-plus" data-kwaddpost="' + esc(rn.id) + '" data-kwptopic="' + esc(ctx.topic || "") + '" data-kwpcluster="' + esc(ctx.cluster === undefined ? c : ctx.cluster) + '" data-kwpunplaced="' + (ctx.unplaced ? "1" : "") + '"' + H + ' title="Add a post to ' + esc(rn.name) + '">+</button></td>'
       + '<td></td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0"><span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(runSearches(rn.id)) || '—') + '</span></td>'
       + '<td></td>'
       + '<td style="text-align:right; padding:1px 0">' + kwNum(posts.length) + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
-    if (rOpen) {
-      var part = kwArcPartition(rn.id, posts);
-      if (!part.groups.length) {
-        posts.forEach(function (pn) { h += postHtml(pn, pad + 20); }); // no arcs yet: no extra level
-      } else {
-        sortedArcs(part.groups, c).forEach(function (g) { h += arcHtml(rn, g, c, pad + 20, ctx); });
-        if (part.noArc.length) h += arcHtml(rn, { arc: null, posts: part.noArc }, c, pad + 20, ctx);
-      }
-    }
+    if (rOpen) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
     return h;
   }
 
@@ -6350,7 +5954,7 @@ function kwRender() {
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run / Arc' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwSortArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="posts"' + R + ' style="text-align:right">Posts' + kwSortArrow("posts") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
   kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
@@ -6492,17 +6096,8 @@ function kwBindChecker(wrap) {
   wrap.querySelectorAll('[data-kwaddpost]').forEach(function (b) {
     b.addEventListener('click', function (ev) {
       ev.stopPropagation(); var id = hubOf(b);
-      kwOpenNewPostForRun(b.getAttribute('data-kwaddpost'), id, { topic: b.getAttribute('data-kwptopic') || "", cluster: b.getAttribute('data-kwpcluster'), unplaced: b.getAttribute('data-kwpunplaced') === "1", arcId: b.getAttribute('data-kwparc') || "" });
+      kwOpenNewPostForRun(b.getAttribute('data-kwaddpost'), id, { topic: b.getAttribute('data-kwptopic') || "", cluster: b.getAttribute('data-kwpcluster'), unplaced: b.getAttribute('data-kwpunplaced') === "1" });
     });
-  });
-  wrap.querySelectorAll('[data-kwarchead]').forEach(function (h) {
-    h.addEventListener('click', function (ev) { ev.stopPropagation(); hubOf(h); var k = h.getAttribute('data-kwarchead'); kwOpenArcs[k] = kwOpenArcs[k] === false; kwRender(); });
-  });
-  wrap.querySelectorAll('[data-kweditarc]').forEach(function (sp) {
-    sp.addEventListener('click', function (ev) { ev.stopPropagation(); var id = hubOf(sp); kwOpenArcEditor({ arcId: sp.getAttribute('data-kweditarc'), hubId: id }); });
-  });
-  wrap.querySelectorAll('[data-kwaddarc]').forEach(function (b) {
-    b.addEventListener('click', function (ev) { ev.stopPropagation(); var id = hubOf(b); kwOpenArcEditor({ runId: b.getAttribute('data-kwaddarc'), hubId: id }); });
   });
   wrap.querySelectorAll('[data-kwaddrun]').forEach(function (b) {
     b.addEventListener('click', function (ev) {
@@ -6868,21 +6463,10 @@ async function deleteRunFromModal() {
     try { content = (await workerCall('getContent', {})).content || []; } catch (e) { content = null; }
     if (!content) content = allRows.length ? allRows : ((kwRunsCache && kwRunsCache.content) || []);
     var posts = content.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
-    var knownArcs = (arcsByRun[runId] || []).length;
-    if (!window.confirm('Delete the run "' + name + '"? Its ' + posts.length + ' post(s) stay but lose the run' + (knownArcs ? ' and its ' + knownArcs + ' arc(s) are deleted' : '') + '. The run itself goes to the Notion trash.')) return;
+    if (!window.confirm('Delete the run "' + name + '"? Its ' + posts.length + ' post(s) stay but lose the run. The run itself goes to the Notion trash.')) return;
     for (var i = 0; i < posts.length; i += 8) {
-      await Promise.all(posts.slice(i, i + 8).map(function (r) { return workerCall('updateContent', { rowId: r.id, properties: { Run: '', Arc: '' } }, pin); }));
+      await Promise.all(posts.slice(i, i + 8).map(function (r) { return workerCall('updateContent', { rowId: r.id, properties: { Run: '' } }, pin); }));
     }
-    // The run's arcs go too — fresh read first, and a failed arc delete
-    // stops the run delete loudly instead of orphaning arcs in silence.
-    try { setArcs((await workerCallWithPin('getArcs', {})).arcs || []); } catch (e) {}
-    var runArcs = (arcsByRun[runId] || []).slice();
-    var arcFailed = [];
-    for (var ai = 0; ai < runArcs.length; ai++) {
-      try { await workerCallWithPin('deleteArc', { arcId: runArcs[ai].id }); }
-      catch (e) { arcFailed.push((runArcs[ai].name || runArcs[ai].id) + ' (' + e.message + ')'); }
-    }
-    if (arcFailed.length) throw new Error('the posts were unlinked, but these arcs were not deleted: ' + arcFailed.join('; ') + '. The run was NOT deleted.');
     await workerCall('archiveCategory', { kind: 'run', id: runId }, pin);
     closeCategoryModal();
     await refreshAfterDelete(hubId);
@@ -6954,8 +6538,6 @@ document.getElementById('bulkField').addEventListener('change', renderBulkValueI
 document.getElementById('bulkClear').addEventListener('change', function () {
   var dis = document.getElementById('bulkClear').checked;
   VALUE_INPUTS.forEach(function (id) { document.getElementById(id).disabled = dis; });
-  // Unticking never re-opens a closed Arc picker (wrong selection).
-  if (!dis && document.getElementById('bulkField').value === "arc") renderBulkValueInput();
 });
 document.getElementById('bulkApply').addEventListener('click', applyBulk);
 document.getElementById('bulkDelete').addEventListener('click', bulkDeletePosts);
