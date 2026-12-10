@@ -1584,7 +1584,7 @@ function catRowFor(kind, id) {
 function openCategoryModal(kind, id) {
   var row = catRowFor(kind, id);
   if (!row) return;
-  catTarget = { kind: kind, id: id };
+  catTarget = { kind: kind, id: id, name: row.name || "" };
   document.getElementById('catTitle').textContent = "Edit " + kind;
   document.getElementById('catSub').textContent = "The " + kind + " record itself — name, to do and its fields. Saving writes back to Notion.";
   document.getElementById('catErr').textContent = "";
@@ -2974,10 +2974,10 @@ function openWriteModal(rowId) {
   var p = document.getElementById('writePrompt');
   if (p) p.focus();
 }
-function closeWriteModal() {
+function closeWriteModal(skipRefresh) {
   document.getElementById('writeModal').classList.remove('open');
   writeRowId = null;
-  if (typeof kwLoad === "function" && typeof kwHubId !== "undefined" && kwHubId) { kwRunsCache = null; kwTopicsCache = null; kwLoad(kwHubId); }
+  if (!skipRefresh && typeof kwLoad === "function" && typeof kwHubId !== "undefined" && kwHubId) { kwRunsCache = null; kwTopicsCache = null; kwLoad(kwHubId); }
   writeDraft = null;
   writeImageUrl = null;
   writeStyleId = "";
@@ -5624,22 +5624,47 @@ document.getElementById('notesModal').addEventListener('click', function (e) {
   if (e.target === this) closeNotes();
 });
 document.getElementById('todoSave').addEventListener('click', saveToDoModal);
+// After a delete the checker caches are stale by definition: clear them,
+// reload Content, then rebuild the Keyword Checker. kwOpenHubs and each
+// hub's open clusters/topics survive kwLoad, so the hub Evan was in stays
+// open exactly as it was.
+async function refreshAfterDelete(hubId) {
+  kwRunsCache = null;
+  kwTopicsCache = null;
+  await loadAll();
+  if (typeof kwLoad === "function" && (kwInited || kwHubId)) await kwLoad(hubId || kwHubId);
+  if (typeof todoTabLoaded !== "undefined" && todoTabLoaded) renderToDoTab();
+}
+
 async function deleteRunFromModal() {
   if (!catTarget || catTarget.kind !== 'run') return;
-  var pin = gatePin(); if (!pin) return;
-  var runId = catTarget.id, name = catTarget.name;
-  var posts = rows.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
-  if (!window.confirm('Delete the run "' + name + '"? Its ' + posts.length + ' post(s) stay but lose the run. The run itself goes to the Notion trash.')) return;
+  var pin = gatePin();
+  if (!pin) { window.alert('No PIN on file — reload the page and enter your PIN at the gate.'); return; }
+  var runId = catTarget.id;
+  var run = runRows[runId] || ((kwRunsCache && kwRunsCache.runs) || []).filter(function (r) { return r.id === runId; })[0] || {};
+  var name = catTarget.name || run.name || runNames[runId] || 'this run';
+  var hubId = (run.hub || [])[0] || (catTarget.place && catTarget.place.hubId) || kwHubId || "";
   var btn = document.getElementById('catDelete'); btn.disabled = true;
   try {
+    // True post list from a fresh read — allRows may not be loaded yet if
+    // the run was opened from the checker, and a stale list would leave
+    // posts linked to a trashed run. Known rows are only a fallback.
+    var content = null;
+    try { content = (await workerCall('getContent', {})).content || []; } catch (e) { content = null; }
+    if (!content) content = allRows.length ? allRows : ((kwRunsCache && kwRunsCache.content) || []);
+    var posts = content.filter(function (r) { return (r.run || []).indexOf(runId) >= 0; });
+    if (!window.confirm('Delete the run "' + name + '"? Its ' + posts.length + ' post(s) stay but lose the run. The run itself goes to the Notion trash.')) return;
     for (var i = 0; i < posts.length; i += 8) {
       await Promise.all(posts.slice(i, i + 8).map(function (r) { return workerCall('updateContent', { rowId: r.id, properties: { Run: '' } }, pin); }));
     }
     await workerCall('archiveCategory', { kind: 'run', id: runId }, pin);
     closeCategoryModal();
-    await loadAll();
-    if (typeof kwHubId !== 'undefined' && kwHubId) kwLoad(kwHubId);
-  } catch (e) { window.alert('Delete failed: ' + e.message); }
+    await refreshAfterDelete(hubId);
+  } catch (e) {
+    window.alert('Delete failed: ' + e.message);
+    // Some posts may already be unlinked — refresh so the view is true.
+    try { await refreshAfterDelete(hubId); } catch (e2) {}
+  }
   finally { btn.disabled = false; }
 }
 
@@ -5647,13 +5672,15 @@ async function deleteWritePost() {
   if (!writeRowId) return;
   var row = writeRowObj();
   var name = row ? row.name : 'this post';
+  var hubId = (row && (row.hub || [])[0]) || writeRowHubId || kwHubId || "";
   if (!window.confirm('Delete "' + name + '"? It goes to the Notion trash (recoverable).')) return;
-  var pin = gatePin(); if (!pin) return;
+  var pin = gatePin();
+  if (!pin) { window.alert('No PIN on file — reload the page and enter your PIN at the gate.'); return; }
   var btn = document.getElementById('writeDelete'); btn.disabled = true;
   try {
     await workerCall('archiveCategory', { kind: 'post', id: writeRowId }, pin);
-    closeWriteModal();
-    await loadAll();
+    closeWriteModal(true); // refreshAfterDelete below does Content + checker, in order
+    await refreshAfterDelete(hubId);
   } catch (e) { window.alert('Delete failed: ' + e.message); }
   finally { btn.disabled = false; }
 }
