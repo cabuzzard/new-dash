@@ -632,7 +632,7 @@
       <p style="margin:0 0 6px"><button id="sdCopyBtn" class="ghost" type="button">Copy the spec</button> <button id="sdSpecHide" class="ghost" type="button">Hide</button></p>
       <pre id="sdSpecText" style="background:#22201c; color:#f4f2ec; padding:14px; border-radius:10px; overflow-x:auto; font-size:13px; white-space:pre-wrap"></pre>
     </div>
-    <p class="live-note" style="margin-top:14px">Your training process, plus peers and competitors, real examples, and one repeating picture. Keywords are already done.</p>
+    <p class="live-note" style="margin-top:14px">Your training process, plus peers and competitors, real examples, and a picture library. Keywords are already done. Every card does its step here; web searches queue for Buzz, and skills run in Claude Code in the design folder.</p>
   </div>
 
   <div id="todoTab" style="display:none">
@@ -3906,6 +3906,7 @@ function renderLogins() {
       + other.map(function (l) { return esc((l.platform || "?") + " " + (l.name || "")); }).join(", ") + '</p>';
   }
   wrap.innerHTML = html;
+  sdBindWork(wrap, step);
   lgBind(wrap);
 }
 async function lgDrop(loginId, platform, hubId) {
@@ -6627,7 +6628,7 @@ async function kwRunIdeas(hubId) {
 // Evan for the parts where he gives input). Mapped from the hub-refresh
 // prompt sequence (Claude Code Club training, Stages 1-3 + the acceptance
 // test), plus Evan's additions: peers/competitors found by keyword search,
-// real life examples, one repeating picture for the themed single post run,
+// real life examples, a picture library for the hub and each run,
 // 3 test pictures Evan judges, and repeatable image generation (JSON
 // colorRestriction + Visual DNA). Keywords and topics are already done.
 // Skills live in the design folder only (6 skills), so normal work loads none.
@@ -6636,7 +6637,7 @@ async function kwRunIdeas(hubId) {
 // all-steps state (state[hub].done / .fields) is kept, never touched, and
 // still shows at the bottom of Full spec.
 var SD_STEPS = [
-  { id: "keywords", ph: "Start", ref: "Already done", t: "Keywords are done", who: "Buzz", i: "The keywords, topics and runs for this hub are already in the Keyword Checker. Buzz shows you the main words, and we do not redo them.", box: "Main keywords and topics" },
+  { id: "keywords", ph: "Start", ref: "Already done", t: "See the whole hub tree", who: "Buzz", i: "The live tree for this hub: clusters, topics, niches and runs, with the keywords. Keywords are already done — we do not redo them.", box: "Anything in the wrong place" },
   { id: "skills", ph: "Start", ref: "Training: first, the skills", t: "Skills live in the design folder", who: "Buzz", i: "Six design skills live in the design folder, and nowhere else. Normal work loads no skills at all.", box: "The 6 skills: ui-ux-pro-max, frontend-design, taste-skill, impeccable, web-design-guidelines, excalidraw-diagram" },
   { id: "kit", ph: "Look at the hub", ref: "Training 1.1", t: "Get the hub kit", who: "Buzz", i: "Buzz gets this hub's kit from Notion and reads what is already filled in. Nothing changes yet.", box: "What the kit already says" },
   { id: "measure", ph: "Look at the hub", ref: "Training 1.2", t: "Measure the live site", who: "Buzz", i: "Buzz measures the real colors, fonts and spacing on the live site. Real numbers off the page, not guesses.", box: "Real colors, fonts, spacing" },
@@ -6660,12 +6661,11 @@ var SD_STEPS = [
   { id: "designboxes", ph: "Fill the kit", ref: "Training 3.4", t: "Fill the design boxes", who: "Buzz", i: "Buzz puts the look into every design box: colors, fonts, pictures, what never to do. A box with no source stays blank.", box: "Design draft, and what stayed blank" },
   { id: "yesno", ph: "Fill the kit", ref: "Training 3.5", t: "You say yes or no", who: "You", i: "Buzz shows you every value, one line each, with where it came from. Nothing is saved until you say yes.", box: "Yes, no, or change" },
   { id: "savekit", ph: "Fill the kit", ref: "Training 3.6", t: "Save it and read it back", who: "Buzz", i: "Buzz saves only what you said yes to, into Notion. Then Buzz reads it back to prove it stuck.", box: "Saved and read back" },
-  { id: "onepicture", ph: "Themed posts", ref: "Evan: like cardoon", t: "Name the one picture", who: "Buzz", i: "One picture that repeats for the themed single post run, like one real cardoon flower every week. Same subject, same framing, same colors, same text spot.", box: "The one repeating picture" },
+  { id: "onepicture", ph: "Themed posts", ref: "Evan: a library, not one picture", t: "Build the picture library", who: "Buzz", i: "Not one picture — a library. Pictures for the whole hub, and pictures for each run, all with the same framing and colors so they look like one place.", box: "Pictures you want, or runs to skip" },
   { id: "threetests", ph: "Themed posts", ref: "Evan: proof first", t: "Make 3 test pictures", who: "Buzz", i: "Buzz makes 3 pictures from 3 real posts, all from the same rules. No batch yet.", box: "The 3 test pictures" },
   { id: "youjudge", ph: "Themed posts", ref: "Your call", t: "You judge the 3 pictures", who: "You", i: "Look at the 3 side by side. Do they look like the same place, yes or no?", box: "Yes, no, or what to fix" },
-  { id: "safety", ph: "Prove it", ref: "Training 4.17", t: "Safety check", who: "Buzz", i: "Buzz checks every post for fake proof, logos, rights and claims we cannot make. A red flag gets fixed before you ever see it.", box: "Safety check result" },
-  { id: "fifty", ph: "Prove it", ref: "Training 4.19", t: "50 posts, one command", who: "Buzz", i: "Generate 50 posts on one topic in this hub, from the kit only. Same voice, same look, in order, and nothing posted.", box: "The 50 drafts" },
-  { id: "approve", ph: "Prove it", ref: "Your call", t: "You approve, or not", who: "You", i: "The drafts wait for you. A draft never becomes a post without your yes.", box: "Approved, or what to fix" }
+  { id: "safety", ph: "Prove it", ref: "Training 4.17", t: "Safety check", who: "Buzz", i: "Buzz checks the design, the words and the picture list for fake proof, logos, rights and claims we cannot make.", box: "Safety check result" },
+  { id: "approve", ph: "Prove it", ref: "Your call", t: "You approve the design, or not", who: "You", i: "The whole design in one place. This is where design ends — making posts is other work, and nothing here posts anything.", box: "Approved, or what to fix" }
 ];
 var sdState = null;      // {hubId: {done, fields (old, kept), v2: {cur, done: {id: true}, fields: {id: value}}}}
 var sdHubId = null;
@@ -6780,31 +6780,577 @@ function sdCardResult(step) {
   if (r.links) h += '<p style="margin:0">' + r.links.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener" style="display:block; margin:0 0 5px">' + esc(lk[0]) + '</a>'; }).join('') + '</p>';
   return h + '</div>';
 }
+// --- Site Designer work UI: every card does its step here ----------------
+// Real here: sdData (live tree/kit/pictures), sdFetchSite (one page at a
+// time), runPrompt (Claude, words only — no web, files, skills or eyes),
+// generateImage, and sdSaveFields ONLY on Evan's Save click, read back after.
+// Not real here, and labelled so: web search and audience research go in
+// v2.queue for Buzz (Buzz reads the KV state); design skills run in Claude
+// Code in the design folder, so those cards give a prompt to copy and a box
+// to paste the result back. Nothing auto-saves to Notion. Nothing posts.
+var SD_SKILLS = [
+  ["ui-ux-pro-max", "A big box of design choices: 84 looks, 192 color sets, 74 font pairs. It picks one look, one set of colors and one set of fonts that fit this kind of business.", "Step 13 — pick one look"],
+  ["frontend-design", "Makes a page look like itself, not like a copy of every other page. It picks a real point of view for the colors, fonts and layout.", "Steps 12–13 — the first look"],
+  ["taste-skill", "Takes out the robot look: no purple glow, no boxes in boxes, no fake words. Real photos, plain words, clean edges. (Its name inside the folder is design-taste-frontend.)", "Step 14 — kill the robot look"],
+  ["impeccable", "Looks at the design hard, says what is weak, and helps fix it: bolder, quieter, cleaner. Then it looks again.", "Step 15 — critique and fix"],
+  ["web-design-guidelines", "Checks the page against 100+ plain rules: can people read it, do the forms work, can a phone use it?", "Step 16 — check the rules"],
+  ["excalidraw-diagram", "Draws simple diagrams that make a point: boxes and arrows that show how a thing works.", "Step 25 — only if this hub needs diagram pictures"]
+];
+var SD_SOUL_QS = [
+  "What do you believe that most people in your world get wrong?",
+  "What's a story from your life that shaped how you think?",
+  "What's a hill you'll die on — something you'd never change your mind about?",
+  "What's something you used to believe but don't anymore?",
+  "What's a value you try to live by, even when it's hard?",
+  "What's a story you love telling about yourself?",
+  "If you could only be known for one thing, what would it be?"
+];
+var SD_SKILL_STEP = { picklook: "ui-ux-pro-max", robotlook: "taste-skill", critique: "impeccable", rules: "web-design-guidelines" };
+var sdDataCache = {}, sdDataErr = {}, sdDataBusy = {};
+function sdW() { var v = sdHubState().v2; if (!v.work) v.work = {}; if (!v.queue) v.queue = []; return v.work; }
+function sdTrim(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + " …[cut]" : s; }
+function sdData() { return sdDataCache[sdHubId] || null; }
+async function sdLoadData(force) {
+  var id = sdHubId;
+  if (sdDataCache[id] && !force) return sdDataCache[id];
+  if (sdDataBusy[id]) return null;
+  sdDataBusy[id] = true; delete sdDataErr[id];
+  try { sdDataCache[id] = await workerCall("sdData", { hubId: id }, gatePin()); return sdDataCache[id]; }
+  catch (e) { sdDataErr[id] = e.message; throw e; }
+  finally { delete sdDataBusy[id]; }
+}
+function sdVal(p) {
+  if (p == null) return "";
+  var v = (typeof p === "object" && "value" in p) ? p.value : p;
+  if (v == null) return "";
+  if (Array.isArray(v)) return v.map(function (x) { return typeof x === "object" ? (x.name || x.id || x.url || JSON.stringify(x)) : String(x); }).join(", ");
+  if (typeof v === "object") return v.start || v.name || v.url || JSON.stringify(v);
+  return String(v);
+}
+function sdProps(rec) { return (rec && rec.properties) || {}; }
+function sdKitText(cap) {
+  var d = sdData(); if (!d) return "(hub kit not loaded yet)";
+  var out = ["HUB: " + ((d.hub || {}).name || "") + " · site: " + ((d.hub || {}).domain || "(blank)") + " · posts: " + (d.contentCount == null ? "?" : d.contentCount)];
+  [["RESEARCH", d.research], ["DESIGN", d.design]].forEach(function (pair) {
+    out.push(pair[0] + (pair[1] ? " (" + (pair[1].name || "") + "):" : ": (no row yet)"));
+    var p = sdProps(pair[1]);
+    Object.keys(p).forEach(function (k) { out.push(k + ": " + (sdTrim(sdVal(p[k]), cap || 700) || "(blank)")); });
+  });
+  out.push("TOPICS: " + (d.topics || []).map(function (t) { return t.name + (t.keywords ? " [" + sdTrim(t.keywords, 200) + "]" : ""); }).join(" | "));
+  out.push("RUNS: " + (d.runs || []).map(function (r) { return r.name; }).join(" | "));
+  return out.join("\n");
+}
+function sdImgUrl(x) { return typeof x === "string" ? x : ((x && (x.url || x.src)) || ""); }
+function sdFetchText(f) {
+  if (!f) return "";
+  return [f.finalUrl || f.url || "", "Title: " + (f.title || ""), "About: " + (f.description || ""),
+    "Colors: " + (f.colors || []).map(sdVal).join(", "), "Fonts: " + (f.fonts || []).map(sdVal).join(", "),
+    "Pictures: " + (f.images || []).map(sdImgUrl).join(" "),
+    (f.note ? "Note: " + f.note : ""), "Words on the page:\n" + sdTrim(f.text || "", 6000)].join("\n");
+}
+function sdPrior() {
+  var v = sdHubState().v2, w = sdW(), out = ["HUB: " + (hubNames[sdHubId] || ""), sdKitText()];
+  SD_STEPS.forEach(function (s) {
+    var r = sdResult(s);
+    if (r) out.push("\nSTEP " + s.t + " — work on the card:\n" + r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (l) { return l[0] + " " + l[1]; }).join("\n") : ""));
+    if (v.outputs[s.id]) out.push("\nSTEP " + s.t + " — output:\n" + sdTrim(v.outputs[s.id], 3000));
+    if ((v.fields[s.id] || "").trim()) out.push("\nEVAN'S INPUT on " + s.t + ":\n" + v.fields[s.id]);
+  });
+  if (w.measureFetch) out.push("\nLIVE SITE, MEASURED:\n" + sdFetchText(w.measureFetch));
+  if (w.readFetch) out.push("\nLIVE SITE, READ:\n" + sdTrim(sdFetchText(w.readFetch), 5000));
+  (w.peersFetched || []).concat(w.examplesFetched || []).forEach(function (f) { out.push("\nPAGE EVAN FETCHED:\n" + sdTrim(sdFetchText(f), 2500)); });
+  if (w.picks) out.push("\nEVAN'S PICKS: " + JSON.stringify(w.picks));
+  ["claudeDesignResult", "colorJson", "vetList"].forEach(function (k) { if (w[k]) out.push("\n" + k + ":\n" + sdTrim(typeof w[k] === "string" ? w[k] : JSON.stringify(w[k]), 3000)); });
+  Object.keys(w.skillResults || {}).forEach(function (k) { if (w.skillResults[k]) out.push("\nSKILL RESULT (" + k + ", pasted by Evan):\n" + sdTrim(w.skillResults[k], 3000)); });
+  if (w.soulAnswers) out.push("\nEVAN'S SOUL ANSWERS:\n" + SD_SOUL_QS.map(function (q, i) { return q + "\n" + ((w.soulAnswers || [])[i] || "(not answered)"); }).join("\n"));
+  if (w.testImages) out.push("\nTEST PICTURES: " + JSON.stringify(w.testImages) + "\nEVAN'S JUDGING: " + JSON.stringify(w.judge || {}));
+  return sdTrim(out.join("\n"), 60000);
+}
+var SD_RULES = "\n\nRules: you have NO web, Notion, files, skills or eyes in this call. Use only what is above. Never invent links, prices, photos, people, colors, proof or facts. Blank stays blank — say what is missing. Plain simple words, short lines.";
+async function sdClaude(ask, prior) {
+  if (!gatePin()) throw new Error("No PIN on file — reload and enter your PIN.");
+  var d = await workerCall("runPrompt", { messages: [{ role: "user", content: (prior == null ? sdPrior() : prior) + "\n\nYOUR JOB:\n" + ask + SD_RULES }] }, gatePin());
+  if (!d.text) throw new Error("Claude returned nothing");
+  return d.text;
+}
+function sdCleanJson(t) { var a = t.indexOf("{"), b = t.lastIndexOf("}"); return (a >= 0 && b > a) ? t.slice(a, b + 1) : t; }
+function sdParse(t) { try { return JSON.parse(sdCleanJson(String(t || ""))); } catch (e) { return null; } }
+function sdStrProps(o) { var out = {}; Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (v == null || v === "") return; out[k] = typeof v === "string" ? v : JSON.stringify(v); }); return out; }
+async function sdSaveAndReadBack(target, props) {
+  var res = await workerCall("sdSaveFields", { hubId: sdHubId, target: target, properties: props }, gatePin());
+  var d = await sdLoadData(true), p = sdProps(d && d[target]);
+  return target + " — worker said: " + JSON.stringify(res.written == null ? res : res.written) + (res.created ? " (new row made)" : "") +
+    "\nRead back from the database:\n" + Object.keys(props).map(function (k) { return k + ": " + (k in p ? (sdVal(p[k]) || "(blank)") : "(field not in the read-back)"); }).join("\n");
+}
+function sdQueue(kind, what) {
+  var v = sdHubState().v2; sdW();
+  v.queue = v.queue.filter(function (q) { return !(q.kind === kind && q.status === "queued"); });
+  var d = sdData() || {};
+  v.queue.push({ kind: kind, what: what, hubId: sdHubId, hubName: hubNames[sdHubId] || "", status: "queued", askedAt: new Date().toISOString(),
+    topics: (d.topics || []).map(function (t) { return { name: t.name, keywords: t.keywords || "" }; }),
+    keywords: sdKeywords(), note: (v.fields[kind === "audience" ? "audience" : kind === "examples" ? "examples" : "competitors"] || "") });
+}
+function sdQueued(kind) { return (sdHubState().v2.queue || []).filter(function (q) { return q.kind === kind; }).slice(-1)[0] || null; }
+function sdKeywords() {
+  var d = sdData() || {}, seen = {}, out = [];
+  (d.topics || []).concat(d.niches || []).concat(d.runs || []).forEach(function (r) {
+    String(r.keywords || "").split(/[\n,;]+/).forEach(function (k) { k = k.trim(); if (k && !seen[k]) { seen[k] = 1; out.push(k); } });
+  });
+  return out;
+}
+// small render helpers (classes live in the card's <style>)
+function sdBox(title, body) { return '<div class="sd-box">' + (title ? '<p class="sd-h">' + esc(title) + '</p>' : '') + body + '</div>'; }
+function sdPre(t) { return '<div class="sd-pre">' + esc(t) + '</div>'; }
+function sdBtn(act, label, arg, ghost) { return '<button type="button" class="' + (ghost ? 'ghost' : '') + '" data-sdact="' + act + '"' + (arg == null ? '' : ' data-sdarg="' + esc(arg) + '"') + ' style="padding:10px 16px; font-size:15px">' + esc(label) + '</button>'; }
+function sdArea(key, val, rows, ph) { return '<textarea class="sd-in" rows="' + (rows || 5) + '" data-sdkey="' + key + '" placeholder="' + esc(ph || "") + '">' + esc(val || "") + '</textarea>'; }
+function sdNote(t) { return '<p class="live-note" style="margin:6px 0 0">' + esc(t) + '</p>'; }
+function sdOut(id, title) { var t = sdHubState().v2.outputs[id]; return t ? sdBox(title || "Output", sdPre(t)) : ""; }
+function sdNeedData() {
+  if (sdData()) return "";
+  return sdBox("Live hub data", '<p style="margin:0 0 8px">' + esc(sdDataBusy[sdHubId] ? "Loading the hub from Notion…" : sdDataErr[sdHubId] ? "Could not load: " + sdDataErr[sdHubId] : "Not loaded yet.") + '</p>' + sdBtn("loadData", "Load this hub"));
+}
+function sdQueueHtml(kind) {
+  var q = sdQueued(kind);
+  return q ? '<p style="margin:8px 0 0; color:#f6ad55"><b>Queued for Buzz</b> — ' + esc(q.askedAt) + '. This page cannot search the web. Buzz reads this queue and does the search. It is not done yet.</p>' : "";
+}
+function sdFetchHtml(f, words) {
+  if (!f) return "";
+  var h = '<p style="margin:0 0 6px"><a href="' + esc(f.finalUrl || f.url || "") + '" target="_blank" rel="noopener">' + esc(f.title || f.finalUrl || f.url || "") + '</a> <span class="live-note">' + esc([f.status ? "HTTP " + f.status : "", f.fetchedAt || ""].filter(Boolean).join(" · ")) + '</span></p>';
+  if (f.description) h += '<p style="margin:0 0 6px">' + esc(f.description) + '</p>';
+  if ((f.colors || []).length) h += '<p style="margin:0 0 6px"><b>Colors:</b> ' + f.colors.map(function (c) { var s = sdVal(c), m = s.match(/#[0-9a-fA-F]{3,8}/); return (m ? '<span style="display:inline-block; width:16px; height:16px; border:1px solid #555; border-radius:4px; vertical-align:-3px; background:' + m[0] + '"></span> ' : '') + esc(s); }).join(" &nbsp; ") + '</p>';
+  if ((f.fonts || []).length) h += '<p style="margin:0 0 6px"><b>Fonts:</b> ' + esc(f.fonts.map(sdVal).join(", ")) + '</p>';
+  if (f.note) h += sdNote(f.note);
+  var imgs = (f.images || []).map(sdImgUrl).filter(Boolean);
+  if (imgs.length) h += '<p style="margin:8px 0 4px"><b>Pictures on the page (' + imgs.length + '):</b></p><div class="sd-imgs">' + imgs.slice(0, 24).map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.style.display=\'none\'"></a>'; }).join("") + '</div>';
+  if (words && f.text) h += '<details open><summary><b>The words on the page</b></summary>' + sdPre(f.text) + '</details>';
+  if ((f.links || []).length) h += '<details><summary>Links on the page (' + f.links.length + ')</summary><div class="sd-pre">' + f.links.slice(0, 60).map(function (l) { var u = typeof l === "string" ? l : (l.url || l.href || ""); return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc((typeof l === "object" && l.text ? l.text + " — " : "") + u) + '</a>'; }).join("\n") + '</div></details>';
+  return h;
+}
+function sdSiteInput(w) {
+  var d = sdData() || {}, url = w.siteUrl || (d.hub || {}).domain || "";
+  return '<p style="margin:0 0 8px"><label style="font-size:13px; color:#8a978d">Live site</label><input id="sdSiteUrl" class="sd-in" data-sdkey="work.siteUrl" value="' + esc(url) + '" placeholder="https://example.com"></p>';
+}
+function sdTreeHtml() {
+  var d = sdData(); if (!d) return sdNeedData();
+  var topics = d.topics || [], niches = d.niches || [], runs = d.runs || [], usedT = {}, usedN = {}, usedR = {};
+  function runHtml(r) { usedR[r.id] = 1; return '<li><b>' + esc(r.name) + '</b>' + (r.keywords ? ' <span class="sd-kw">' + esc(r.keywords) + '</span>' : '') + (r.platform ? ' <span class="sd-kw">· ' + esc(r.platform) + '</span>' : '') + '</li>'; }
+  function nicheHtml(n) {
+    usedN[n.id] = 1;
+    var rs = runs.filter(function (r) { return (r.niche || []).indexOf(n.id) >= 0; });
+    return '<li>' + esc(n.name) + (n.keywords ? ' <span class="sd-kw">' + esc(n.keywords) + '</span>' : '') + (rs.length ? '<ul>' + rs.map(runHtml).join("") + '</ul>' : ' <span class="sd-kw">(no runs)</span>') + '</li>';
+  }
+  function topicHtml(t) {
+    usedT[t.id] = 1;
+    var ns = niches.filter(function (n) { return (n.topic || []).indexOf(t.id) >= 0; });
+    return '<li><b style="color:#a8d5b0">' + esc(t.name) + '</b>' + (t.keywords ? '<div class="sd-kw">' + esc(t.keywords) + '</div>' : '') + (ns.length ? '<ul>' + ns.map(nicheHtml).join("") + '</ul>' : ' <span class="sd-kw">(no niches)</span>') + '</li>';
+  }
+  var cols = (d.clusters || []).map(function (c) {
+    var names = (Array.isArray(c.topics) ? c.topics : kwSplitClusterTopics(c.topics || "")).map(function (x) { return typeof x === "string" ? x : (x.name || x.id || ""); }).filter(Boolean);
+    var body = names.map(function (nm) {
+      var t = topics.filter(function (x) { return x.name === nm; })[0];
+      return t ? topicHtml(t) : '<li>' + esc(nm) + ' <span class="sd-kw">(named in the cluster, no topic row)</span></li>';
+    }).join("");
+    return sdBox("Cluster — " + c.name, body ? '<ul class="sd-tree">' + body + '</ul>' : '<p class="live-note">No topics in this cluster.</p>');
+  });
+  var looseT = topics.filter(function (t) { return !usedT[t.id]; });
+  if (looseT.length) cols.push(sdBox("Topics in no cluster", '<ul class="sd-tree">' + looseT.map(topicHtml).join("") + '</ul>'));
+  var looseN = niches.filter(function (n) { return !usedN[n.id]; });
+  if (looseN.length) cols.push(sdBox("Niches under no topic", '<ul class="sd-tree">' + looseN.map(nicheHtml).join("") + '</ul>'));
+  var looseR = runs.filter(function (r) { return !usedR[r.id]; });
+  if (looseR.length) cols.push(sdBox("Runs under no niche", '<ul class="sd-tree">' + looseR.map(runHtml).join("") + '</ul>'));
+  return '<p style="margin:0 0 10px"><b>' + esc((d.hub || {}).name || hubNames[sdHubId] || "") + '</b> · ' + (d.clusters || []).length + ' clusters · ' + topics.length + ' topics · ' + niches.length + ' niches · ' + runs.length + ' runs · ' + (d.contentCount == null ? "?" : d.contentCount) + ' posts &nbsp; ' + sdBtn("loadData", "Load again", null, true) + '</p>' +
+    '<p class="live-note">Live from Notion. Cluster → topic → niche → run. The small words are the keywords. Anything with no home is shown at the end, not hidden.</p>' +
+    (cols.length ? '<div class="sd-cols">' + cols.join("") + '</div>' : '<p>No clusters, topics, niches or runs on this hub yet.</p>');
+}
+function sdFieldsHtml(rec, empty) {
+  if (!rec) return '<p class="live-note">' + esc(empty) + '</p>';
+  var p = sdProps(rec);
+  return '<div class="sd-cols2">' + Object.keys(p).map(function (k) {
+    var v = sdVal(p[k]);
+    return '<div class="sd-field"><b>' + esc(k) + '</b> <span class="sd-kw">' + esc((p[k] || {}).type || "") + '</span><div class="sd-pre" style="' + (v ? '' : 'color:#f6ad55') + '">' + esc(v || "(blank)") + '</div></div>';
+  }).join("") + '</div>';
+}
+function sdSkillsHtml(vet) {
+  var w = sdW();
+  return '<div class="sd-cols">' + SD_SKILLS.map(function (s) {
+    return sdBox(s[0], '<p style="margin:0 0 6px">' + esc(s[1]) + '</p><p style="margin:0"><b>Used at:</b> ' + esc(s[2]) + '</p>' +
+      (vet ? '<p style="margin:6px 0 0; color:' + (w.vetList ? '#2fae5f' : '#f6ad55') + '">' + (w.vetList ? "On the checked list." : "Not checked off yet.") + '</p>' : ''));
+  }).join("") + '</div>' + sdNote("These 6 live in the design folder only (design/.claude/skills). This page cannot run them — Claude Code does, when it starts in that folder.");
+}
+function sdProposedTable(obj, checks) {
+  var d = sdData() || {}, w = sdW(), rows = [];
+  Object.keys(obj || {}).forEach(function (target) {
+    var p = sdProps(d[target]);
+    Object.keys(obj[target] || {}).forEach(function (k) {
+      rows.push('<tr>' + (checks ? '<td><input type="checkbox" data-sdapprove="' + esc(target + "|" + k) + '"' + ((w.approved || {})[target + "|" + k] ? ' checked' : '') + '></td>' : '') +
+        '<td><b>' + esc(k) + '</b><div class="sd-kw">' + esc(target) + '</div></td><td>' + esc(sdVal(p[k]) || "(blank)") + '</td><td>' + esc(typeof obj[target][k] === "string" ? obj[target][k] : JSON.stringify(obj[target][k])) + '</td></tr>');
+    });
+  });
+  return rows.length ? '<div style="overflow-x:auto"><table class="sd-table"><tr>' + (checks ? '<th>Yes</th>' : '') + '<th>Field</th><th>Now</th><th>New</th></tr>' + rows.join("") + '</table></div>' : '<p class="live-note">No fields in the JSON yet.</p>';
+}
+function sdPickItems() {
+  var w = sdW(), items = [], seen = {};
+  function add(url, label, imgs, from) { if (url && !seen[url]) { seen[url] = 1; items.push({ url: url, label: label || url, imgs: imgs || [], from: from }); } }
+  var farm = hubNames[sdHubId] === "Sunflower Acres" ? SD_FARM.competitors : null;
+  ((farm || {}).links || []).forEach(function (l) { add(l[1], l[0], [], "Step 9, Buzz search Dec 11"); });
+  (w.peersFetched || []).forEach(function (f) { add(f.finalUrl || f.url, f.title, (f.images || []).map(sdImgUrl).filter(Boolean), "Step 9, page you fetched"); });
+  (w.examplesFetched || []).forEach(function (f) { add(f.finalUrl || f.url, f.title, (f.images || []).map(sdImgUrl).filter(Boolean), "Step 10, page you fetched"); });
+  return items;
+}
+function sdPromptBox(id, text) {
+  return '<textarea id="' + id + '" class="sd-in" rows="12" readonly>' + esc(text) + '</textarea><p style="margin:8px 0 0"><button type="button" data-sdcopy="' + id + '" style="padding:10px 16px; font-size:15px">Copy this prompt</button></p>';
+}
+function sdCardWork(step) {
+  var v = sdHubState().v2, w = sdW(), d = sdData(), id = step.id, h = '<p id="sdWorkNote" class="live-note" style="margin:0 0 8px"></p>';
+  if (id === "keywords") return h + sdTreeHtml();
+  if (id === "skills") return h + sdSkillsHtml(false);
+  if (id === "kit") {
+    if (!d) return h + sdNeedData();
+    return h + '<p style="margin:0 0 10px">' + sdBtn("loadData", "Load again", null, true) + '</p>' +
+      '<details open><summary class="sd-sum">Hub</summary>' + sdBox("", sdPre("Name: " + ((d.hub || {}).name || "") + "\nLive site: " + ((d.hub || {}).domain || "(blank)") + "\nPosts: " + (d.contentCount == null ? "?" : d.contentCount) + "\nHub id: " + ((d.hub || {}).id || sdHubId) + "\nResearch rows: " + (((d.hub || {}).researchIds || []).join(", ") || "(none)"))) + '</details>' +
+      '<details open><summary class="sd-sum">Research — every field' + (d.research ? " (" + esc(d.research.name || "") + ")" : "") + '</summary>' + sdFieldsHtml(d.research, "No Research row for this hub yet.") + '</details>' +
+      '<details open><summary class="sd-sum">Design — every field' + (d.design ? " (" + esc(d.design.name || "") + ")" : "") + '</summary>' + sdFieldsHtml(d.design, "No Design row for this hub yet.") + '</details>' +
+      sdNote("Every field, blank ones too. Nothing changes on this card.");
+  }
+  if (id === "measure" || id === "readsite") {
+    var f = id === "measure" ? w.measureFetch : w.readFetch;
+    h += sdNeedData() + sdSiteInput(w) + '<p style="margin:0 0 10px">' + sdBtn(id === "measure" ? "measure" : "readsite", f ? "Run again — fetch the live site" : "Run — fetch the live site") + '</p>' +
+      sdNote("Real fetch of that one page by the worker: its colors, fonts, pictures and words. It does not see the page laid out like a person does, so spacing still needs eyes.");
+    if (f) h += sdBox(id === "measure" ? "What the live page says" : "The site's own words", sdFetchHtml(f, id === "readsite"));
+    if (id === "readsite") return h + sdBox("Then what?", '<p style="margin:0">Step 6 uses these words, plus Step 4 and the kit, to list every place the kit and the live site do not match. Nothing to do here but read it and put your input below.</p>');
+    h += sdBox("Compare it to the kit", '<p style="margin:0 0 8px">Claude reads the fetched page and every kit field, then proposes only the fields the live site proves wrong or blank.</p>' +
+      sdBtn("measureCompare", w.measureProposed ? "Run the compare again" : "Run — compare to the kit") +
+      (w.measureProposed != null ? '<p style="margin:12px 0 4px"><b>Proposed changes — you can edit this.</b> Nothing is saved until you click Save.</p>' + sdArea("work.measureProposed", w.measureProposed, 10) +
+        (sdParse(w.measureProposed) ? sdProposedTable(sdParse(w.measureProposed), false) : '<p class="live-note" style="color:#f6ad55">That is not clean JSON yet, so there is no table and Save will not run.</p>') +
+        '<p style="margin:12px 0 0">' + sdBtn("measureSave", "Save to database") + '</p>' : '') +
+      (w.measureReadback ? sdBox("Saved, and read back", sdPre(w.measureReadback)) : ''));
+    return h;
+  }
+  if (id === "drift") return h + sdNeedData() + '<p style="margin:0 0 10px">' + sdBtn("drift", v.outputs.drift ? "Run again — list what does not match" : "Run — list what does not match") + '</p>' +
+    sdNote("Claude, from the kit + Step 4 + Step 5 + the work already on the cards. Fetch Steps 4 and 5 first or it has less to go on.") + sdOut("drift", "What does not match");
+  if (id === "baseline") return h + '<p style="margin:0 0 10px">' + sdBtn(w.baseline ? "Save the starting point again" : "Save the starting point") + '</p>' +
+    sdNote("Writes the kit and every output so far into this card's saved state, with the time. It does not write to Notion.") +
+    (w.baseline ? sdBox("Starting point, saved", sdPre(w.baseline)) : "");
+  if (id === "vet") return h + sdSkillsHtml(true) + '<p style="margin:10px 0 0">' + sdBtn("vet", "Write down: these 6 are the list") + '</p>' +
+    sdNote("Honest: this page cannot open the skill files or test them. This button only writes the list and the time down. One skill picks the look (ui-ux-pro-max); impeccable and web-design-guidelines critique it.") +
+    (w.vetList ? sdBox("Checked list", sdPre(w.vetList)) : "");
+  if (id === "competitors" || id === "examples") {
+    var kind = id === "competitors" ? "peers" : "examples", list = (id === "competitors" ? w.peersFetched : w.examplesFetched) || [];
+    h += sdNeedData();
+    if (id === "competitors") h += sdBox("The keywords Buzz will search", sdPre(sdKeywords().join(", ") || "(no keywords loaded)"));
+    else h += sdBox("Where real examples live", '<p style="margin:0">Open Refero, 21st.dev or UI Skills above, find a look that fits this business, then paste that page here. Or queue Buzz to go find 5.</p>');
+    h += '<p style="margin:0 0 10px">' + sdBtn("queue", id === "competitors" ? "Queue Buzz web search — peers and competitors" : "Queue Buzz web search — 5 real examples", kind) + '</p>' + sdQueueHtml(kind);
+    h += sdBox("Or fetch one page right now", '<input id="sdFetchUrl" class="sd-in" data-sdkey="work.fetchUrl' + kind + '" value="' + esc(w["fetchUrl" + kind] || "") + '" placeholder="Paste a page address, https://…"><p style="margin:8px 0 0">' + sdBtn("fetchUrl", "Fetch this page", kind) + '</p>' +
+      sdNote("Real fetch of that one page: colors, fonts, pictures, words. Not a search."));
+    list.forEach(function (f, i) { h += sdBox("Fetched " + (i + 1), sdFetchHtml(f, false)); });
+    return h;
+  }
+  if (id === "youlike") {
+    var items = sdPickItems(), picks = w.picks || {};
+    if (!items.length) return h + sdBox("", '<p style="margin:0">Nothing to pick from yet. Fetch pages on Steps 9 and 10, or queue Buzz there and come back.</p>');
+    return h + '<div class="sd-cols">' + items.map(function (it) {
+      var p = picks[it.url] || {};
+      return sdBox("", '<label style="display:block; font-size:16px"><input type="checkbox" data-sdpick="' + esc(it.url) + '"' + (p.yes ? ' checked' : '') + '> <b>I like this one</b></label>' +
+        '<p style="margin:6px 0"><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.label) + '</a><br><span class="sd-kw">' + esc(it.from) + '</span></p>' +
+        (it.imgs.length ? '<div class="sd-imgs">' + it.imgs.slice(0, 6).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'; }).join("") + '</div>' : '<p class="live-note">No pictures fetched for this one — open the link to look.</p>') +
+        '<input class="sd-in" data-sdpicknote="' + esc(it.url) + '" value="' + esc(p.note || "") + '" placeholder="What you like about it">');
+    }).join("") + '</div>' + sdNote("Your picks save as you click and type. Step 12 is built from them.");
+  }
+  if (id === "firstsystem") {
+    var liked = sdPickItems().filter(function (it) { return ((w.picks || {})[it.url] || {}).yes; });
+    var imgUrls = []; liked.forEach(function (it) { imgUrls = imgUrls.concat(it.imgs.slice(0, 8)); });
+    var prompt = "Make a first design system for " + (hubNames[sdHubId] || "") + ". Start with a blank page, not a template.\n" +
+      "Give me: colors with exact hex, fonts, spacing, how a post picture looks, and what never to do. Plain simple words.\n\n" +
+      "LOOKS EVAN LIKES:\n" + (liked.map(function (it) { return it.label + " " + it.url + " — " + (((w.picks || {})[it.url] || {}).note || ""); }).join("\n") || "(none picked yet on Step 11)") +
+      "\n\nPICTURES TO GRAB AND DROP IN:\n" + (imgUrls.join("\n") || "(none fetched yet)") + "\n\nEVERYTHING SO FAR:\n" + sdPrior();
+    return h + sdBox("1. Copy this into Claude Design", sdPromptBox("sdCdPrompt", prompt)) +
+      sdBox("2. Pictures to grab", imgUrls.length ? '<div class="sd-imgs">' + imgUrls.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" loading="lazy" onerror="this.parentNode.style.display=\'none\'"></a>'; }).join("") + '</div>' + sdPre(imgUrls.join("\n")) : '<p class="live-note">No pictures yet — fetch a page on Step 9 or 10 and pick it on Step 11.</p>') +
+      sdBox("3. Paste what Claude Design gave you", sdArea("work.claudeDesignResult", w.claudeDesignResult, 10, "Paste the design system here. It saves as you type.")) +
+      sdNote("This page cannot run Claude Design. The link above opens it; the prompt and pictures are built from your cards.");
+  }
+  if (SD_SKILL_STEP[id]) {
+    var skill = SD_SKILL_STEP[id], meta = SD_SKILLS.filter(function (s) { return s[0] === skill; })[0] || [];
+    var p2 = "Start Claude Code in the design folder (new-dash-seed/design) so the design skills load. Normal work loads no skills.\n\n" +
+      "Use the " + skill + " skill for this one step: " + step.t + ".\n" + step.i + "\n" +
+      "Hub: " + (hubNames[sdHubId] || "") + ". Nothing writes to Notion without Evan's approval of the exact values. Nothing posts. Blank stays blank.\n" +
+      "Give back only this step's output, in plain simple words, so Evan can paste it into the dash.\n\nEVERYTHING SO FAR:\n" + sdPrior();
+    return h + sdBox(skill, '<p style="margin:0">' + esc(meta[1] || "") + '</p>') +
+      sdBox("1. Copy this into Claude Code, in the design folder", sdPromptBox("sdSkillPrompt", p2)) +
+      sdBox("2. Paste the skill's result", sdArea("work.skillResults." + id, (w.skillResults || {})[id], 10, "Paste it here. It saves as you type.")) +
+      sdBox("Or a quick draft here", '<p style="margin:0 0 8px">' + sdBtn("skillDraft", "Run a draft here", id, true) + '</p>' +
+        sdNote("This is NOT the skill. It is Claude in the worker, with no skill files, no web and no eyes. Use it to think, not as the step.") +
+        ((w.skillDrafts || {})[id] ? sdPre(w.skillDrafts[id]) : ""));
+  }
+  if (id === "lockcolors") return h + '<p style="margin:0 0 10px">' + sdBtn("lockcolors", w.colorJson ? "Run again — lock the colors" : "Run — lock the colors") + '</p>' +
+    sdNote("Claude writes the picture rules as JSON, with colorRestriction holding the exact colors from the cards above. No color gets invented.") +
+    (w.colorJson != null ? sdBox("Picture rules — you can edit this", sdArea("work.colorJson", w.colorJson, 14)) : "");
+  if (id === "dna") return h + sdBox("Who does this, and from what?", '<p style="margin:0">Claude here in the worker drafts it, from the kit, the live site, your picks, the skill results you pasted and the locked colors. You edit it. It goes at the end of every picture prompt.</p>') +
+    '<p style="margin:0 0 10px">' + sdBtn("dna", v.outputs.dna ? "Run again — draft the Visual DNA" : "Run — draft the Visual DNA") + '</p>' +
+    (v.outputs.dna != null ? sdBox("Visual DNA — you can edit this", sdArea("outputs.dna", v.outputs.dna, 6)) : "");
+  if (id === "soul") {
+    var cur = Math.min(Math.max(w.soulCur || 0, 0), SD_SOUL_QS.length - 1), ans = w.soulAnswers || [];
+    return h + sdBox("Question " + (cur + 1) + " of " + SD_SOUL_QS.length + " — for " + (hubNames[sdHubId] || "this hub"),
+      '<p style="font-size:20px; margin:0 0 10px">' + esc(SD_SOUL_QS[cur]) + '</p>' + sdArea("work.soulAnswers." + cur, ans[cur], 6, "Your words. It saves as you type.") +
+      '<p style="margin:10px 0 0; display:flex; gap:8px">' + sdBtn("soulBack", "← Last question", null, true) + sdBtn("soulNext", cur === SD_SOUL_QS.length - 1 ? "Last one" : "Next question →") + '</p>') +
+      sdBox("Your answers so far", SD_SOUL_QS.map(function (q, i) { return '<p style="margin:0 0 8px"><b>' + (i + 1) + '. ' + esc(q) + '</b><br>' + esc(ans[i] || "(not answered)") + '</p>'; }).join("")) +
+      sdNote("The 7 soul questions from your training (3.1). Only your words go in. Nothing is cleaned up, and nothing is saved to Notion here.");
+  }
+  if (id === "voice") {
+    var sm = w.voiceSamples || [];
+    return h + '<div class="sd-cols">' + [0, 1, 2].map(function (i) { return sdBox("Your own words " + (i + 1), sdArea("work.voiceSamples." + i, sm[i], 9, "Paste a real post, script or answer you wrote for this hub.")); }).join("") + '</div>' +
+      sdBox("Gaps only you can fill", sdArea("work.voiceGaps", w.voiceGaps, 4, "Words you never want, who is talking (I or we), anything off limits.")) +
+      '<p style="margin:0 0 10px">' + sdBtn("voice", v.outputs.voice ? "Run again — build the voice" : "Run — build the voice from my words") + '</p>' +
+      sdNote("Claude uses only your words on this card and your soul answers. If a piece is not in them, it stays blank and gets named.") + sdOut("voice", "Voice");
+  }
+  if (id === "audience") {
+    h += sdNeedData();
+    if (d) {
+      var rp = sdProps(d.research), rel = Object.keys(rp).filter(function (k) { return /audience|person|pain|want|buyer|who|day|tried|trigger/i.test(k); });
+      h += sdBox("What the kit already says about these people", rel.length ? '<div class="sd-cols2">' + rel.map(function (k) { return '<div class="sd-field"><b>' + esc(k) + '</b><div class="sd-pre">' + esc(sdVal(rp[k]) || "(blank)") + '</div></div>'; }).join("") + '</div>' : '<p class="live-note">No audience fields found on the Research row. Step 3 shows every field.</p>');
+      h += sdBox("Every topic — research runs on all of them", '<div class="sd-cols">' + (d.topics || []).map(function (t) { return '<div class="sd-field"><b>' + esc(t.name) + '</b><div class="sd-kw">' + esc(t.keywords || "(no keywords)") + '</div><div class="sd-pre">' + esc(t.audience || "(audience blank)") + '</div></div>'; }).join("") + '</div>');
+    }
+    return h + '<p style="margin:0 0 10px; display:flex; gap:8px; flex-wrap:wrap">' + sdBtn("queue", "Queue Buzz research — ALL topics", "audience") + sdBtn("audienceSummary", "Run — sum up what is already in the kit", null, true) + '</p>' +
+      sdQueueHtml("audience") + sdNote("Their exact words come from real research, so Buzz does that part. The sum-up here only reads the kit — it makes up no quotes.") + sdOut("audience", "What is already in the kit");
+  }
+  if (id === "designboxes") return h + sdNeedData() + '<p style="margin:0 0 10px">' + sdBtn("designboxes", w.designProposed ? "Run again — fill the design boxes" : "Run — fill the design boxes") + '</p>' +
+    sdNote("Claude proposes values for the Design fields that really exist, from every card above. A box with no source stays out. Nothing is saved here.") +
+    (w.designProposed != null ? sdBox("Proposed design fields — you can edit this", sdArea("work.designProposed", w.designProposed, 16) +
+      (sdParse(w.designProposed) ? "" : '<p class="live-note" style="color:#f6ad55">That is not clean JSON yet.</p>')) : "");
+  if (id === "yesno") {
+    var obj = sdParse(w.designProposed);
+    return h + sdNeedData() + (obj ? sdBox("Say yes field by field", sdProposedTable(obj.design ? obj : { design: obj }, true)) +
+      sdNote("Nothing is ticked for you. Only ticked fields get saved on Step 24.") : sdBox("", '<p style="margin:0">No proposed fields yet. Run Step 22 first.</p>'));
+  }
+  if (id === "savekit") {
+    var n = Object.keys(w.approved || {}).filter(function (k) { return w.approved[k]; }).length;
+    return h + '<p style="margin:0 0 10px">' + sdBtn("saveApproved", "Save the " + n + " ticked field" + (n === 1 ? "" : "s") + " to the database") + '</p>' +
+      sdNote("Only what you ticked on Step 23. Then it reads the database back and shows you what stuck.") +
+      (w.saveReadback ? sdBox("Saved, and read back", sdPre(w.saveReadback)) : "");
+  }
+  if (id === "onepicture") {
+    h += sdNeedData();
+    if (d) {
+      var runName = {}; (d.runs || []).forEach(function (r) { runName[r.id] = r.name; });
+      var groups = {};
+      (d.images || []).forEach(function (im) {
+        var keys = (im.run || []).length ? im.run.map(function (r) { return runName[r] || "Run " + r; }) : ["Whole hub — no run"];
+        keys.forEach(function (k) { (groups[k] = groups[k] || []).push(im); });
+      });
+      h += '<p style="margin:0 0 10px"><b>' + (d.images || []).length + ' pictures already on this hub.</b> Not one picture — a library: pictures for the whole hub, and pictures for each run.</p>';
+      h += Object.keys(groups).sort().map(function (k) {
+        return sdBox(k + " (" + groups[k].length + ")", '<div class="sd-lib">' + groups[k].map(function (im) {
+          return '<figure style="margin:0">' + (im.url ? '<a href="' + esc(im.url) + '" target="_blank" rel="noopener"><img src="' + esc(im.url) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'"></a>' : '') +
+            '<figcaption style="font-size:12px">' + esc(im.name || "") + (im.status ? '<br><span class="sd-kw">' + esc(im.status) + '</span>' : '') + '</figcaption></figure>';
+        }).join("") + '</div>');
+      }).join("") || '<p class="live-note">No pictures on this hub yet.</p>';
+      var noPics = (d.runs || []).filter(function (r) { return !groups[r.name]; }).map(function (r) { return r.name; });
+      if (noPics.length) h += sdBox("Runs with no pictures yet", sdPre(noPics.join("\n")));
+    }
+    return h + '<p style="margin:10px 0">' + sdBtn("library", v.outputs.onepicture ? "Run again — plan the library" : "Run — plan the picture library") + '</p>' +
+      sdNote("Claude plans it from the kit, the runs, the pictures above, the locked colors and the Visual DNA. It cannot see the pictures, only their names and links.") + sdOut("onepicture", "The picture library plan");
+  }
+  if (id === "threetests" || id === "youjudge") {
+    var prompts = w.testPrompts || [], imgs = w.testImages || [];
+    if (id === "threetests") h += '<p style="margin:0 0 10px">' + sdBtn("testPrompts", "Run — Claude writes 3 test prompts", null, true) + '</p>' +
+      sdNote("Or write them yourself. Each Make button is a real picture from the image maker, with the locked colors and Visual DNA added. It saves nothing to Notion and posts nothing.");
+    h += '<div class="sd-cols">' + [0, 1, 2].map(function (i) {
+      var j = (w.judge || {})[i] || {};
+      return sdBox("Test picture " + (i + 1),
+        (imgs[i] ? '<a href="' + esc(imgs[i]) + '" target="_blank" rel="noopener"><img src="' + esc(imgs[i]) + '" alt="" style="width:100%; border-radius:10px; border:1px solid #2a332d"></a>' : '<p class="live-note">No picture yet.</p>') +
+        (id === "threetests" ? '<p style="margin:8px 0 4px"><b>Prompt — you can edit it</b></p>' + sdArea("work.testPrompts." + i, prompts[i], 6, "What the picture shows, in plain words.") +
+          '<p style="margin:8px 0 0">' + sdBtn("genImage", imgs[i] ? "Make picture " + (i + 1) + " again" : "Make picture " + (i + 1), i) + '</p>'
+        : '<p style="margin:8px 0 4px" class="sd-kw">' + esc(prompts[i] || "(no prompt)") + '</p>' +
+          '<select class="sd-in" data-sdkey="work.judge.' + i + '.call"><option value="">Yes, no, or fix?</option>' +
+          ["yes", "no", "fix"].map(function (o) { return '<option value="' + o + '"' + (j.call === o ? ' selected' : '') + '>' + o + '</option>'; }).join("") + '</select>' +
+          '<input class="sd-in" style="margin-top:6px" data-sdkey="work.judge.' + i + '.note" value="' + esc(j.note || "") + '" placeholder="What to fix">'));
+    }).join("") + '</div>';
+    return h + (id === "youjudge" ? sdNote("Do they look like the same place? Your call saves as you pick it.") : "");
+  }
+  if (id === "safety") return h + '<p style="margin:0 0 10px">' + sdBtn("safety", v.outputs.safety ? "Run the safety check again" : "Run the safety check") + '</p>' +
+    sdNote("Claude checks the words, links and picture list for fake proof, logos, rights and claims we cannot make. Honest: it cannot see inside the pictures, so your eyes on Step 27 still count.") + sdOut("safety", "Safety check");
+  if (id === "approve") {
+    var imgs2 = (w.testImages || []).filter(Boolean);
+    h += sdBox("The whole design, in one place",
+      '<p style="margin:0 0 8px">' + sdDoneCount(sdHubId) + ' of ' + SD_STEPS.length + ' steps marked done · ' + imgs2.length + ' test pictures · ' + (v.queue || []).filter(function (q) { return q.status === "queued"; }).length + ' searches still queued for Buzz</p>' +
+      (imgs2.length ? '<div class="sd-imgs">' + imgs2.map(function (u) { return '<img src="' + esc(u) + '" alt="">'; }).join("") + '</div>' : '') +
+      SD_STEPS.map(function (s, i) { var t = v.outputs[s.id] || (s.id === "lockcolors" ? w.colorJson : "") || ""; return t ? '<details><summary><b>' + (i + 1) + '. ' + esc(s.t) + '</b></summary>' + sdPre(t) + '</details>' : ""; }).join("") +
+      (w.saveReadback ? '<details open><summary><b>Saved to the database, read back</b></summary>' + sdPre(w.saveReadback) + '</details>' : '<p class="live-note">Nothing saved to the database on Step 24 yet.</p>'));
+    return h + '<p style="margin:0 0 10px; display:flex; gap:8px">' + sdBtn("approve", "Yes — I approve this design", "yes") + sdBtn("approve", "Not yet", "no", true) + '</p>' +
+      (w.approval ? sdBox("Your call", sdPre(w.approval)) : "") +
+      sdNote("This ends the design. Making posts is other work, and nothing here posts anything.");
+  }
+  return h;
+}
+function sdSetPath(path, val) {
+  var o = sdHubState().v2, parts = path.split(".");
+  for (var i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = /^\d+$/.test(parts[i + 1]) ? [] : {}; o = o[parts[i]]; }
+  o[parts[parts.length - 1]] = val;
+}
+async function sdAct(act, arg, step) {
+  var v = sdHubState().v2, w = sdW(), d = sdData();
+  if (act === "loadData") { await sdLoadData(true); return; }
+  if (act === "measure" || act === "readsite") {
+    var url = (document.getElementById("sdSiteUrl") || {}).value || w.siteUrl || ((d || {}).hub || {}).domain || "";
+    if (!url.trim()) throw new Error("Put the live site address in first.");
+    w.siteUrl = url.trim();
+    var f = await workerCall("sdFetchSite", { url: w.siteUrl }, gatePin());
+    f.text = sdTrim(f.text || "", 20000); f.images = (f.images || []).slice(0, 40); f.links = (f.links || []).slice(0, 80);
+    w[act === "measure" ? "measureFetch" : "readFetch"] = f; return;
+  }
+  if (act === "measureCompare") {
+    if (!w.measureFetch) throw new Error("Fetch the live site first.");
+    w.measureProposed = sdCleanJson(await sdClaude("Compare the LIVE SITE, MEASURED above to every Research and Design field above. The live site wins. Return ONLY JSON, no other words: {\"research\":{\"Exact Field Name\":\"new value\"},\"design\":{\"Exact Field Name\":\"new value\"}}. Use field names exactly as they are written above. Put in only fields the fetched page really proves wrong or blank — colors, fonts, name, words it shows. No proof, no field. Keep the old value named inside the new value when you replace one, like: new (was: old)."));
+    return;
+  }
+  if (act === "measureSave") {
+    var obj = sdParse(w.measureProposed); if (!obj) throw new Error("That JSON does not read clean. Fix it first.");
+    var lines = [];
+    for (var i = 0; i < 2; i++) { var t = ["research", "design"][i], p = sdStrProps(obj[t]); if (Object.keys(p).length) lines.push(await sdSaveAndReadBack(t, p)); }
+    if (!lines.length) throw new Error("No fields to save.");
+    w.measureReadback = lines.join("\n\n"); return;
+  }
+  if (act === "drift") { v.outputs.drift = await sdClaude("List every place the kit and the live site do not match, one numbered line each: what the kit says, what the live site says, which wins. The live site wins. Then list what is blank or missing. If Steps 4 or 5 were not fetched, say so first."); return; }
+  if (act === "baseline") { w.baseline = "Saved " + new Date().toISOString() + "\n\n" + sdPrior(); return; }
+  if (act === "vet") { w.vetList = "Written down " + new Date().toISOString() + " — the 6 skills in the design folder:\n" + SD_SKILLS.map(function (s) { return s[0] + " — " + s[2]; }).join("\n") + "\nThis page did not open or test the skill files."; return; }
+  if (act === "queue") {
+    sdQueue(arg, arg === "peers" ? "Search this hub's keywords on the web. Find the peers and competitors who show up: site, colors, fonts, pictures, thumbnails, prices only if shown. Put the result back on Step 9."
+      : arg === "examples" ? "Find 5 real design examples that fit this kind of business (Refero, 21st.dev, UI Skills and the web): link, colors, fonts, one line on why each works. Put the result back on Step 10."
+      : "Audience research for ALL topics listed: how these people really talk about the problem online, their exact words with links, not cleaned up. Put the result back on Step 21.");
+    return;
+  }
+  if (act === "fetchUrl") {
+    var u = ((document.getElementById("sdFetchUrl") || {}).value || "").trim();
+    if (!u) throw new Error("Paste a page address first.");
+    var got = await workerCall("sdFetchSite", { url: u }, gatePin());
+    got.text = sdTrim(got.text || "", 8000); got.images = (got.images || []).slice(0, 24); got.links = (got.links || []).slice(0, 40);
+    var key = arg === "peers" ? "peersFetched" : "examplesFetched";
+    w[key] = (w[key] || []).filter(function (x) { return (x.finalUrl || x.url) !== (got.finalUrl || got.url); }).concat([got]); return;
+  }
+  if (act === "skillDraft") {
+    w.skillDrafts = w.skillDrafts || {};
+    w.skillDrafts[arg] = "DRAFT HERE — NOT THE SKILL.\n\n" + await sdClaude("Draft this step only: " + step.t + ". " + step.i + " You do not have the " + SD_SKILL_STEP[arg] + " skill, so say what the real skill still has to do.");
+    return;
+  }
+  if (act === "lockcolors") { w.colorJson = sdCleanJson(await sdClaude("Return ONLY JSON, no other words: {\"colorRestriction\":{\"colors\":[{\"name\":\"\",\"hex\":\"#000000\",\"use\":\"\"}],\"rule\":\"only these colors\"},\"fonts\":[],\"picture\":{\"subject\":\"\",\"framing\":\"\",\"light\":\"\",\"text\":\"\",\"never\":[]}}. Exact colors only from above. If a color has no exact hex above, leave it out and name it under \"missing\".")); return; }
+  if (act === "dna") { v.outputs.dna = await sdClaude("Write the Visual DNA: three short sentences — camera, light, colors, texture. It goes at the end of every picture prompt, so make it work as prompt words. Only the three sentences."); return; }
+  if (act === "soulNext") { w.soulCur = Math.min((w.soulCur || 0) + 1, SD_SOUL_QS.length - 1); return; }
+  if (act === "soulBack") { w.soulCur = Math.max((w.soulCur || 0) - 1, 0); return; }
+  if (act === "voice") {
+    var mine = (w.voiceSamples || []).filter(Boolean).join("\n\n---\n\n");
+    if (!mine && !(w.soulAnswers || []).filter(Boolean).length) throw new Error("Paste your own words first.");
+    v.outputs.voice = await sdClaude("Build the voice from EVAN'S WORDS ONLY, below: how he sounds (sentence length, tone, words he really uses, quoted), how he builds a thing (open, build, close), what he never does, the do/don't list, and what is still blank because his words do not show it. Every line must trace to a quoted phrase. No quote, no line.",
+      "HUB: " + (hubNames[sdHubId] || "") + "\n\nEVAN'S OWN WORDS:\n" + mine + "\n\nHIS SOUL ANSWERS:\n" + (w.soulAnswers || []).filter(Boolean).join("\n") + "\n\nGAPS HE FILLED:\n" + (w.voiceGaps || "") + "\n\nHIS INPUT ON THIS CARD:\n" + (v.fields.voice || ""));
+    return;
+  }
+  if (act === "audienceSummary") { v.outputs.audience = await sdClaude("Sum up ONLY what the kit and topics above already say about these people, topic by topic. Quote the kit where it has words. Make up no quotes and no people. End with what real research still has to find."); return; }
+  if (act === "designboxes") {
+    if (!d) throw new Error("Load the hub first.");
+    w.designProposed = sdCleanJson(await sdClaude("Fill the design boxes. Return ONLY JSON, no other words: {\"design\":{\"Exact Field Name\":\"value\"}}. Use Design field names exactly as written above, and only those. Colors, fonts, pictures, the locked colors, the Visual DNA, what never to do — from the cards above only. A box with no source stays out. Do not repeat a value that is already right."));
+    w.approved = {}; return;
+  }
+  if (act === "saveApproved") {
+    var o2 = sdParse(w.designProposed) || {}, src = o2.design ? o2 : { design: o2 }, out = [];
+    for (var j = 0; j < 2; j++) {
+      var tg = ["research", "design"][j], props = {};
+      Object.keys(src[tg] || {}).forEach(function (k) { if ((w.approved || {})[tg + "|" + k]) props[k] = src[tg][k]; });
+      props = sdStrProps(props);
+      if (Object.keys(props).length) out.push(await sdSaveAndReadBack(tg, props));
+    }
+    if (!out.length) throw new Error("Nothing ticked on Step 23.");
+    w.saveReadback = out.join("\n\n"); return;
+  }
+  if (act === "library") {
+    var pics = ((d || {}).images || []).map(function (im) { return (im.name || "") + " " + (im.url || "") + " runs:" + (im.run || []).join(","); }).join("\n");
+    v.outputs.onepicture = await sdClaude("Plan the PICTURE LIBRARY — not one picture. Pictures for the whole hub, then pictures for each run by name: what each picture shows, same framing and colors so they look like one place, real photo or made picture, and what is missing. Use the pictures already on the hub, listed here:\n" + sdTrim(pics, 6000));
+    return;
+  }
+  if (act === "testPrompts") {
+    var t3 = await sdClaude("Return ONLY a JSON array of 3 strings: 3 test picture prompts from the picture library plan, different subjects, same look. Plain words, no text in the picture.");
+    var arr = null; try { arr = JSON.parse(t3.slice(t3.indexOf("["), t3.lastIndexOf("]") + 1)); } catch (e) {}
+    if (!Array.isArray(arr) || !arr.length) throw new Error("Claude did not give 3 clean prompts. Run it again, or write them yourself.");
+    w.testPrompts = [0, 1, 2].map(function (i) { return String(arr[i] || ""); }); return;
+  }
+  if (act === "genImage") {
+    var i2 = Number(arg), prompt = ((w.testPrompts || [])[i2] || "").trim();
+    if (!prompt) throw new Error("Write the prompt for picture " + (i2 + 1) + " first.");
+    if (!gatePin()) throw new Error("No PIN on file — reload and enter your PIN.");
+    var res = await workerCall("generateImage", { imageDirection: prompt + (v.outputs.dna ? "\n" + v.outputs.dna : ""),
+      designSpec: w.colorJson || "", hubName: hubNames[sdHubId] || "" }, gatePin());
+    if (!res.url) throw new Error("The image maker gave no picture back.");
+    w.testImages = w.testImages || []; w.testImages[i2] = res.url; return;
+  }
+  if (act === "safety") { v.outputs.safety = await sdClaude("Safety check every output, link and test picture above: fake proof, other people's logos or pictures, rights, claims we cannot make, prices or facts with no source, mock-ups that look like proof. One line per flag, worst first, with the fix. If a thing is clean, say so. You cannot see inside pictures — say that."); return; }
+  if (act === "approve") { w.approval = (arg === "yes" ? "Approved" : "Not yet") + " — " + new Date().toISOString() + ((v.fields.approve || "").trim() ? "\n" + v.fields.approve : ""); if (arg === "yes") v.done.approve = true; else delete v.done.approve; return; }
+}
+function sdBindWork(wrap, step) {
+  wrap.querySelectorAll("[data-sdkey]").forEach(function (el) {
+    el.addEventListener("input", function () { sdSetPath(el.getAttribute("data-sdkey"), el.value); sdQueueSave(); });
+    el.addEventListener("change", function () { sdSetPath(el.getAttribute("data-sdkey"), el.value); sdQueueSave(); });
+  });
+  wrap.querySelectorAll("[data-sdapprove]").forEach(function (el) {
+    el.addEventListener("change", function () { var w = sdW(); w.approved = w.approved || {}; w.approved[el.getAttribute("data-sdapprove")] = el.checked; sdQueueSave(); });
+  });
+  wrap.querySelectorAll("[data-sdpick]").forEach(function (el) {
+    el.addEventListener("change", function () { var w = sdW(); w.picks = w.picks || {}; var u = el.getAttribute("data-sdpick"); w.picks[u] = w.picks[u] || {}; w.picks[u].yes = el.checked; sdQueueSave(); });
+  });
+  wrap.querySelectorAll("[data-sdpicknote]").forEach(function (el) {
+    el.addEventListener("input", function () { var w = sdW(); w.picks = w.picks || {}; var u = el.getAttribute("data-sdpicknote"); w.picks[u] = w.picks[u] || {}; w.picks[u].note = el.value; sdQueueSave(); });
+  });
+  wrap.querySelectorAll("[data-sdcopy]").forEach(function (el) {
+    el.addEventListener("click", function () {
+      var t = document.getElementById(el.getAttribute("data-sdcopy"));
+      if (t && navigator.clipboard) navigator.clipboard.writeText(t.value);
+      else if (t) { t.select(); document.execCommand("copy"); }
+      el.textContent = "Copied"; setTimeout(function () { el.textContent = "Copy this prompt"; }, 1200);
+    });
+  });
+  wrap.querySelectorAll("[data-sdact]").forEach(function (el) {
+    el.addEventListener("click", async function () {
+      var note = document.getElementById("sdWorkNote"), label = el.textContent;
+      el.disabled = true; el.textContent = "Working…";
+      if (note) { note.textContent = "Working — this can take a bit."; note.style.color = ""; }
+      try { await sdAct(el.getAttribute("data-sdact"), el.getAttribute("data-sdarg"), step); sdQueueSave(); renderSiteDesigner(); }
+      catch (e) { el.disabled = false; el.textContent = label; if (note) { note.textContent = "Did not work — " + e.message; note.style.color = "#f6ad55"; } }
+    });
+  });
+}
+var SD_CSS = ".sd-box{border:1px solid #2a3a2e;background:#141a15;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:14px}" +
+  ".sd-h{margin:0 0 8px;color:#2fae5f;font-weight:700}.sd-pre{white-space:pre-wrap;word-break:break-word;font-size:14px}" +
+  ".sd-in{width:100%;box-sizing:border-box;font-family:inherit;font-size:15px;padding:10px;background:#141a15;color:#e8ece9;border:1px solid #2a332d;border-radius:8px}" +
+  ".sd-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}" +
+  ".sd-cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px;align-items:start;margin:0 0 14px}" +
+  ".sd-field{border:1px solid #232a25;border-radius:10px;padding:10px 12px;background:#141a15}.sd-kw{color:#8a978d;font-size:12px}" +
+  ".sd-tree,.sd-tree ul{list-style:none;padding-left:16px}.sd-tree{padding-left:0}.sd-tree li{margin:4px 0;border-left:1px solid #2a332d;padding-left:10px}" +
+  ".sd-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0 0 8px}.sd-imgs img{width:100%;height:130px;object-fit:cover;border-radius:8px;border:1px solid #2a332d}" +
+  ".sd-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.sd-lib img{width:100%;height:150px;object-fit:cover;border-radius:8px;border:1px solid #2a332d}" +
+  ".sd-table{width:100%;border-collapse:collapse;font-size:14px}.sd-table th,.sd-table td{border:1px solid #2a332d;padding:8px 10px;text-align:left;vertical-align:top;white-space:pre-wrap;word-break:break-word}" +
+  ".sd-sum{font-size:18px;font-weight:700;cursor:pointer;margin:14px 0 8px}details{margin:0 0 10px}summary{cursor:pointer}";
+
 function renderSiteDesigner() {
   var sel = document.getElementById('sdHubSel');
   var ids = Object.keys(hubNames);
   sel.innerHTML = ids.map(function (id) { return '<option value="' + id + '"' + (id === sdHubId ? ' selected' : '') + '>' + esc(hubNames[id]) + ' (' + sdDoneCount(id) + '/' + SD_STEPS.length + ')</option>'; }).join('');
   var v2 = sdHubState().v2;
+  if (!sdDataCache[sdHubId] && !sdDataBusy[sdHubId] && !sdDataErr[sdHubId]) sdLoadData().then(function () { renderSiteDesigner(); }).catch(function () { renderSiteDesigner(); });
   var n = v2.cur, step = SD_STEPS[n], done = !!v2.done[step.id];
   var doneN = sdDoneCount(sdHubId);
   document.getElementById('sdProgress').textContent = doneN + " of " + SD_STEPS.length + " steps done";
   var whoColor = step.who === "You" ? "#f6ad55" : (step.who.indexOf("Skill:") === 0 ? "#a8d5b0" : "#8a978d");
   var html = '<style>@keyframes sdFlipIn{from{transform:perspective(900px) rotateY(' + (sdFlip * 55) + 'deg);opacity:.2}to{transform:perspective(900px) rotateY(0);opacity:1}}</style>';
-  html += '<div style="max-width:660px; margin:16px auto 0">';
+  html += '<style>' + SD_CSS + '</style><div style="width:100%; margin:16px 0 0">';
   html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden; margin:0 4px 14px"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
   // The card. One card, one step. Flip with Back / Next or the numbers below.
-  html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:420px; display:flex; flex-direction:column">';
+  html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:calc(100vh - 170px); display:flex; flex-direction:column">';
   html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; Done</span>' : '<span style="margin-left:auto; color:#f6ad55; font-weight:700">' + ((sdResult(step) || {}).partial ? 'Part done \u2014 not done yet' : 'Not done yet') + '</span>') + '</p>';
   html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(step.t) + '</h2>';
   html += '<p style="margin:0 0 12px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span></p>';
   html += '<p style="font-size:17px; margin:0 0 14px">' + esc(step.i) + '</p>';
   html += sdCardResult(step);
   if (step.l) html += '<p style="margin:0 0 12px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
+  html += sdCardWork(step);
   html += '<label style="display:block; font-size:13px; color:#8a978d; margin:auto 0 4px">' + esc('Your input — ' + step.box) + '</label>';
   html += '<textarea id="sdBox" rows="4" placeholder="Check the output above, then type what to change." style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
-  if (v2.outputs[step.id]) html += '<div style="border:1px solid #2a3a2e; background:#141a15; border-radius:12px; padding:14px 16px; margin:12px 0 0; font-size:14px; white-space:pre-wrap"><p style="margin:0 0 8px; color:#2fae5f; font-weight:700">Re-run output</p>' + esc(v2.outputs[step.id]) + '</div>';
-  html += '<p style="margin:12px 0 0"><button id="sdRerun" class="ghost" type="button" style="padding:10px 16px; font-size:15px">Re-run with my input</button> <span id="sdRerunNote" class="live-note"></span></p>';
-  html += '<p class="live-note" style="margin:6px 0 0">Real re-run through Claude in the worker, from the output on this card + your input. It has no web, Notion, files or skills here, so live research still comes back to Buzz.</p>';
+  html += '<p class="live-note" style="margin:6px 0 0">Your input saves as you type, and the Run buttons on this card use it. Claude here has no web, files, skills or eyes — searches queue for Buzz, skills run in Claude Code.</p>';
   html += '</div>';
   html += '<p style="display:flex; gap:8px; align-items:center; margin:14px 0 0">';
   html += '<button id="sdBack" class="ghost" type="button" style="padding:12px 18px; font-size:16px"' + (n === 0 ? ' disabled' : '') + '>&larr; ' + (n === 0 ? 'Back' : 'Step ' + n) + '</button>';
@@ -6820,27 +7366,6 @@ function renderSiteDesigner() {
   document.getElementById('sdBox').addEventListener('input', function () {
     sdHubState().v2.fields[step.id] = this.value;
     sdQueueSave();
-  });
-  document.getElementById('sdRerun').addEventListener('click', async function () {
-    var note = document.getElementById('sdRerunNote');
-    var v = sdHubState().v2, input = (v.fields[step.id] || "").trim();
-    if (!input) { note.textContent = "Type your input first."; return; }
-    if (!gatePin()) { note.textContent = "No PIN on file — reload and enter your PIN."; return; }
-    var r = sdResult(step), prior = r ? r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (lk) { return lk[0] + " " + lk[1]; }).join("\n") : "") : "(no output on this card yet)";
-    if (v.outputs[step.id]) prior += "\n\nLAST RE-RUN OUTPUT:\n" + v.outputs[step.id];
-    this.disabled = true; note.textContent = "Re-running…";
-    try {
-      var d = await workerCall("runPrompt", { messages: [{ role: "user", content:
-        "Re-run ONE step of Evan's hub design process. Hub: " + (hubNames[sdHubId] || "") + ".\n" +
-        "Step: " + step.t + " (" + step.ref + "). " + step.i + "\n\n" +
-        "OUTPUT SO FAR:\n" + prior + "\n\nEVAN'S INPUT, after checking it:\n" + input + "\n\n" +
-        "Rules: you have NO web, Notion, files, skills or images in this call. Use only the output above and Evan's input. Never invent links, prices, photos, competitors, colors, or facts. If this step needs live research, images, or saving to Notion, do the part you can and say exactly what Buzz still must do. Plain simple words. Return only the new output for this step."
-      }] }, gatePin());
-      if (!d.text) throw new Error("Claude returned nothing");
-      v.outputs[step.id] = d.text;
-      delete v.done[step.id]; // a re-run is not done until Evan checks it
-      sdQueueSave(); renderSiteDesigner();
-    } catch (e) { note.textContent = "Re-run failed — " + e.message; this.disabled = false; }
   });
   document.getElementById('sdDoneBtn').addEventListener('click', function () {
     var v = sdHubState().v2;
@@ -6876,6 +7401,8 @@ function sdSpecText() {
     if (v) out.push(v);
     out.push("");
   });
+  if (v2.work && Object.keys(v2.work).length) out.push("CARD WORK (saved state):", JSON.stringify(v2.work, null, 1), "");
+  if ((v2.queue || []).length) out.push("QUEUED FOR BUZZ:", JSON.stringify(v2.queue, null, 1), "");
   var old = Object.keys(st.fields || {}).filter(function (k) { return String(st.fields[k] || "").trim(); });
   if (old.length) {
     out.push("OLD SITE DESIGNER ANSWERS (kept, not touched):");
