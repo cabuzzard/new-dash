@@ -6677,7 +6677,14 @@ function sdHubState() {
   if (!st.v2) st.v2 = { cur: 0, done: {}, fields: {} };
   if (!st.v2.done) st.v2.done = {};
   if (!st.v2.fields) st.v2.fields = {};
+  if (!st.v2.outputs) st.v2.outputs = {};
   if (typeof st.v2.cur !== "number" || st.v2.cur < 0 || st.v2.cur >= SD_STEPS.length) st.v2.cur = 0;
+  if (hubNames[sdHubId] === "Sunflower Acres" && !st.v2.farmDec11) {
+    st.v2.farmDec11 = true;
+    ["keywords", "skills", "kit", "drift", "baseline"].forEach(function (id) { st.v2.done[id] = true; });
+    ["measure", "readsite", "vet", "competitors"].forEach(function (id) { delete st.v2.done[id]; });
+    sdQueueSave();
+  }
   return st;
 }
 function sdDoneCount(hubId) {
@@ -6701,27 +6708,76 @@ async function loadSiteDesigner() {
   renderSiteDesigner();
 }
 var sdFlip = 1;
+// Actual work, on the card it belongs to (Evan, Dec 11: Step 6 was empty
+// while the work sat in a file). Source: design/sunflower-acres/step-1-what-exists.md
+var SD_FARM = {
+  keywords: { done: true, lines: [
+    "Main: wheelchair accessible farm, accessible gardening, Concord.",
+    "Then: raised garden beds install (4x4 $285, 4x8 $550), dried cardoon flowers (no price), garden cleanup tools (affiliate).",
+    "7 topics, 7 niches, 9 runs, 122 posts, 60 topic keywords."
+  ] },
+  skills: { done: true, lines: [
+    "6 skills in the design folder only: ui-ux-pro-max, frontend-design, taste-skill, impeccable, web-design-guidelines, excalidraw-diagram.",
+    "Normal work loads no skills."
+  ] },
+  kit: { done: true, lines: [
+    "Design row 18 of 21 filled. Blank: Background Wash, Diagram Post, Flow Diagram.",
+    "Real farm photos, never illustrations. Mock-ups labelled inspiration only. Image library: 13 URLs.",
+    "Cardoon: 7 weekly episodes, one subject, daylight. 15 labelled real cardoon photos, 13 mock-ups kept separate.",
+    "50 raised bed single posts: names and descriptions only. Pictures and copy: 0 of 50."
+  ] },
+  measure: { partial: true, lines: [
+    "Cream #fdfaf0, ink #29230f, leaf #3c6b30, gold #a86011, deep #21301a.",
+    "Fraunces, Hanken Grotesk, Space Mono.",
+    "Thumbnail: 16:9 photo on top, white card, 1px #e6dfc8 border, 3px leaf top, words below the photo, never on it.",
+    "Not done yet: these are verified in the site source. The live page CSS was not re-measured today."
+  ] },
+  readsite: { partial: true, lines: [
+    "accessiblefarms.com — you like the colors, layout, design and thumbnails. The site is the master. We are not changing its look.",
+    "Blog: same thumbnail card, title below. 13 of 18 local posts have one. At least one is your real iPhone photo.",
+    "Not done yet: the live text fetch only returned the title, so the live words still need a real look."
+  ] },
+  drift: { done: true, lines: [
+    "1. Design recipe says blog thumbnail = title only, no photos. Actual site = photo on top, title below. Site wins.",
+    "2. Research has a second green palette (#285438) and empty image-spec sections. Site palette wins.",
+    "3. Soul says u-pick flower farm. Live runs are beds, cardoon, case management, meals, planters, tools. Visits run has 0 posts.",
+    "4. Access claims are stated as fact in some fields, and \u201cverify before publishing\u201d in others.",
+    "5. Cardoon Ep 13, 26, 27, 30 say Published, but their dates are future / scheduled.",
+    "6. Raised bed and planter photos: mock-up or unproven. Against the real-photo rule if used as proof. Bed Publish rows duplicated, images 4 of 12.",
+    "7. No single-post Type. The generator reads only 3 Design fields and forces photographic 1:1, no text."
+  ] },
+  baseline: { done: true, lines: [
+    "Saved Dec 11 in design/sunflower-acres/step-1-what-exists.md, and shown on these cards.",
+    "Missing: one repeating picture for the 50 beds, real bed photos or a mock-up ruling, single-post Type + generator fix, 3 test posts you judge.",
+    "Your question: the 50 beds posts \u2014 real photos only, even if you shoot beds first, or labelled mock-ups until real ones exist?"
+  ] },
+  competitors: { partial: true, lines: [
+    "They all look plain: sections, product pages, listicles, buy or estimate link. \u201cAccessible\u201d is vague everywhere.",
+    "Nobody combines a real Concord farm + specific access + beds + homegrown cardoon + tools. That is the gap.",
+    "Roxanne's cardoon: $6 a stem, $14 for three, sold out.",
+    "Not done yet: text fetch could not see their colors and fonts. A live visual look is still needed."
+  ], links: [
+    ["WeeShire Mains \u2014 accessible sensory farm, Nebraska", "https://weeshiremains.org/"],
+    ["Revival Flower Farm \u2014 Concord, subscriptions and workshops", "https://www.revivalflowerfarm.com/"],
+    ["The Urban Edge Farm \u2014 Brentwood u-pick", "https://www.theurbanedgefarm.com/u-pick/"],
+    ["Handyman Clinic \u2014 raised beds Concord", "https://handymanclinic.com/service/garden"],
+    ["Petrus Landscaping \u2014 luxury Bay Area beds", "https://petruslandscape.com/garden-beds-landscaping-bay-area/"],
+    ["Roxanne's Dried Flowers \u2014 cardoon, sold out", "https://www.roxannesdriedflowers.com/collections/flowers/products/artichoke-cardoon"],
+    ["Shifting Roots \u2014 dried flower crafts", "https://shiftingroots.com/dried-flower-crafts/"],
+    ["Olivia's Garden \u2014 cleanup tools", "https://oliviasgarden.net/essential-tools-for-fall-garden-cleanup/"],
+    ["Fire and Saw \u2014 mini chainsaw roundups", "https://fireandsaw.com/best-mini-chainsaw/"]
+  ] }
+};
+function sdResult(step) {
+  return hubNames[sdHubId] === "Sunflower Acres" ? SD_FARM[step.id] : null;
+}
 function sdCardResult(step) {
-  if (step.id !== "keywords" || hubNames[sdHubId] !== "Sunflower Acres") return "";
-  var peers = [
-    ["WeeShire Mains", "https://weeshiremains.org/"],
-    ["Revival Flower Farm", "https://www.revivalflowerfarm.com/"],
-    ["The Urban Edge Farm", "https://www.theurbanedgefarm.com/u-pick/"],
-    ["Handyman Clinic", "https://handymanclinic.com/service/garden"],
-    ["Petrus Landscaping", "https://petruslandscape.com/garden-beds-landscaping-bay-area/"],
-    ["Roxanne's Dried Flowers", "https://www.roxannesdriedflowers.com/collections/flowers/products/artichoke-cardoon"],
-    ["Shifting Roots", "https://shiftingroots.com/dried-flower-crafts/"],
-    ["Olivia's Garden", "https://oliviasgarden.net/essential-tools-for-fall-garden-cleanup/"],
-    ["Fire and Saw", "https://fireandsaw.com/best-mini-chainsaw/"]
-  ];
+  var r = sdResult(step);
+  if (!r) return "";
   var h = '<div style="border:1px solid #2a3a2e; background:#141a15; border-radius:12px; padding:14px 16px; margin:0 0 14px; font-size:14px">';
-  h += '<p style="margin:0 0 8px; color:#2fae5f; font-weight:700">Farm result — what exists + peers (Dec 11)</p>';
-  h += '<p style="margin:0 0 8px">Your site is the master. We are not changing its look: cream #fdfaf0, ink #29230f, leaf #3c6b30, gold #a86011. Fraunces, Hanken Grotesk, Space Mono.</p>';
-  h += '<p style="margin:0 0 8px">The thumbnails you like: photo on top in a white card, green top edge, words below the photo, never on it. Cardoon already works this way, one real flower every week.</p>';
-  h += '<p style="margin:0 0 8px">Keywords: wheelchair accessible farm, accessible gardening, Concord. Then raised garden beds, dried cardoon flowers, garden cleanup tools. The 50 beds posts are names only so far, no pictures yet.</p>';
-  h += '<p style="margin:0 0 8px">Peers and competitors: ' + peers.map(function (p) { return '<a href="' + p[1] + '" target="_blank" rel="noopener">' + esc(p[0]) + '</a>'; }).join(' &middot; ') + '</p>';
-  h += '<p style="margin:0 0 8px">They all look plain, and &ldquo;accessible&rdquo; is vague everywhere. Nobody has a real Concord farm, real access, beds, homegrown cardoon and tools in one look. That is the gap.</p>';
-  h += '<p style="margin:0; font-size:16px"><strong>Your question:</strong> the 50 beds posts — real photos only, even if that means you shoot beds first, or labelled mock-ups allowed until real ones exist?</p>';
+  h += '<p style="margin:0 0 8px; color:#2fae5f; font-weight:700">The work — Sunflower Acres, Dec 11</p>';
+  r.lines.forEach(function (ln) { h += '<p style="margin:0 0 8px">' + esc(ln) + '</p>'; });
+  if (r.links) h += '<p style="margin:0">' + r.links.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener" style="display:block; margin:0 0 5px">' + esc(lk[0]) + '</a>'; }).join('') + '</p>';
   return h + '</div>';
 }
 function renderSiteDesigner() {
@@ -6738,18 +6794,21 @@ function renderSiteDesigner() {
   html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden; margin:0 4px 14px"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
   // The card. One card, one step. Flip with Back / Next or the numbers below.
   html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:420px; display:flex; flex-direction:column">';
-  html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; done</span>' : '') + '</p>';
+  html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; Done</span>' : '<span style="margin-left:auto; color:#f6ad55; font-weight:700">' + ((sdResult(step) || {}).partial ? 'Part done \u2014 not done yet' : 'Not done yet') + '</span>') + '</p>';
   html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(step.t) + '</h2>';
   html += '<p style="margin:0 0 12px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span></p>';
   html += '<p style="font-size:17px; margin:0 0 14px">' + esc(step.i) + '</p>';
   html += sdCardResult(step);
   if (step.l) html += '<p style="margin:0 0 12px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
-  html += '<label style="display:block; font-size:13px; color:#8a978d; margin:auto 0 4px">' + esc(step.box) + '</label>';
-  html += '<textarea id="sdBox" rows="4" style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
+  html += '<label style="display:block; font-size:13px; color:#8a978d; margin:auto 0 4px">' + esc('Your input — ' + step.box) + '</label>';
+  html += '<textarea id="sdBox" rows="4" placeholder="Check the output above, then type what to change." style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
+  if (v2.outputs[step.id]) html += '<div style="border:1px solid #2a3a2e; background:#141a15; border-radius:12px; padding:14px 16px; margin:12px 0 0; font-size:14px; white-space:pre-wrap"><p style="margin:0 0 8px; color:#2fae5f; font-weight:700">Re-run output</p>' + esc(v2.outputs[step.id]) + '</div>';
+  html += '<p style="margin:12px 0 0"><button id="sdRerun" class="ghost" type="button" style="padding:10px 16px; font-size:15px">Re-run with my input</button> <span id="sdRerunNote" class="live-note"></span></p>';
+  html += '<p class="live-note" style="margin:6px 0 0">Real re-run through Claude in the worker, from the output on this card + your input. It has no web, Notion, files or skills here, so live research still comes back to Buzz.</p>';
   html += '</div>';
   html += '<p style="display:flex; gap:8px; align-items:center; margin:14px 0 0">';
   html += '<button id="sdBack" class="ghost" type="button" style="padding:12px 18px; font-size:16px"' + (n === 0 ? ' disabled' : '') + '>&larr; ' + (n === 0 ? 'Back' : 'Step ' + n) + '</button>';
-  html += '<button id="sdDoneBtn" type="button" style="flex:1; padding:12px 14px; font-size:16px">' + (done ? '&#10003; Done — tap to undo' : 'Done') + '</button>';
+  html += '<button id="sdDoneBtn" type="button" style="flex:1; padding:12px 14px; font-size:16px">' + (done ? '&#10003; Done — tap to undo' : 'Not done yet — mark done') + '</button>';
   html += '<button id="sdNext" class="ghost" type="button" style="padding:12px 18px; font-size:16px"' + (n === SD_STEPS.length - 1 ? ' disabled' : '') + '>' + (n === SD_STEPS.length - 1 ? 'Next' : 'Step ' + (n + 2)) + ' &rarr;</button></p>';
   html += '<p style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin:14px 0 0">' + SD_STEPS.map(function (s, ix) {
     var cur = ix === n, dn = !!v2.done[s.id];
@@ -6761,6 +6820,27 @@ function renderSiteDesigner() {
   document.getElementById('sdBox').addEventListener('input', function () {
     sdHubState().v2.fields[step.id] = this.value;
     sdQueueSave();
+  });
+  document.getElementById('sdRerun').addEventListener('click', async function () {
+    var note = document.getElementById('sdRerunNote');
+    var v = sdHubState().v2, input = (v.fields[step.id] || "").trim();
+    if (!input) { note.textContent = "Type your input first."; return; }
+    if (!gatePin()) { note.textContent = "No PIN on file — reload and enter your PIN."; return; }
+    var r = sdResult(step), prior = r ? r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (lk) { return lk[0] + " " + lk[1]; }).join("\n") : "") : "(no output on this card yet)";
+    if (v.outputs[step.id]) prior += "\n\nLAST RE-RUN OUTPUT:\n" + v.outputs[step.id];
+    this.disabled = true; note.textContent = "Re-running…";
+    try {
+      var d = await workerCall("runPrompt", { messages: [{ role: "user", content:
+        "Re-run ONE step of Evan's hub design process. Hub: " + (hubNames[sdHubId] || "") + ".\n" +
+        "Step: " + step.t + " (" + step.ref + "). " + step.i + "\n\n" +
+        "OUTPUT SO FAR:\n" + prior + "\n\nEVAN'S INPUT, after checking it:\n" + input + "\n\n" +
+        "Rules: you have NO web, Notion, files, skills or images in this call. Use only the output above and Evan's input. Never invent links, prices, photos, competitors, colors, or facts. If this step needs live research, images, or saving to Notion, do the part you can and say exactly what Buzz still must do. Plain simple words. Return only the new output for this step."
+      }] }, gatePin());
+      if (!d.text) throw new Error("Claude returned nothing");
+      v.outputs[step.id] = d.text;
+      delete v.done[step.id]; // a re-run is not done until Evan checks it
+      sdQueueSave(); renderSiteDesigner();
+    } catch (e) { note.textContent = "Re-run failed — " + e.message; this.disabled = false; }
   });
   document.getElementById('sdDoneBtn').addEventListener('click', function () {
     var v = sdHubState().v2;
@@ -6789,6 +6869,9 @@ function sdSpecText() {
   var out = ["HUB DESIGN — " + (hubNames[sdHubId] || ""), sdDoneCount(sdHubId) + " of " + SD_STEPS.length + " steps done", ""];
   SD_STEPS.forEach(function (s, ix) {
     out.push((ix + 1) + ". " + s.t + " (" + s.who + ", " + s.ref + ")" + (v2.done[s.id] ? " ✓" : ""));
+    var r = sdResult(s);
+    if (r) { r.lines.forEach(function (ln) { out.push(ln); }); (r.links || []).forEach(function (lk) { out.push(lk[0] + " " + lk[1]); }); }
+    if (v2.outputs[s.id]) out.push("RE-RUN: " + v2.outputs[s.id]);
     var v = (v2.fields[s.id] || "").trim();
     if (v) out.push(v);
     out.push("");
