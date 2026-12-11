@@ -7433,6 +7433,7 @@ function renderSiteDesigner() {
   html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden; margin:0 4px 14px"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
   // The card. One card, one step. Flip with Back / Next or the numbers below.
   html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:calc(100vh - 170px); display:flex; flex-direction:column">';
+  html += '<p style="display:flex; justify-content:space-between; align-items:center; margin:0 0 14px"><button id="sdTopBack" class="ghost" type="button" aria-label="Previous card" title="' + (n === 0 ? 'First card' : 'Previous: Step ' + n + ' — ' + esc(SD_STEPS[n-1].t)) + '" style="padding:8px 20px; font-size:24px; line-height:1"' + (n === 0 ? ' disabled' : '') + '>&larr;</button><span class="live-note" style="margin:0">Card ' + (n+1) + ' of ' + SD_STEPS.length + '</span><button id="sdTopNext" class="ghost" type="button" aria-label="Next card" title="' + (n === SD_STEPS.length-1 ? 'Last card' : 'Next: Step ' + (n+2) + ' — ' + esc(SD_STEPS[n+1].t)) + '" style="padding:8px 20px; font-size:24px; line-height:1"' + (n === SD_STEPS.length-1 ? ' disabled' : '') + '>&rarr;</button></p>';
   html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; Done</span>' : '<span style="margin-left:auto; color:#f6ad55; font-weight:700">' + ((sdResult(step) || {}).partial ? 'Part done \u2014 not done yet' : 'Not done yet') + '</span>') + '</p>';
   html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(stepT) + '</h2>';
   html += '<p style="margin:0 0 12px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span></p>';
@@ -7468,14 +7469,14 @@ function renderSiteDesigner() {
     else { v.done[step.id] = true; sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++; }
     sdQueueSave(); renderSiteDesigner();
   });
-  document.getElementById('sdBack').addEventListener('click', function () {
+  ['sdBack','sdTopBack'].forEach(function (id) { document.getElementById(id).addEventListener('click', function () {
     var v = sdV(); sdFlip = -1; if (v.cur > 0) v.cur--;
     sdQueueSave(); renderSiteDesigner();
-  });
-  document.getElementById('sdNext').addEventListener('click', function () {
+  }); });
+  ['sdNext','sdTopNext'].forEach(function (id) { document.getElementById(id).addEventListener('click', function () {
     var v = sdV(); sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++;
     sdQueueSave(); renderSiteDesigner();
-  });
+  }); });
   wrap.querySelectorAll('[data-sdgo]').forEach(function (b) {
     b.addEventListener('click', function () {
       var v = sdV(), go = Number(b.getAttribute('data-sdgo'));
