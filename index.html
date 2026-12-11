@@ -6700,6 +6700,30 @@ async function loadSiteDesigner() {
   if (!sdHubId) { var first = Object.keys(hubNames)[0]; sdHubId = first || ""; }
   renderSiteDesigner();
 }
+var sdFlip = 1;
+function sdCardResult(step) {
+  if (step.id !== "keywords" || hubNames[sdHubId] !== "Sunflower Acres") return "";
+  var peers = [
+    ["WeeShire Mains", "https://weeshiremains.org/"],
+    ["Revival Flower Farm", "https://www.revivalflowerfarm.com/"],
+    ["The Urban Edge Farm", "https://www.theurbanedgefarm.com/u-pick/"],
+    ["Handyman Clinic", "https://handymanclinic.com/service/garden"],
+    ["Petrus Landscaping", "https://petruslandscape.com/garden-beds-landscaping-bay-area/"],
+    ["Roxanne's Dried Flowers", "https://www.roxannesdriedflowers.com/collections/flowers/products/artichoke-cardoon"],
+    ["Shifting Roots", "https://shiftingroots.com/dried-flower-crafts/"],
+    ["Olivia's Garden", "https://oliviasgarden.net/essential-tools-for-fall-garden-cleanup/"],
+    ["Fire and Saw", "https://fireandsaw.com/best-mini-chainsaw/"]
+  ];
+  var h = '<div style="border:1px solid #2a3a2e; background:#141a15; border-radius:12px; padding:14px 16px; margin:0 0 14px; font-size:14px">';
+  h += '<p style="margin:0 0 8px; color:#2fae5f; font-weight:700">Farm result — what exists + peers (Dec 11)</p>';
+  h += '<p style="margin:0 0 8px">Your site is the master. We are not changing its look: cream #fdfaf0, ink #29230f, leaf #3c6b30, gold #a86011. Fraunces, Hanken Grotesk, Space Mono.</p>';
+  h += '<p style="margin:0 0 8px">The thumbnails you like: photo on top in a white card, green top edge, words below the photo, never on it. Cardoon already works this way, one real flower every week.</p>';
+  h += '<p style="margin:0 0 8px">Keywords: wheelchair accessible farm, accessible gardening, Concord. Then raised garden beds, dried cardoon flowers, garden cleanup tools. The 50 beds posts are names only so far, no pictures yet.</p>';
+  h += '<p style="margin:0 0 8px">Peers and competitors: ' + peers.map(function (p) { return '<a href="' + p[1] + '" target="_blank" rel="noopener">' + esc(p[0]) + '</a>'; }).join(' &middot; ') + '</p>';
+  h += '<p style="margin:0 0 8px">They all look plain, and &ldquo;accessible&rdquo; is vague everywhere. Nobody has a real Concord farm, real access, beds, homegrown cardoon and tools in one look. That is the gap.</p>';
+  h += '<p style="margin:0; font-size:16px"><strong>Your question:</strong> the 50 beds posts — real photos only, even if that means you shoot beds first, or labelled mock-ups allowed until real ones exist?</p>';
+  return h + '</div>';
+}
 function renderSiteDesigner() {
   var sel = document.getElementById('sdHubSel');
   var ids = Object.keys(hubNames);
@@ -6709,19 +6733,28 @@ function renderSiteDesigner() {
   var doneN = sdDoneCount(sdHubId);
   document.getElementById('sdProgress').textContent = doneN + " of " + SD_STEPS.length + " steps done";
   var whoColor = step.who === "You" ? "#f6ad55" : (step.who.indexOf("Skill:") === 0 ? "#a8d5b0" : "#8a978d");
-  var html = '<div style="max-width:720px; margin:14px 0 0">';
-  html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
-  html += '<p class="live-note" style="margin:12px 0 2px">Step ' + (n + 1) + ' of ' + SD_STEPS.length + ' &middot; ' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</p>';
-  html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 8px">' + esc(step.t) + '</h2>';
-  html += '<p style="margin:0 0 10px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span>' + (done ? ' <span style="color:#2fae5f; font-size:13px">&#10003; done</span>' : '') + '</p>';
-  html += '<p style="font-size:17px; margin:0 0 12px">' + esc(step.i) + '</p>';
+  var html = '<style>@keyframes sdFlipIn{from{transform:perspective(900px) rotateY(' + (sdFlip * 55) + 'deg);opacity:.2}to{transform:perspective(900px) rotateY(0);opacity:1}}</style>';
+  html += '<div style="max-width:660px; margin:16px auto 0">';
+  html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden; margin:0 4px 14px"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
+  // The card. One card, one step. Flip with Back / Next or the numbers below.
+  html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:420px; display:flex; flex-direction:column">';
+  html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; done</span>' : '') + '</p>';
+  html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(step.t) + '</h2>';
+  html += '<p style="margin:0 0 12px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span></p>';
+  html += '<p style="font-size:17px; margin:0 0 14px">' + esc(step.i) + '</p>';
+  html += sdCardResult(step);
   if (step.l) html += '<p style="margin:0 0 12px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
-  html += '<label style="display:block; font-size:13px; color:#8a978d; margin:0 0 4px">' + esc(step.box) + '</label>';
-  html += '<textarea id="sdBox" rows="6" style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#1a211c; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
+  html += '<label style="display:block; font-size:13px; color:#8a978d; margin:auto 0 4px">' + esc(step.box) + '</label>';
+  html += '<textarea id="sdBox" rows="4" style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
+  html += '</div>';
   html += '<p style="display:flex; gap:8px; align-items:center; margin:14px 0 0">';
-  html += '<button id="sdBack" class="ghost" type="button"' + (n === 0 ? ' disabled' : '') + '>&larr; Back</button>';
+  html += '<button id="sdBack" class="ghost" type="button" style="padding:12px 18px; font-size:16px"' + (n === 0 ? ' disabled' : '') + '>&larr; ' + (n === 0 ? 'Back' : 'Step ' + n) + '</button>';
   html += '<button id="sdDoneBtn" type="button" style="flex:1; padding:12px 14px; font-size:16px">' + (done ? '&#10003; Done — tap to undo' : 'Done') + '</button>';
-  html += '<button id="sdNext" class="ghost" type="button"' + (n === SD_STEPS.length - 1 ? ' disabled' : '') + '>Next &rarr;</button></p>';
+  html += '<button id="sdNext" class="ghost" type="button" style="padding:12px 18px; font-size:16px"' + (n === SD_STEPS.length - 1 ? ' disabled' : '') + '>' + (n === SD_STEPS.length - 1 ? 'Next' : 'Step ' + (n + 2)) + ' &rarr;</button></p>';
+  html += '<p style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; margin:14px 0 0">' + SD_STEPS.map(function (s, ix) {
+    var cur = ix === n, dn = !!v2.done[s.id];
+    return '<button type="button" data-sdgo="' + ix + '" title="Step ' + (ix + 1) + ' — ' + esc(s.t) + '" style="min-width:30px; padding:4px 0; font-size:12px; border-radius:7px; ' + (cur ? 'background:#0f7a3a; color:#fff; border:none; font-weight:700' : 'background:transparent; color:' + (dn ? '#2fae5f' : '#8a978d') + '; border:1px solid ' + (dn ? '#2fae5f' : '#2a332d')) + '">' + (ix + 1) + '</button>';
+  }).join('') + '</p>';
   html += '</div>';
   var wrap = document.getElementById('sdWrap');
   wrap.innerHTML = html;
@@ -6732,16 +6765,23 @@ function renderSiteDesigner() {
   document.getElementById('sdDoneBtn').addEventListener('click', function () {
     var v = sdHubState().v2;
     if (v.done[step.id]) { delete v.done[step.id]; }
-    else { v.done[step.id] = true; if (v.cur < SD_STEPS.length - 1) v.cur++; }
+    else { v.done[step.id] = true; sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++; }
     sdQueueSave(); renderSiteDesigner();
   });
   document.getElementById('sdBack').addEventListener('click', function () {
-    var v = sdHubState().v2; if (v.cur > 0) v.cur--;
+    var v = sdHubState().v2; sdFlip = -1; if (v.cur > 0) v.cur--;
     sdQueueSave(); renderSiteDesigner();
   });
   document.getElementById('sdNext').addEventListener('click', function () {
-    var v = sdHubState().v2; if (v.cur < SD_STEPS.length - 1) v.cur++;
+    var v = sdHubState().v2; sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++;
     sdQueueSave(); renderSiteDesigner();
+  });
+  wrap.querySelectorAll('[data-sdgo]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = sdHubState().v2, go = Number(b.getAttribute('data-sdgo'));
+      sdFlip = go >= v.cur ? 1 : -1; v.cur = go;
+      sdQueueSave(); renderSiteDesigner();
+    });
   });
 }
 function sdSpecText() {
