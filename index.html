@@ -625,14 +625,14 @@
   </div>
 
   <div id="designerTab" style="display:none">
-    <p class="live-note" style="margin:2px 0 8px">The hub design process, step by step: identity, the full site layout, and the complete design system spec. The keyword structure comes from the Keyword Checker (Hubs tab). Pick a hub: each hub keeps its own copy, and everything saves as you go.</p>
+    <p class="live-note" style="margin:2px 0 8px">One step at a time. Buzz does the work. You only answer when it says Your turn. Pick a hub: each hub keeps its own place, and everything saves as you go.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="sdHubSel"></select></label> &nbsp;<span id="sdProgress" class="live-note"></span> &nbsp;<button id="sdSpecBtn" class="ghost" type="button">Full spec</button> &nbsp;<span id="sdSaveNote" class="live-note"></span></p>
     <div id="sdWrap"><p class="live-note">Loading…</p></div>
     <div id="sdSpec" style="display:none; margin-top:12px">
       <p style="margin:0 0 6px"><button id="sdCopyBtn" class="ghost" type="button">Copy the spec</button> <button id="sdSpecHide" class="ghost" type="button">Hide</button></p>
       <pre id="sdSpecText" style="background:#22201c; color:#f4f2ec; padding:14px; border-radius:10px; overflow-x:auto; font-size:13px; white-space:pre-wrap"></pre>
     </div>
-    <p class="live-note" style="margin-top:14px">Process built from the Claude Code Club Stage 4 training and Evan's hub design rules: keywords first, then identity, then design.</p>
+    <p class="live-note" style="margin-top:14px">Your training process, plus peers and competitors, real examples, and one repeating picture. Keywords are already done.</p>
   </div>
 
   <div id="todoTab" style="display:none">
@@ -6622,51 +6622,67 @@ async function kwRunIdeas(hubId) {
 }
 
 // --- site designer tab --------------------------------------------------------
-// The 24-step hub design process (Claude Code Club Stage 4, Evan's order:
-// keywords first, then identity, then design). Per-hub state — step answers
-// and done flags — lives in the worker's NOTES KV via getSiteDesigner /
-// saveSiteDesigner, so it survives reloads like the hub build marks.
-var SD_PHASES = ["Phase 1 — Start", "Phase 2 — Who it is for", "Phase 3 — Lay out the whole site", "Phase 4 — The design system (the full spec)", "Phase 5 — Build, look, fix, ship", "Phase 6 — Save it where the system reads it"];
-var SD_SPEC_LABELS = ["Palette (every color, its hex, and where it is used)", "Typography (display font, body font, mono font, sizes)", "Spacing", "Components", "Image Direction", "Format Recipes", "Avoid (what never to do)", "Register", "Logo", "Motion", "Text Overlay", "Risk", "Layout", "Web Motion", "Accessibility", "Instagram Single Post", "Short Video Background"];
+// ONE step on screen (Evan, Dec 11, 2026: "one single simple step at a
+// time like a 3rd grader" — Buzz does the work as an agent and only prompts
+// Evan for the parts where he gives input). Mapped from the hub-refresh
+// prompt sequence (Claude Code Club training, Stages 1-3 + the acceptance
+// test), plus Evan's additions: peers/competitors found by keyword search,
+// real life examples, one repeating picture for the themed single post run,
+// 3 test pictures Evan judges, and repeatable image generation (JSON
+// colorRestriction + Visual DNA). Keywords and topics are already done.
+// Skills live in the design folder only (6 skills), so normal work loads none.
+// Per-hub state lives in the worker's NOTES KV via getSiteDesigner /
+// saveSiteDesigner. This view writes ONLY state[hub].v2 — the old
+// all-steps state (state[hub].done / .fields) is kept, never touched, and
+// still shows at the bottom of Full spec.
 var SD_STEPS = [
-  { n: 1, ph: 0, t: "Pick one hub", i: "Pick one hub. Only one. You design one hub at a time. The picker at the top is your hub — each hub keeps its own copy of everything below.", f: [] },
-  { n: 2, ph: 1, t: "Soul: two answers", i: "Answer two questions in plain words. What is this hub for? What does it stand for? Two short answers. That is all.", f: [["soulfor", "What it is for", "text"], ["soulstands", "What it stands for", "text"]] },
-  { n: 3, ph: 1, t: "Voice: how it talks", i: "Write how this hub talks. Pick the tone in a few words. Then list words it uses, and words it never uses.", f: [["tone", "Tone", "text"], ["wordsuse", "Words it uses", "area"], ["wordsnever", "Words it never uses", "area"]] },
-  { n: 4, ph: 1, t: "Audience: their words, not yours", i: "Write who this is for. Use the words they type and say, from the keyword questions and from where they talk online. Their words for the problem. Not cleaned up.", f: [["audience", "Who it is for, in their words", "area"]] },
-  { n: 5, ph: 2, t: "Draw the pages", i: "The home page is the hub. It uses the main keyword. Each spoke gets one page. Each page has ONE job and ONE button. Write the page list: page name, its keyword, its one job.", f: [["pages", "Page list (one page per line: name — keyword — its one job)", "area"]] },
-  { n: 6, ph: 2, t: "Each page in 5 moves", i: "Every page is built in 5 moves. Promise: what they get. Problem: what hurts. Proof: why believe it. Bridge: the button. Ask: tell them to click. Write the 5 lines for the home page first, then each spoke page.", f: [["moves", "The 5 moves, page by page", "area"]] },
-  { n: 7, ph: 2, t: "The button goes somewhere real", i: "Every button on every page goes to the same place: your booking link or your phone number. Write the link here. No dead buttons. No buttons that go nowhere.", f: [["button", "The button link", "text"]] },
-  { n: 8, ph: 3, t: "Look at 5 good examples", i: "Open the three design sites. Find 5 looks that fit this kind of business. For each one, write its colors and its fonts. Do not pick yet. Just collect.", l: [["Refero Styles", "https://styles.refero.design"], ["21st.dev", "https://21st.dev"], ["UI Skills", "https://ui-skills.com"]], f: [["looks", "5 looks: colors and fonts for each", "area"]] },
-  { n: 9, ph: 3, t: "Make the first system in Claude Design", i: "Open Claude Design. Show it a look you like. Tell it what this business should feel like — luxury, friendly, modern, your words. It gives you back colors, fonts and spacing. Save what it gives you.", l: [["Claude Design", "https://claude.com/product/claude-design"]], f: [["cdesign", "What Claude Design gave back", "area"]] },
-  { n: 10, ph: 3, t: "Pick ONE look", i: "Pick one look. One style, one set of colors, one set of fonts. Write one sentence: why does this look fit this business? If you cannot say why, do not pick it.", f: [["look", "The look (style, colors, fonts)", "text"], ["lookwhy", "Why it fits", "text"]] },
-  { n: 11, ph: 3, t: "Kill the robot look", i: "Run the taste skill on your look. It takes out the generic AI look: no purple gradients, no boxes inside boxes, nothing that looks made by a robot. Write down what it removed.", l: [["taste-skill", "https://github.com/Leonxlnx/taste-skill"]], f: [["removed", "What got removed", "area"]] },
-  { n: 12, ph: 3, t: "Fix it with sharp words", i: "Run the impeccable skill. It uses design words: polish, bolder, quieter. Fix what it says. Run it again. Stop when one full run finds nothing to fix.", l: [["impeccable", "https://github.com/pbakaus/impeccable"]], f: [["fixes", "Fixes made", "area"]] },
-  { n: 13, ph: 3, t: "Check the rules", i: "Run the Vercel guidelines check. It checks over 100 rules: can people read it, do the forms work, does it load fast. Fix every fail, or write down why you are keeping it.", l: [["Vercel agent-skills", "https://github.com/vercel-labs/agent-skills"]], f: [["rules", "Failed rules and fixes", "area"]] },
-  { n: 14, ph: 3, t: "Lock the colors as JSON", i: "Write your colors as a JSON list, like the starter in the box. This locks the colors. No tool can drift from a locked list.", f: [["palette", "Palette JSON", "palette"]] },
-  { n: 15, ph: 3, t: "Write the Visual DNA", i: "Write one short paragraph that describes the look. Every picture and every page must match this paragraph. If a picture does not match it, the picture is wrong.", f: [["dna", "Visual DNA paragraph", "area"]] },
-  { n: 16, ph: 3, t: "Fill the FULL SPEC — all 17 boxes", i: "Fill every box. A blank box means the design system is not done. This spec is what every page and every picture gets built from.", f: [["spec", "", "spec"]] },
-  { n: 17, ph: 4, t: "Build the home page first", i: "Build the home page in Claude Code, from the spec. Home page first. Spoke pages after. The skills only run inside Claude Code, from the new-dash folder.", f: [["builtlink", "Link to the built page", "text"]] },
-  { n: 18, ph: 4, t: "Look, say what is wrong, repeat", i: "Look at the page. Say what is wrong in plain words: make the button bigger, use a warmer color. Fix it. Look again. Do at least 5 rounds.", f: [["rounds", "Rounds and fixes", "area"]] },
-  { n: 19, ph: 4, t: "Make it feel alive", i: "Add life one move at a time. A button that reacts when you hover. A section that fades in. A short video. One move, look, then the next.", f: [["alive", "Moves added", "area"]] },
-  { n: 20, ph: 4, t: "Make real images", i: "Make the images. Change one thing at a time. Every image must match the Image Direction box in the spec.", f: [["images", "Images made", "area"]] },
-  { n: 21, ph: 4, t: "The 10-second test", i: "Show the page to one real person. Ask: what is this page for, and what do you do next? They must answer in 10 seconds. If they cannot, fix the top of the page.", f: [["t10", "What they said", "area"]] },
-  { n: 22, ph: 4, t: "Publish it live", i: "Put the page live. A live page that is not perfect beats a perfect page nobody can see.", f: [["livelink", "Live link", "text"]] },
-  { n: 23, ph: 5, t: "Approve the spec", i: "Read the Full Spec view top to bottom. It must be right before anything is saved. Nothing is written anywhere until this step is done.", f: [] },
-  { n: 24, ph: 5, t: "Save it and prove it", i: "The spec gets written into the hub's Design record. Then it gets read back to prove it saved. After that, the hub checklist can be marked: Design done, Impeccable done, Guidelines done.", f: [["datesaved", "Date saved", "text"]] }
+  { id: "keywords", ph: "Start", ref: "Already done", t: "Keywords are done", who: "Buzz", i: "The keywords, topics and runs for this hub are already in the Keyword Checker. Buzz shows you the main words, and we do not redo them.", box: "Main keywords and topics" },
+  { id: "skills", ph: "Start", ref: "Training: first, the skills", t: "Skills live in the design folder", who: "Buzz", i: "Six design skills live in the design folder, and nowhere else. Normal work loads no skills at all.", box: "The 6 skills: ui-ux-pro-max, frontend-design, taste-skill, impeccable, web-design-guidelines, excalidraw-diagram" },
+  { id: "kit", ph: "Look at the hub", ref: "Training 1.1", t: "Get the hub kit", who: "Buzz", i: "Buzz gets this hub's kit from Notion and reads what is already filled in. Nothing changes yet.", box: "What the kit already says" },
+  { id: "measure", ph: "Look at the hub", ref: "Training 1.2", t: "Measure the live site", who: "Buzz", i: "Buzz measures the real colors, fonts and spacing on the live site. Real numbers off the page, not guesses.", box: "Real colors, fonts, spacing" },
+  { id: "readsite", ph: "Look at the hub", ref: "Training 1.3", t: "Read the live site", who: "Buzz", i: "Buzz reads the live site like a visitor: the top words, the offers, the buttons. The words as they are.", box: "The site's own words" },
+  { id: "drift", ph: "Look at the hub", ref: "Training 1.4", t: "List what does not match", who: "Buzz", i: "Buzz lists every place the kit and the live site disagree, one line each. The live site wins, and the old value is kept as a note.", box: "What does not match" },
+  { id: "baseline", ph: "Look at the hub", ref: "Training 1.5", t: "Save the starting point", who: "Buzz", i: "Buzz writes the starting point down before anything changes. If a piece is missing, we stop here and say so.", box: "Starting point saved where" },
+  { id: "vet", ph: "Look at others", ref: "Training 2.1", t: "Check the design skills", who: "Buzz", i: "Buzz checks each design skill before we use it. One skill picks the look, and two skills critique it.", box: "Skills checked" },
+  { id: "competitors", ph: "Look at others", ref: "Training 2.2 + Evan", t: "Search peers and competitors", who: "Buzz", i: "Buzz searches this hub's keywords and finds the peers and competitors who show up. For each one: their site, colors, fonts, pictures and thumbnails.", box: "Peers and competitors, with links" },
+  { id: "examples", ph: "Look at others", ref: "Training 2.2", t: "Look at real good examples", who: "Buzz", i: "Buzz collects 5 real design examples that fit this kind of business. Colors, fonts, and one line on why each one works.", l: [["Refero Styles", "https://styles.refero.design"], ["21st.dev", "https://21st.dev"], ["UI Skills", "https://ui-skills.com"]], box: "5 real examples" },
+  { id: "youlike", ph: "Look at others", ref: "Your call", t: "Which ones do you like?", who: "You", i: "Look at the competitors and the examples. Say which ones you like, and what you like about them.", box: "What you like, in your words" },
+  { id: "firstsystem", ph: "Make the look", ref: "Training 2.3", t: "Make the first system", who: "Buzz", i: "A picture of a look you like goes in, and a design system comes out: colors, fonts, spacing. Start with a blank page, not a template.", l: [["Claude Design", "https://claude.com/product/claude-design"]], box: "The first system" },
+  { id: "picklook", ph: "Make the look", ref: "Training 2.4", t: "Pick one look", who: "Skill: ui-ux-pro-max", i: "One style, one set of colors, one set of fonts for this business. Plus one sentence on why it fits.", box: "The look, and why it fits" },
+  { id: "robotlook", ph: "Make the look", ref: "Training 2.5", t: "Kill the robot look", who: "Skill: taste-skill", i: "Take out the generic AI look: no purple gradients, no boxes inside boxes. Every removal gets named.", l: [["taste-skill", "https://github.com/Leonxlnx/taste-skill"]], box: "What got removed" },
+  { id: "critique", ph: "Make the look", ref: "Training 2.6", t: "Critique it, fix it, again", who: "Skill: impeccable", i: "Polish, bolder, quieter. Fix what it says, run it again, and stop when one full run finds nothing to fix.", l: [["impeccable", "https://github.com/pbakaus/impeccable"]], box: "Fixes made" },
+  { id: "rules", ph: "Make the look", ref: "Training 2.7", t: "Check the 100+ rules", who: "Skill: web-design-guidelines", i: "Can people read it, do the forms work, does it load fast? Fix every fail, or you say why we keep it.", l: [["Vercel agent-skills", "https://github.com/vercel-labs/agent-skills"]], box: "Failed rules and fixes" },
+  { id: "lockcolors", ph: "Lock it", ref: "Training 2.8", t: "Lock the colors", who: "Buzz", i: "Buzz writes the picture rules as JSON, with colorRestriction holding the exact colors. This is what stops pictures from drifting.", box: "JSON picture rules, with colorRestriction" },
+  { id: "dna", ph: "Lock it", ref: "Training 2.9", t: "Write the Visual DNA", who: "Buzz", i: "Three short sentences: camera, light, colors, texture. It goes at the end of every picture prompt.", box: "Visual DNA" },
+  { id: "soul", ph: "Fill the kit", ref: "Training 3.1", t: "Soul: your answers", who: "You", i: "Buzz asks, you answer, one question at a time. What is this hub for, and what does it stand for?", box: "Your answers, in your words" },
+  { id: "voice", ph: "Fill the kit", ref: "Training 3.2", t: "Voice: how you talk", who: "You", i: "Buzz builds the voice from your own real words, never made up. You only fill the gaps Buzz names.", box: "Voice, and any gaps you filled" },
+  { id: "audience", ph: "Fill the kit", ref: "Training 3.3", t: "Audience: their words", who: "Buzz", i: "Buzz finds how these people really talk about the problem online. Their exact words, not cleaned up.", box: "Their exact words" },
+  { id: "designboxes", ph: "Fill the kit", ref: "Training 3.4", t: "Fill the design boxes", who: "Buzz", i: "Buzz puts the look into every design box: colors, fonts, pictures, what never to do. A box with no source stays blank.", box: "Design draft, and what stayed blank" },
+  { id: "yesno", ph: "Fill the kit", ref: "Training 3.5", t: "You say yes or no", who: "You", i: "Buzz shows you every value, one line each, with where it came from. Nothing is saved until you say yes.", box: "Yes, no, or change" },
+  { id: "savekit", ph: "Fill the kit", ref: "Training 3.6", t: "Save it and read it back", who: "Buzz", i: "Buzz saves only what you said yes to, into Notion. Then Buzz reads it back to prove it stuck.", box: "Saved and read back" },
+  { id: "onepicture", ph: "Themed posts", ref: "Evan: like cardoon", t: "Name the one picture", who: "Buzz", i: "One picture that repeats for the themed single post run, like one real cardoon flower every week. Same subject, same framing, same colors, same text spot.", box: "The one repeating picture" },
+  { id: "threetests", ph: "Themed posts", ref: "Evan: proof first", t: "Make 3 test pictures", who: "Buzz", i: "Buzz makes 3 pictures from 3 real posts, all from the same rules. No batch yet.", box: "The 3 test pictures" },
+  { id: "youjudge", ph: "Themed posts", ref: "Your call", t: "You judge the 3 pictures", who: "You", i: "Look at the 3 side by side. Do they look like the same place, yes or no?", box: "Yes, no, or what to fix" },
+  { id: "safety", ph: "Prove it", ref: "Training 4.17", t: "Safety check", who: "Buzz", i: "Buzz checks every post for fake proof, logos, rights and claims we cannot make. A red flag gets fixed before you ever see it.", box: "Safety check result" },
+  { id: "fifty", ph: "Prove it", ref: "Training 4.19", t: "50 posts, one command", who: "Buzz", i: "Generate 50 posts on one topic in this hub, from the kit only. Same voice, same look, in order, and nothing posted.", box: "The 50 drafts" },
+  { id: "approve", ph: "Prove it", ref: "Your call", t: "You approve, or not", who: "You", i: "The drafts wait for you. A draft never becomes a post without your yes.", box: "Approved, or what to fix" }
 ];
-var sdState = null;      // {hubId: {done: {n: true}, fields: {key: value}}}
+var sdState = null;      // {hubId: {done, fields (old, kept), v2: {cur, done: {id: true}, fields: {id: value}}}}
 var sdHubId = null;
 var sdSaveTimer = null;
 
 function sdHubState() {
   if (!sdState[sdHubId]) sdState[sdHubId] = { done: {}, fields: {} };
-  if (!sdState[sdHubId].done) sdState[sdHubId].done = {};
-  if (!sdState[sdHubId].fields) sdState[sdHubId].fields = {};
-  return sdState[sdHubId];
+  var st = sdState[sdHubId];
+  if (!st.v2) st.v2 = { cur: 0, done: {}, fields: {} };
+  if (!st.v2.done) st.v2.done = {};
+  if (!st.v2.fields) st.v2.fields = {};
+  if (typeof st.v2.cur !== "number" || st.v2.cur < 0 || st.v2.cur >= SD_STEPS.length) st.v2.cur = 0;
+  return st;
 }
 function sdDoneCount(hubId) {
-  var st = (sdState || {})[hubId] || {};
-  return Object.keys(st.done || {}).filter(function (k) { return st.done[k]; }).length;
+  var st = ((sdState || {})[hubId] || {}).v2 || {};
+  return SD_STEPS.filter(function (s) { return (st.done || {})[s.id]; }).length;
 }
 function sdQueueSave() {
   var note = document.getElementById('sdSaveNote');
@@ -6688,83 +6704,60 @@ function renderSiteDesigner() {
   var sel = document.getElementById('sdHubSel');
   var ids = Object.keys(hubNames);
   sel.innerHTML = ids.map(function (id) { return '<option value="' + id + '"' + (id === sdHubId ? ' selected' : '') + '>' + esc(hubNames[id]) + ' (' + sdDoneCount(id) + '/' + SD_STEPS.length + ')</option>'; }).join('');
-  var st = sdHubState();
-  document.getElementById('sdProgress').textContent = sdDoneCount(sdHubId) + " of " + SD_STEPS.length + " steps done";
+  var v2 = sdHubState().v2;
+  var n = v2.cur, step = SD_STEPS[n], done = !!v2.done[step.id];
+  var doneN = sdDoneCount(sdHubId);
+  document.getElementById('sdProgress').textContent = doneN + " of " + SD_STEPS.length + " steps done";
+  var whoColor = step.who === "You" ? "#f6ad55" : (step.who.indexOf("Skill:") === 0 ? "#a8d5b0" : "#8a978d");
+  var html = '<div style="max-width:720px; margin:14px 0 0">';
+  html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
+  html += '<p class="live-note" style="margin:12px 0 2px">Step ' + (n + 1) + ' of ' + SD_STEPS.length + ' &middot; ' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</p>';
+  html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 8px">' + esc(step.t) + '</h2>';
+  html += '<p style="margin:0 0 10px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span>' + (done ? ' <span style="color:#2fae5f; font-size:13px">&#10003; done</span>' : '') + '</p>';
+  html += '<p style="font-size:17px; margin:0 0 12px">' + esc(step.i) + '</p>';
+  if (step.l) html += '<p style="margin:0 0 12px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
+  html += '<label style="display:block; font-size:13px; color:#8a978d; margin:0 0 4px">' + esc(step.box) + '</label>';
+  html += '<textarea id="sdBox" rows="6" style="width:100%; box-sizing:border-box; font-family:inherit; font-size:15px; padding:10px; background:#1a211c; color:#e8ece9; border:1px solid #2a332d; border-radius:8px">' + esc(v2.fields[step.id] || "") + '</textarea>';
+  html += '<p style="display:flex; gap:8px; align-items:center; margin:14px 0 0">';
+  html += '<button id="sdBack" class="ghost" type="button"' + (n === 0 ? ' disabled' : '') + '>&larr; Back</button>';
+  html += '<button id="sdDoneBtn" type="button" style="flex:1; padding:12px 14px; font-size:16px">' + (done ? '&#10003; Done — tap to undo' : 'Done') + '</button>';
+  html += '<button id="sdNext" class="ghost" type="button"' + (n === SD_STEPS.length - 1 ? ' disabled' : '') + '>Next &rarr;</button></p>';
+  html += '</div>';
   var wrap = document.getElementById('sdWrap');
-  var html = "";
-  SD_PHASES.forEach(function (phase, pi) {
-    html += '<h3 style="margin:20px 0 6px">' + esc(phase) + '</h3>';
-    SD_STEPS.filter(function (x) { return x.ph === pi; }).forEach(function (step) {
-      var done = !!st.done[step.n];
-      html += '<div style="border:1px solid ' + (done ? '#b9cfae' : '#ddd6c4') + '; border-radius:10px; padding:10px 14px; margin:0 0 10px">';
-      html += '<p data-sdhead="' + step.n + '" style="margin:0; cursor:pointer"><span data-sdarrow="' + step.n + '">&#9656;</span> <strong>Step ' + step.n + ' — ' + esc(step.t) + '</strong> &nbsp;<label style="font-size:13px"><input type="checkbox" data-sddone="' + step.n + '"' + (done ? ' checked' : '') + '> Done</label></p>';
-      html += '<div data-sdbody="' + step.n + '" style="display:none; margin-top:8px">';
-      html += '<p style="margin:0 0 6px">' + esc(step.i) + '</p>';
-      if (step.l) html += '<p style="margin:0 0 6px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
-      step.f.forEach(function (fd) {
-        var key = fd[0], label = fd[1], kind = fd[2];
-        if (kind === "spokes") {
-          for (var r = 1; r <= 5; r++) {
-            html += '<p style="margin:0 0 4px"><input type="text" data-sdfield="spoke' + r + '" value="' + esc(st.fields["spoke" + r] || "") + '" placeholder="Spoke ' + r + ' topic" style="width:46%"> <input type="text" data-sdfield="skw' + r + '" value="' + esc(st.fields["skw" + r] || "") + '" placeholder="Its keyword" style="width:46%"></p>';
-          }
-        } else if (kind === "spec") {
-          SD_SPEC_LABELS.forEach(function (lab, ix) {
-            html += '<p style="margin:0 0 4px"><label style="font-size:13px; color:#605c53">' + (ix + 1) + '. ' + esc(lab) + '</label><br><textarea data-sdfield="spec' + (ix + 1) + '" rows="2" style="width:97%">' + esc(st.fields["spec" + (ix + 1)] || "") + '</textarea></p>';
-          });
-        } else if (kind === "palette") {
-          var pv = st.fields[key] || "";
-          if (!pv) pv = '{\n  "background": "#",\n  "ink": "#",\n  "accent": "#",\n  "muted": "#",\n  "line": "#"\n}';
-          html += '<p style="margin:0 0 4px"><label style="font-size:13px; color:#605c53">' + esc(label) + '</label><br><textarea data-sdfield="' + key + '" rows="6" style="width:97%">' + esc(pv) + '</textarea></p>';
-        } else if (kind === "area") {
-          html += '<p style="margin:0 0 4px"><label style="font-size:13px; color:#605c53">' + esc(label) + '</label><br><textarea data-sdfield="' + key + '" rows="3" style="width:97%">' + esc(st.fields[key] || "") + '</textarea></p>';
-        } else {
-          html += '<p style="margin:0 0 4px"><label style="font-size:13px; color:#605c53">' + esc(label) + '</label><br><input type="text" data-sdfield="' + key + '" value="' + esc(st.fields[key] || "") + '" style="width:97%"></p>';
-        }
-      });
-      html += '</div></div>';
-    });
-  });
   wrap.innerHTML = html;
-  wrap.querySelectorAll('[data-sdhead]').forEach(function (head) {
-    head.addEventListener('click', function (e) {
-      if (e.target && e.target.type === 'checkbox') return;
-      var n = head.getAttribute('data-sdhead');
-      var body = wrap.querySelector('[data-sdbody="' + n + '"]');
-      var arrow = head.querySelector('[data-sdarrow]');
-      if (!body) return;
-      var open = body.style.display !== 'none';
-      body.style.display = open ? 'none' : '';
-      if (arrow) arrow.innerHTML = open ? '&#9656;' : '&#9662;';
-    });
+  document.getElementById('sdBox').addEventListener('input', function () {
+    sdHubState().v2.fields[step.id] = this.value;
+    sdQueueSave();
   });
-  wrap.querySelectorAll('[data-sddone]').forEach(function (cb) {
-    cb.addEventListener('change', function () {
-      var n = cb.getAttribute('data-sddone');
-      if (cb.checked) sdHubState().done[n] = true; else delete sdHubState().done[n];
-      document.getElementById('sdProgress').textContent = sdDoneCount(sdHubId) + " of " + SD_STEPS.length + " steps done";
-      sdQueueSave();
-    });
+  document.getElementById('sdDoneBtn').addEventListener('click', function () {
+    var v = sdHubState().v2;
+    if (v.done[step.id]) { delete v.done[step.id]; }
+    else { v.done[step.id] = true; if (v.cur < SD_STEPS.length - 1) v.cur++; }
+    sdQueueSave(); renderSiteDesigner();
   });
-  wrap.querySelectorAll('[data-sdfield]').forEach(function (inp) {
-    inp.addEventListener('input', function () {
-      sdHubState().fields[inp.getAttribute('data-sdfield')] = inp.value;
-      sdQueueSave();
-    });
+  document.getElementById('sdBack').addEventListener('click', function () {
+    var v = sdHubState().v2; if (v.cur > 0) v.cur--;
+    sdQueueSave(); renderSiteDesigner();
+  });
+  document.getElementById('sdNext').addEventListener('click', function () {
+    var v = sdHubState().v2; if (v.cur < SD_STEPS.length - 1) v.cur++;
+    sdQueueSave(); renderSiteDesigner();
   });
 }
 function sdSpecText() {
-  var st = sdHubState();
-  var F = function (k) { return (st.fields[k] || "").trim(); };
-  var out = ["SITE SPEC — " + (hubNames[sdHubId] || ""), ""];
-  out.push("KEYWORD STRUCTURE: from the Keyword Checker (Hubs tab).");
-  out.push("", "SOUL:", "For: " + F("soulfor"), "Stands for: " + F("soulstands"));
-  out.push("", "VOICE:", "Tone: " + F("tone"), "Uses: " + F("wordsuse"), "Never: " + F("wordsnever"));
-  out.push("", "AUDIENCE (their words):", F("audience") || "(none)");
-  out.push("", "PAGES:", F("pages") || "(none)", "", "5 MOVES:", F("moves") || "(none)", "", "BUTTON LINK: " + F("button"));
-  out.push("", "PALETTE JSON:", F("palette") || "(none)", "", "VISUAL DNA:", F("dna") || "(none)");
-  out.push("", "THE 17 DESIGN FIELDS:");
-  SD_SPEC_LABELS.forEach(function (lab, ix) { out.push((ix + 1) + ". " + lab + ": " + (F("spec" + (ix + 1)) || "(not filled in yet)")); });
-  out.push("", "BUILT PAGE: " + F("builtlink"), "LIVE LINK: " + F("livelink"), "DATE SAVED TO THE DESIGN RECORD: " + F("datesaved"));
+  var st = sdHubState(), v2 = st.v2;
+  var out = ["HUB DESIGN — " + (hubNames[sdHubId] || ""), sdDoneCount(sdHubId) + " of " + SD_STEPS.length + " steps done", ""];
+  SD_STEPS.forEach(function (s, ix) {
+    out.push((ix + 1) + ". " + s.t + " (" + s.who + ", " + s.ref + ")" + (v2.done[s.id] ? " ✓" : ""));
+    var v = (v2.fields[s.id] || "").trim();
+    if (v) out.push(v);
+    out.push("");
+  });
+  var old = Object.keys(st.fields || {}).filter(function (k) { return String(st.fields[k] || "").trim(); });
+  if (old.length) {
+    out.push("OLD SITE DESIGNER ANSWERS (kept, not touched):");
+    old.forEach(function (k) { out.push(k + ": " + st.fields[k]); });
+  }
   return out.join("\n");
 }
 document.getElementById('sdHubSel').addEventListener('change', function () { sdHubId = this.value; renderSiteDesigner(); });
