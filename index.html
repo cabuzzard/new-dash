@@ -3906,7 +3906,6 @@ function renderLogins() {
       + other.map(function (l) { return esc((l.platform || "?") + " " + (l.name || "")); }).join(", ") + '</p>';
   }
   wrap.innerHTML = html;
-  sdBindWork(wrap, step);
   lgBind(wrap);
 }
 async function lgDrop(loginId, platform, hubId) {
@@ -6687,6 +6686,43 @@ function sdHubState() {
   }
   return st;
 }
+
+// Run design systems (Evan, Dec 11): after the hub design is approved, the
+// same cards are available per run. A run does NOT get a copy of the hub
+// values: blank run field = the hub's live value, today and after any hub
+// change. Only a field Evan overrides is stored, on the run's own Design
+// row. Card state per run: v2.runs[runId], same shape as the hub's v2.
+function sdHubApproved() { return !!sdHubState().v2.done.approve; }
+function sdRunId() { var v = sdHubState().v2; return (sdHubApproved() && v.activeRunId) || ""; }
+function sdV() {
+  var v = sdHubState().v2, rid = sdRunId();
+  if (!rid) return v;
+  if (!v.runs) v.runs = {};
+  if (!v.runs[rid]) v.runs[rid] = { cur: 0, done: {}, fields: {}, outputs: {}, work: {}, queue: [] };
+  var r = v.runs[rid];
+  ["done","fields","outputs","work"].forEach(function(k){ if(!r[k]) r[k]={}; });
+  if (!r.queue) r.queue = [];
+  if (typeof r.cur !== "number" || r.cur < 0 || r.cur >= SD_STEPS.length) r.cur = 0;
+  return r;
+}
+function sdRun() { var d = sdDataCache[sdHubId] || {}, rid = sdRunId(); return ((d.runs || []).filter(function (r) { return r.id === rid; })[0]) || null; }
+function sdScopeName() { var r = sdRun(); return r ? r.name + " (run in " + (hubNames[sdHubId] || "") + ")" : (hubNames[sdHubId] || ""); }
+function sdActiveDone() { var v = sdV(); return SD_STEPS.filter(function (x) { return v.done[x.id]; }).length; }
+function sdDesignFields() {
+  var d = sdData() || {};
+  if ((d.designFields || []).length) return d.designFields;
+  var p = sdProps(d.design);
+  return Object.keys(p).filter(function (k) { return (p[k] || {}).type === "rich_text"; });
+}
+function sdRunDesign() { var d = sdData() || {}; return (d.runDesigns || {})[sdRunId()] || null; }
+function sdEffectiveDesign() {
+  var d = sdData() || {}, hub = sdProps(d.design), run = sdProps(sdRunDesign()), out = {};
+  sdDesignFields().forEach(function (k) {
+    var rv = sdRunId() ? sdVal(run[k]) : "";
+    out[k] = rv ? { value: rv, source: "run override" } : { value: sdVal(hub[k]), source: "hub default" };
+  });
+  return out;
+}
 function sdDoneCount(hubId) {
   var st = ((sdState || {})[hubId] || {}).v2 || {};
   return SD_STEPS.filter(function (s) { return (st.done || {})[s.id]; }).length;
@@ -6769,7 +6805,7 @@ var SD_FARM = {
   ] }
 };
 function sdResult(step) {
-  return hubNames[sdHubId] === "Sunflower Acres" ? SD_FARM[step.id] : null;
+  return (!sdRunId() && hubNames[sdHubId] === "Sunflower Acres") ? SD_FARM[step.id] : null;
 }
 function sdCardResult(step) {
   var r = sdResult(step);
@@ -6807,7 +6843,7 @@ var SD_SOUL_QS = [
 ];
 var SD_SKILL_STEP = { picklook: "ui-ux-pro-max", robotlook: "taste-skill", critique: "impeccable", rules: "web-design-guidelines" };
 var sdDataCache = {}, sdDataErr = {}, sdDataBusy = {};
-function sdW() { var v = sdHubState().v2; if (!v.work) v.work = {}; if (!v.queue) v.queue = []; return v.work; }
+function sdW() { var v = sdV(); if (!v.work) v.work = {}; if (!v.queue) v.queue = []; return v.work; }
 function sdTrim(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + " …[cut]" : s; }
 function sdData() { return sdDataCache[sdHubId] || null; }
 async function sdLoadData(force) {
@@ -6838,6 +6874,14 @@ function sdKitText(cap) {
   });
   out.push("TOPICS: " + (d.topics || []).map(function (t) { return t.name + (t.keywords ? " [" + sdTrim(t.keywords, 200) + "]" : ""); }).join(" | "));
   out.push("RUNS: " + (d.runs || []).map(function (r) { return r.name; }).join(" | "));
+  var run = sdRun();
+  if (run) {
+    out.push("THIS RUN: " + JSON.stringify(run));
+    out.push("RUN DESIGN, EFFECTIVE (blank run field = hub live value; only overrides are stored):");
+    var eff = sdEffectiveDesign();
+    Object.keys(eff).forEach(function (k) { out.push(k + " [" + eff[k].source + "]: " + (sdTrim(eff[k].value, cap || 700) || "(blank)")); });
+    if (run.specOverride) out.push("RUN SPEC OVERRIDE (free text, named lines): " + run.specOverride);
+  }
   return out.join("\n");
 }
 function sdImgUrl(x) { return typeof x === "string" ? x : ((x && (x.url || x.src)) || ""); }
@@ -6849,7 +6893,7 @@ function sdFetchText(f) {
     (f.note ? "Note: " + f.note : ""), "Words on the page:\n" + sdTrim(f.text || "", 6000)].join("\n");
 }
 function sdPrior() {
-  var v = sdHubState().v2, w = sdW(), out = ["HUB: " + (hubNames[sdHubId] || ""), sdKitText()];
+  var v = sdV(), w = sdW(), out = ["DESIGNING: " + sdScopeName() + "\nHUB: " + (hubNames[sdHubId] || ""), sdKitText()];
   SD_STEPS.forEach(function (s) {
     var r = sdResult(s);
     if (r) out.push("\nSTEP " + s.t + " — work on the card:\n" + r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (l) { return l[0] + " " + l[1]; }).join("\n") : ""));
@@ -6877,20 +6921,20 @@ function sdCleanJson(t) { var a = t.indexOf("{"), b = t.lastIndexOf("}"); return
 function sdParse(t) { try { return JSON.parse(sdCleanJson(String(t || ""))); } catch (e) { return null; } }
 function sdStrProps(o) { var out = {}; Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (v == null || v === "") return; out[k] = typeof v === "string" ? v : JSON.stringify(v); }); return out; }
 async function sdSaveAndReadBack(target, props) {
-  var res = await workerCall("sdSaveFields", { hubId: sdHubId, target: target, properties: props }, gatePin());
-  var d = await sdLoadData(true), p = sdProps(d && d[target]);
+  var res = await workerCall("sdSaveFields", { hubId: sdHubId, target: target, runId: sdRunId() || undefined, properties: props }, gatePin());
+  var d = await sdLoadData(true), p = sdProps(target === "runDesign" ? sdRunDesign() : (d && d[target]));
   return target + " — worker said: " + JSON.stringify(res.written == null ? res : res.written) + (res.created ? " (new row made)" : "") +
     "\nRead back from the database:\n" + Object.keys(props).map(function (k) { return k + ": " + (k in p ? (sdVal(p[k]) || "(blank)") : "(field not in the read-back)"); }).join("\n");
 }
 function sdQueue(kind, what) {
-  var v = sdHubState().v2; sdW();
+  var v = sdV(); sdW();
   v.queue = v.queue.filter(function (q) { return !(q.kind === kind && q.status === "queued"); });
   var d = sdData() || {};
-  v.queue.push({ kind: kind, what: what, hubId: sdHubId, hubName: hubNames[sdHubId] || "", status: "queued", askedAt: new Date().toISOString(),
+  v.queue.push({ kind: kind, what: what, hubId: sdHubId, hubName: hubNames[sdHubId] || "", runId: sdRunId() || "", runName: (sdRun() || {}).name || "", status: "queued", askedAt: new Date().toISOString(),
     topics: (d.topics || []).map(function (t) { return { name: t.name, keywords: t.keywords || "" }; }),
     keywords: sdKeywords(), note: (v.fields[kind === "audience" ? "audience" : kind === "examples" ? "examples" : "competitors"] || "") });
 }
-function sdQueued(kind) { return (sdHubState().v2.queue || []).filter(function (q) { return q.kind === kind; }).slice(-1)[0] || null; }
+function sdQueued(kind) { return (sdV().queue || []).filter(function (q) { return q.kind === kind; }).slice(-1)[0] || null; }
 function sdKeywords() {
   var d = sdData() || {}, seen = {}, out = [];
   (d.topics || []).concat(d.niches || []).concat(d.runs || []).forEach(function (r) {
@@ -6904,7 +6948,7 @@ function sdPre(t) { return '<div class="sd-pre">' + esc(t) + '</div>'; }
 function sdBtn(act, label, arg, ghost) { return '<button type="button" class="' + (ghost ? 'ghost' : '') + '" data-sdact="' + act + '"' + (arg == null ? '' : ' data-sdarg="' + esc(arg) + '"') + ' style="padding:10px 16px; font-size:15px">' + esc(label) + '</button>'; }
 function sdArea(key, val, rows, ph) { return '<textarea class="sd-in" rows="' + (rows || 5) + '" data-sdkey="' + key + '" placeholder="' + esc(ph || "") + '">' + esc(val || "") + '</textarea>'; }
 function sdNote(t) { return '<p class="live-note" style="margin:6px 0 0">' + esc(t) + '</p>'; }
-function sdOut(id, title) { var t = sdHubState().v2.outputs[id]; return t ? sdBox(title || "Output", sdPre(t)) : ""; }
+function sdOut(id, title) { var t = sdV().outputs[id]; return t ? sdBox(title || "Output", sdPre(t)) : ""; }
 function sdNeedData() {
   if (sdData()) return "";
   return sdBox("Live hub data", '<p style="margin:0 0 8px">' + esc(sdDataBusy[sdHubId] ? "Loading the hub from Notion…" : sdDataErr[sdHubId] ? "Could not load: " + sdDataErr[sdHubId] : "Not loaded yet.") + '</p>' + sdBtn("loadData", "Load this hub"));
@@ -6983,7 +7027,7 @@ function sdProposedTable(obj, checks) {
     var p = sdProps(d[target]);
     Object.keys(obj[target] || {}).forEach(function (k) {
       rows.push('<tr>' + (checks ? '<td><input type="checkbox" data-sdapprove="' + esc(target + "|" + k) + '"' + ((w.approved || {})[target + "|" + k] ? ' checked' : '') + '></td>' : '') +
-        '<td><b>' + esc(k) + '</b><div class="sd-kw">' + esc(target) + '</div></td><td>' + esc(sdVal(p[k]) || "(blank)") + '</td><td>' + esc(typeof obj[target][k] === "string" ? obj[target][k] : JSON.stringify(obj[target][k])) + '</td></tr>');
+        '<td><b>' + esc(k) + '</b><div class="sd-kw">' + esc(target) + '</div></td><td>' + esc((sdRunId() && target === "design" ? ((sdEffectiveDesign()[k] || {}).value + " [" + (sdEffectiveDesign()[k] || {}).source + "]") : sdVal(p[k])) || "(blank)") + '</td><td>' + esc(typeof obj[target][k] === "string" ? obj[target][k] : JSON.stringify(obj[target][k])) + '</td></tr>');
     });
   });
   return rows.length ? '<div style="overflow-x:auto"><table class="sd-table"><tr>' + (checks ? '<th>Yes</th>' : '') + '<th>Field</th><th>Now</th><th>New</th></tr>' + rows.join("") + '</table></div>' : '<p class="live-note">No fields in the JSON yet.</p>';
@@ -7000,12 +7044,43 @@ function sdPickItems() {
 function sdPromptBox(id, text) {
   return '<textarea id="' + id + '" class="sd-in" rows="12" readonly>' + esc(text) + '</textarea><p style="margin:8px 0 0"><button type="button" data-sdcopy="' + id + '" style="padding:10px 16px; font-size:15px">Copy this prompt</button></p>';
 }
+
+function sdRunDesignHtml() {
+  var d = sdData(), run = sdRun(), w = sdW();
+  if (!d || !run) return sdNeedData();
+  var eff = sdEffectiveDesign(), hub = sdProps(d.design);
+  var rows = sdDesignFields().map(function (k) {
+    var e = eff[k], over = e.source === "run override";
+    var draft = (w.overrideDrafts || {})[k];
+    return '<div class="sd-field"><b>' + esc(k) + '</b> <span style="color:' + (over ? '#f6ad55' : '#2fae5f') + '; font-weight:700">' + (over ? 'RUN OVERRIDE' : 'HUB DEFAULT') + '</span>' +
+      '<div class="sd-pre">' + esc(e.value || "(blank)") + '</div>' +
+      (over ? '<div class="sd-kw">Hub says: ' + esc(sdVal(hub[k]) || "(blank)") + '</div>' : '') +
+      '<p style="margin:8px 0 4px" class="sd-kw">' + (over ? 'Change this override' : 'Override just this field for this run') + '</p>' +
+      sdArea("work.overrideDrafts." + k, draft == null ? (over ? e.value : "") : draft, 3, "Leave it alone and this run keeps the hub value.") +
+      '<p style="margin:8px 0 0; display:flex; gap:8px; flex-wrap:wrap">' + sdBtn("saveOverride", "Save override", k, true) +
+      (over ? sdBtn("resetOverride", "Reset to hub", k, true) : '') + '</p></div>';
+  }).join("");
+  return sdBox("This run's design — " + run.name,
+    '<p style="margin:0 0 10px"><b>Default: the hub, live.</b> Nothing was copied into this run. A field you do not override always uses the hub value, even after the hub changes. Only fields you override are saved on this run. Reset to hub clears that one override.</p>' +
+    (run.specOverride ? '<p style="margin:0 0 10px"><b>Free-text Spec Override already on this run:</b></p>' + sdPre(run.specOverride) : '') +
+    '<div class="sd-cols2">' + rows + '</div>' +
+    (w.overrideReadback ? sdBox("Saved, and read back", sdPre(w.overrideReadback)) : ''));
+}
+function sdRunInfoHtml() {
+  var d = sdData(), run = sdRun(); if (!d || !run) return sdNeedData();
+  var niche = (d.niches || []).filter(function (n) { return (run.niche || []).indexOf(n.id) >= 0; })[0];
+  var topic = niche ? (d.topics || []).filter(function (t) { return (niche.topic || []).indexOf(t.id) >= 0; })[0] : null;
+  return sdBox("Where this run sits", sdPre([hubNames[sdHubId] || "", topic ? "Topic: " + topic.name : "Topic: (not found)", niche ? "Niche: " + niche.name : "Niche: (none)", "Run: " + run.name,
+    "Keywords: " + (run.keywords || "(blank)"), "Brief: " + (run.brief || "(blank)"), "Offer: " + (run.offer || "(blank)"), "Product: " + (run.product || "(blank)"),
+    "Platform / format: " + [run.platform, run.format].filter(Boolean).join(" / "), "Voice: " + (run.voice || "(blank)"), "Method: " + (run.method || "(blank)")].join("\n")));
+}
 function sdCardWork(step) {
-  var v = sdHubState().v2, w = sdW(), d = sdData(), id = step.id, h = '<p id="sdWorkNote" class="live-note" style="margin:0 0 8px"></p>';
-  if (id === "keywords") return h + sdTreeHtml();
+  var v = sdV(), w = sdW(), d = sdData(), id = step.id, h = '<p id="sdWorkNote" class="live-note" style="margin:0 0 8px"></p>';
+  if (id === "keywords") return h + (sdRunId() ? sdRunInfoHtml() + sdRunDesignHtml() : sdTreeHtml());
   if (id === "skills") return h + sdSkillsHtml(false);
   if (id === "kit") {
     if (!d) return h + sdNeedData();
+    if (sdRunId()) return h + sdRunInfoHtml() + sdRunDesignHtml() + '<details><summary class="sd-sum">Hub kit behind it — Research, every field</summary>' + sdFieldsHtml(d.research, "No Research row.") + '</details>';
     return h + '<p style="margin:0 0 10px">' + sdBtn("loadData", "Load again", null, true) + '</p>' +
       '<details open><summary class="sd-sum">Hub</summary>' + sdBox("", sdPre("Name: " + ((d.hub || {}).name || "") + "\nLive site: " + ((d.hub || {}).domain || "(blank)") + "\nPosts: " + (d.contentCount == null ? "?" : d.contentCount) + "\nHub id: " + ((d.hub || {}).id || sdHubId) + "\nResearch rows: " + (((d.hub || {}).researchIds || []).join(", ") || "(none)"))) + '</details>' +
       '<details open><summary class="sd-sum">Research — every field' + (d.research ? " (" + esc(d.research.name || "") + ")" : "") + '</summary>' + sdFieldsHtml(d.research, "No Research row for this hub yet.") + '</details>' +
@@ -7059,7 +7134,7 @@ function sdCardWork(step) {
   if (id === "firstsystem") {
     var liked = sdPickItems().filter(function (it) { return ((w.picks || {})[it.url] || {}).yes; });
     var imgUrls = []; liked.forEach(function (it) { imgUrls = imgUrls.concat(it.imgs.slice(0, 8)); });
-    var prompt = "Make a first design system for " + (hubNames[sdHubId] || "") + ". Start with a blank page, not a template.\n" +
+    var prompt = "Make a first design system for " + sdScopeName() + ". Start with a blank page, not a template.\n" +
       "Give me: colors with exact hex, fonts, spacing, how a post picture looks, and what never to do. Plain simple words.\n\n" +
       "LOOKS EVAN LIKES:\n" + (liked.map(function (it) { return it.label + " " + it.url + " — " + (((w.picks || {})[it.url] || {}).note || ""); }).join("\n") || "(none picked yet on Step 11)") +
       "\n\nPICTURES TO GRAB AND DROP IN:\n" + (imgUrls.join("\n") || "(none fetched yet)") + "\n\nEVERYTHING SO FAR:\n" + sdPrior();
@@ -7072,7 +7147,7 @@ function sdCardWork(step) {
     var skill = SD_SKILL_STEP[id], meta = SD_SKILLS.filter(function (s) { return s[0] === skill; })[0] || [];
     var p2 = "Start Claude Code in the design folder (new-dash-seed/design) so the design skills load. Normal work loads no skills.\n\n" +
       "Use the " + skill + " skill for this one step: " + step.t + ".\n" + step.i + "\n" +
-      "Hub: " + (hubNames[sdHubId] || "") + ". Nothing writes to Notion without Evan's approval of the exact values. Nothing posts. Blank stays blank.\n" +
+      "Designing: " + sdScopeName() + ". A run overrides only fields that differ; blank = hub live value. Nothing writes to Notion without Evan's approval of the exact values. Nothing posts. Blank stays blank.\n" +
       "Give back only this step's output, in plain simple words, so Evan can paste it into the dash.\n\nEVERYTHING SO FAR:\n" + sdPrior();
     return h + sdBox(skill, '<p style="margin:0">' + esc(meta[1] || "") + '</p>') +
       sdBox("1. Copy this into Claude Code, in the design folder", sdPromptBox("sdSkillPrompt", p2)) +
@@ -7112,7 +7187,7 @@ function sdCardWork(step) {
     return h + '<p style="margin:0 0 10px; display:flex; gap:8px; flex-wrap:wrap">' + sdBtn("queue", "Queue Buzz research — ALL topics", "audience") + sdBtn("audienceSummary", "Run — sum up what is already in the kit", null, true) + '</p>' +
       sdQueueHtml("audience") + sdNote("Their exact words come from real research, so Buzz does that part. The sum-up here only reads the kit — it makes up no quotes.") + sdOut("audience", "What is already in the kit");
   }
-  if (id === "designboxes") return h + sdNeedData() + '<p style="margin:0 0 10px">' + sdBtn("designboxes", w.designProposed ? "Run again — fill the design boxes" : "Run — fill the design boxes") + '</p>' +
+  if (id === "designboxes") return h + sdNeedData() + (sdRunId() ? sdRunDesignHtml() : "") + '<p style="margin:0 0 10px">' + sdBtn("designboxes", w.designProposed ? "Run again — fill the design boxes" : "Run — fill the design boxes") + '</p>' +
     sdNote("Claude proposes values for the Design fields that really exist, from every card above. A box with no source stays out. Nothing is saved here.") +
     (w.designProposed != null ? sdBox("Proposed design fields — you can edit this", sdArea("work.designProposed", w.designProposed, 16) +
       (sdParse(w.designProposed) ? "" : '<p class="live-note" style="color:#f6ad55">That is not clean JSON yet.</p>')) : "");
@@ -7171,10 +7246,10 @@ function sdCardWork(step) {
   if (id === "approve") {
     var imgs2 = (w.testImages || []).filter(Boolean);
     h += sdBox("The whole design, in one place",
-      '<p style="margin:0 0 8px">' + sdDoneCount(sdHubId) + ' of ' + SD_STEPS.length + ' steps marked done · ' + imgs2.length + ' test pictures · ' + (v.queue || []).filter(function (q) { return q.status === "queued"; }).length + ' searches still queued for Buzz</p>' +
+      '<p style="margin:0 0 8px">' + sdActiveDone() + ' of ' + SD_STEPS.length + ' steps marked done · ' + imgs2.length + ' test pictures · ' + (v.queue || []).filter(function (q) { return q.status === "queued"; }).length + ' searches still queued for Buzz</p>' +
       (imgs2.length ? '<div class="sd-imgs">' + imgs2.map(function (u) { return '<img src="' + esc(u) + '" alt="">'; }).join("") + '</div>' : '') +
       SD_STEPS.map(function (s, i) { var t = v.outputs[s.id] || (s.id === "lockcolors" ? w.colorJson : "") || ""; return t ? '<details><summary><b>' + (i + 1) + '. ' + esc(s.t) + '</b></summary>' + sdPre(t) + '</details>' : ""; }).join("") +
-      (w.saveReadback ? '<details open><summary><b>Saved to the database, read back</b></summary>' + sdPre(w.saveReadback) + '</details>' : '<p class="live-note">Nothing saved to the database on Step 24 yet.</p>'));
+      (w.saveReadback ? '<details open><summary><b>Saved to the database, read back</b></summary>' + sdPre(w.saveReadback) + '</details>' : '<p class="live-note">Nothing saved to the database on Step 24 yet.</p>')) + (sdRunId() ? sdRunDesignHtml() : "");
     return h + '<p style="margin:0 0 10px; display:flex; gap:8px">' + sdBtn("approve", "Yes — I approve this design", "yes") + sdBtn("approve", "Not yet", "no", true) + '</p>' +
       (w.approval ? sdBox("Your call", sdPre(w.approval)) : "") +
       sdNote("This ends the design. Making posts is other work, and nothing here posts anything.");
@@ -7182,13 +7257,22 @@ function sdCardWork(step) {
   return h;
 }
 function sdSetPath(path, val) {
-  var o = sdHubState().v2, parts = path.split(".");
+  var o = sdV(), parts = path.split(".");
   for (var i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = /^\d+$/.test(parts[i + 1]) ? [] : {}; o = o[parts[i]]; }
   o[parts[parts.length - 1]] = val;
 }
 async function sdAct(act, arg, step) {
-  var v = sdHubState().v2, w = sdW(), d = sdData();
+  var v = sdV(), w = sdW(), d = sdData();
   if (act === "loadData") { await sdLoadData(true); return; }
+  if (act === "saveOverride" || act === "resetOverride") {
+    if (!sdRunId()) throw new Error("Pick a run first.");
+    var val = act === "resetOverride" ? "" : String((w.overrideDrafts || {})[arg] == null ? "" : w.overrideDrafts[arg]).trim();
+    if (act === "saveOverride" && !val) throw new Error("Type the override first — or leave the field on the hub default.");
+    var props0 = {}; props0[arg] = val;
+    w.overrideReadback = await sdSaveAndReadBack("runDesign", props0);
+    if (w.overrideDrafts) delete w.overrideDrafts[arg];
+    return;
+  }
   if (act === "measure" || act === "readsite") {
     var url = (document.getElementById("sdSiteUrl") || {}).value || w.siteUrl || ((d || {}).hub || {}).domain || "";
     if (!url.trim()) throw new Error("Put the live site address in first.");
@@ -7199,13 +7283,14 @@ async function sdAct(act, arg, step) {
   }
   if (act === "measureCompare") {
     if (!w.measureFetch) throw new Error("Fetch the live site first.");
-    w.measureProposed = sdCleanJson(await sdClaude("Compare the LIVE SITE, MEASURED above to every Research and Design field above. The live site wins. Return ONLY JSON, no other words: {\"research\":{\"Exact Field Name\":\"new value\"},\"design\":{\"Exact Field Name\":\"new value\"}}. Use field names exactly as they are written above. Put in only fields the fetched page really proves wrong or blank — colors, fonts, name, words it shows. No proof, no field. Keep the old value named inside the new value when you replace one, like: new (was: old)."));
+    w.measureProposed = sdCleanJson(await sdClaude((sdRunId() ? "THIS IS A RUN. Propose ONLY design fields this run should override; omit every field that should stay on the hub default. Return ONLY {\"design\":{...}}. " : "") + "Compare the LIVE SITE, MEASURED above to every Research and Design field above. The live site wins. Return ONLY JSON, no other words: {\"research\":{\"Exact Field Name\":\"new value\"},\"design\":{\"Exact Field Name\":\"new value\"}}. Use field names exactly as they are written above. Put in only fields the fetched page really proves wrong or blank — colors, fonts, name, words it shows. No proof, no field. Keep the old value named inside the new value when you replace one, like: new (was: old)."));
     return;
   }
   if (act === "measureSave") {
     var obj = sdParse(w.measureProposed); if (!obj) throw new Error("That JSON does not read clean. Fix it first.");
     var lines = [];
-    for (var i = 0; i < 2; i++) { var t = ["research", "design"][i], p = sdStrProps(obj[t]); if (Object.keys(p).length) lines.push(await sdSaveAndReadBack(t, p)); }
+    if (sdRunId()) { var rp0 = sdStrProps(obj.design || obj); if (Object.keys(rp0).length) lines.push(await sdSaveAndReadBack("runDesign", rp0)); }
+    else for (var i = 0; i < 2; i++) { var t = ["research", "design"][i], p = sdStrProps(obj[t]); if (Object.keys(p).length) lines.push(await sdSaveAndReadBack(t, p)); }
     if (!lines.length) throw new Error("No fields to save.");
     w.measureReadback = lines.join("\n\n"); return;
   }
@@ -7213,9 +7298,9 @@ async function sdAct(act, arg, step) {
   if (act === "baseline") { w.baseline = "Saved " + new Date().toISOString() + "\n\n" + sdPrior(); return; }
   if (act === "vet") { w.vetList = "Written down " + new Date().toISOString() + " — the 6 skills in the design folder:\n" + SD_SKILLS.map(function (s) { return s[0] + " — " + s[2]; }).join("\n") + "\nThis page did not open or test the skill files."; return; }
   if (act === "queue") {
-    sdQueue(arg, arg === "peers" ? "Search this hub's keywords on the web. Find the peers and competitors who show up: site, colors, fonts, pictures, thumbnails, prices only if shown. Put the result back on Step 9."
+    sdQueue(arg, (sdRunId() ? "FOR RUN " + ((sdRun() || {}).name || "") + " in this hub. " : "") + (arg === "peers" ? "Search this hub's keywords on the web. Find the peers and competitors who show up: site, colors, fonts, pictures, thumbnails, prices only if shown. Put the result back on Step 9."
       : arg === "examples" ? "Find 5 real design examples that fit this kind of business (Refero, 21st.dev, UI Skills and the web): link, colors, fonts, one line on why each works. Put the result back on Step 10."
-      : "Audience research for ALL topics listed: how these people really talk about the problem online, their exact words with links, not cleaned up. Put the result back on Step 21.");
+      : "Audience research for ALL topics listed: how these people really talk about the problem online, their exact words with links, not cleaned up. Put the result back on Step 21."));
     return;
   }
   if (act === "fetchUrl") {
@@ -7245,23 +7330,24 @@ async function sdAct(act, arg, step) {
   if (act === "audienceSummary") { v.outputs.audience = await sdClaude("Sum up ONLY what the kit and topics above already say about these people, topic by topic. Quote the kit where it has words. Make up no quotes and no people. End with what real research still has to find."); return; }
   if (act === "designboxes") {
     if (!d) throw new Error("Load the hub first.");
-    w.designProposed = sdCleanJson(await sdClaude("Fill the design boxes. Return ONLY JSON, no other words: {\"design\":{\"Exact Field Name\":\"value\"}}. Use Design field names exactly as written above, and only those. Colors, fonts, pictures, the locked colors, the Visual DNA, what never to do — from the cards above only. A box with no source stays out. Do not repeat a value that is already right."));
+    w.designProposed = sdCleanJson(await sdClaude((sdRunId() ? "THIS IS A RUN. Its default is the hub design, live. Propose ONLY fields that should differ for this run; a field that should stay hub stays OUT, never copied. " : "") + "Fill the design boxes. Return ONLY JSON, no other words: {\"design\":{\"Exact Field Name\":\"value\"}}. Use Design field names exactly as written above, and only those. Colors, fonts, pictures, the locked colors, the Visual DNA, what never to do — from the cards above only. A box with no source stays out. Do not repeat a value that is already right."));
     w.approved = {}; return;
   }
   if (act === "saveApproved") {
     var o2 = sdParse(w.designProposed) || {}, src = o2.design ? o2 : { design: o2 }, out = [];
     for (var j = 0; j < 2; j++) {
       var tg = ["research", "design"][j], props = {};
+      if (sdRunId() && tg === "research") continue;
       Object.keys(src[tg] || {}).forEach(function (k) { if ((w.approved || {})[tg + "|" + k]) props[k] = src[tg][k]; });
       props = sdStrProps(props);
-      if (Object.keys(props).length) out.push(await sdSaveAndReadBack(tg, props));
+      if (Object.keys(props).length) out.push(await sdSaveAndReadBack(sdRunId() ? "runDesign" : tg, props));
     }
     if (!out.length) throw new Error("Nothing ticked on Step 23.");
     w.saveReadback = out.join("\n\n"); return;
   }
   if (act === "library") {
     var pics = ((d || {}).images || []).map(function (im) { return (im.name || "") + " " + (im.url || "") + " runs:" + (im.run || []).join(","); }).join("\n");
-    v.outputs.onepicture = await sdClaude("Plan the PICTURE LIBRARY — not one picture. Pictures for the whole hub, then pictures for each run by name: what each picture shows, same framing and colors so they look like one place, real photo or made picture, and what is missing. Use the pictures already on the hub, listed here:\n" + sdTrim(pics, 6000));
+    v.outputs.onepicture = await sdClaude((sdRunId() ? "THIS RUN ONLY: " + ((sdRun() || {}).name || "") + ". Hub pictures are the family it must still look like. " : "") + "Plan the PICTURE LIBRARY — not one picture. Pictures for the whole hub, then pictures for each run by name: what each picture shows, same framing and colors so they look like one place, real photo or made picture, and what is missing. Use the pictures already on the hub, listed here:\n" + sdTrim(pics, 6000));
     return;
   }
   if (act === "testPrompts") {
@@ -7275,7 +7361,7 @@ async function sdAct(act, arg, step) {
     if (!prompt) throw new Error("Write the prompt for picture " + (i2 + 1) + " first.");
     if (!gatePin()) throw new Error("No PIN on file — reload and enter your PIN.");
     var res = await workerCall("generateImage", { imageDirection: prompt + (v.outputs.dna ? "\n" + v.outputs.dna : ""),
-      designSpec: w.colorJson || "", hubName: hubNames[sdHubId] || "" }, gatePin());
+      designSpec: w.colorJson || "", hubName: hubNames[sdHubId] || "", hubId: sdHubId, runId: sdRunId() || undefined }, gatePin());
     if (!res.url) throw new Error("The image maker gave no picture back.");
     w.testImages = w.testImages || []; w.testImages[i2] = res.url; return;
   }
@@ -7330,21 +7416,27 @@ function renderSiteDesigner() {
   var sel = document.getElementById('sdHubSel');
   var ids = Object.keys(hubNames);
   sel.innerHTML = ids.map(function (id) { return '<option value="' + id + '"' + (id === sdHubId ? ' selected' : '') + '>' + esc(hubNames[id]) + ' (' + sdDoneCount(id) + '/' + SD_STEPS.length + ')</option>'; }).join('');
-  var v2 = sdHubState().v2;
+  var hubV = sdHubState().v2, v2 = sdV();
   if (!sdDataCache[sdHubId] && !sdDataBusy[sdHubId] && !sdDataErr[sdHubId]) sdLoadData().then(function () { renderSiteDesigner(); }).catch(function () { renderSiteDesigner(); });
   var n = v2.cur, step = SD_STEPS[n], done = !!v2.done[step.id];
-  var doneN = sdDoneCount(sdHubId);
+  var doneN = sdActiveDone();
   document.getElementById('sdProgress').textContent = doneN + " of " + SD_STEPS.length + " steps done";
+  var stepT = sdRunId() && step.id === "keywords" ? "This run, and the hub design it starts with" : sdRunId() && step.id === "kit" ? "Get the run kit" : step.t;
+  var stepI = sdRunId() && step.id === "keywords" ? "Where this run sits, and every design field. Hub default means the hub live value. Run override means this run differs." : sdRunId() && step.id === "kit" ? "The run, its design field by field, and the hub kit behind it. Nothing is copied from the hub." : step.i;
   var whoColor = step.who === "You" ? "#f6ad55" : (step.who.indexOf("Skill:") === 0 ? "#a8d5b0" : "#8a978d");
   var html = '<style>@keyframes sdFlipIn{from{transform:perspective(900px) rotateY(' + (sdFlip * 55) + 'deg);opacity:.2}to{transform:perspective(900px) rotateY(0);opacity:1}}</style>';
   html += '<style>' + SD_CSS + '</style><div style="width:100%; margin:16px 0 0">';
+  var sdRuns = ((sdData() || {}).runs || []), sdApproved = sdHubApproved();
+  html += '<div class="sd-box" style="margin:0 0 14px"><p style="margin:0 0 6px"><b>' + (sdRunId() ? 'Run design — ' + esc((sdRun() || {}).name || "") : 'Hub design — ' + esc(hubNames[sdHubId] || "")) + '</b> &nbsp;<label>Design <select id="sdRunSel"' + (sdApproved ? '' : ' disabled') + '><option value="">The hub itself</option>' +
+    sdRuns.map(function (r) { var st = (hubV.runs || {})[r.id] || {}; var c = SD_STEPS.filter(function (x) { return (st.done || {})[x.id]; }).length; return '<option value="' + esc(r.id) + '"' + (r.id === sdRunId() ? ' selected' : '') + '>Run: ' + esc(r.name) + ' (' + c + '/' + SD_STEPS.length + ')</option>'; }).join("") + '</select></label></p>' +
+    '<p class="live-note" style="margin:0">' + (sdApproved ? 'Hub approved, so every run gets this same card process. A run starts as the hub, live — nothing copied. Override only the fields that should differ.' : 'Runs open after the hub design is approved on the last card. Until then every run already uses the hub design.') + '</p></div>';
   html += '<div style="height:8px; background:#232a25; border-radius:6px; overflow:hidden; margin:0 4px 14px"><div style="height:8px; width:' + Math.round(doneN * 100 / SD_STEPS.length) + '%; background:#0f7a3a"></div></div>';
   // The card. One card, one step. Flip with Back / Next or the numbers below.
   html += '<div style="animation:sdFlipIn .35s ease; background:#1d241e; border:1px solid ' + (done ? '#2fae5f' : '#2a332d') + '; border-top:5px solid #0f7a3a; border-radius:16px; padding:26px 28px 22px; box-shadow:0 14px 36px rgba(0,0,0,.35); min-height:calc(100vh - 170px); display:flex; flex-direction:column">';
   html += '<p style="display:flex; align-items:center; gap:12px; margin:0 0 14px"><span style="display:inline-flex; align-items:center; justify-content:center; width:52px; height:52px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:22px; font-weight:700; flex:none">' + (n + 1) + '</span><span><span style="display:block; font-size:15px; font-weight:700; letter-spacing:.06em">STEP ' + (n + 1) + ' <span style="color:#8a978d; font-weight:400">of ' + SD_STEPS.length + '</span></span><span class="live-note" style="margin:0">' + esc(step.ph) + ' &middot; ' + esc(step.ref) + '</span></span>' + (done ? '<span style="margin-left:auto; color:#2fae5f; font-weight:700">&#10003; Done</span>' : '<span style="margin-left:auto; color:#f6ad55; font-weight:700">' + ((sdResult(step) || {}).partial ? 'Part done \u2014 not done yet' : 'Not done yet') + '</span>') + '</p>';
-  html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(step.t) + '</h2>';
+  html += '<h2 style="font-size:30px; line-height:1.15; margin:0 0 10px">' + esc(stepT) + '</h2>';
   html += '<p style="margin:0 0 12px"><span style="display:inline-block; padding:3px 12px; border:1px solid ' + whoColor + '; color:' + whoColor + '; border-radius:999px; font-size:13px">' + esc(step.who === "You" ? "Your turn" : step.who + " does this") + '</span></p>';
-  html += '<p style="font-size:17px; margin:0 0 14px">' + esc(step.i) + '</p>';
+  html += '<p style="font-size:17px; margin:0 0 14px">' + esc(stepI) + '</p>';
   html += sdCardResult(step);
   if (step.l) html += '<p style="margin:0 0 12px">' + step.l.map(function (lk) { return '<a href="' + lk[1] + '" target="_blank" rel="noopener"><button class="ghost" type="button">' + esc(lk[0]) + '</button></a>'; }).join(' ') + '</p>';
   html += sdCardWork(step);
@@ -7363,35 +7455,38 @@ function renderSiteDesigner() {
   html += '</div>';
   var wrap = document.getElementById('sdWrap');
   wrap.innerHTML = html;
+  sdBindWork(wrap, step);
+  var runSel = document.getElementById('sdRunSel');
+  if (runSel) runSel.addEventListener('change', function () { sdHubState().v2.activeRunId = this.value || ""; sdFlip = 1; sdQueueSave(); renderSiteDesigner(); });
   document.getElementById('sdBox').addEventListener('input', function () {
-    sdHubState().v2.fields[step.id] = this.value;
+    sdV().fields[step.id] = this.value;
     sdQueueSave();
   });
   document.getElementById('sdDoneBtn').addEventListener('click', function () {
-    var v = sdHubState().v2;
+    var v = sdV();
     if (v.done[step.id]) { delete v.done[step.id]; }
     else { v.done[step.id] = true; sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++; }
     sdQueueSave(); renderSiteDesigner();
   });
   document.getElementById('sdBack').addEventListener('click', function () {
-    var v = sdHubState().v2; sdFlip = -1; if (v.cur > 0) v.cur--;
+    var v = sdV(); sdFlip = -1; if (v.cur > 0) v.cur--;
     sdQueueSave(); renderSiteDesigner();
   });
   document.getElementById('sdNext').addEventListener('click', function () {
-    var v = sdHubState().v2; sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++;
+    var v = sdV(); sdFlip = 1; if (v.cur < SD_STEPS.length - 1) v.cur++;
     sdQueueSave(); renderSiteDesigner();
   });
   wrap.querySelectorAll('[data-sdgo]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var v = sdHubState().v2, go = Number(b.getAttribute('data-sdgo'));
+      var v = sdV(), go = Number(b.getAttribute('data-sdgo'));
       sdFlip = go >= v.cur ? 1 : -1; v.cur = go;
       sdQueueSave(); renderSiteDesigner();
     });
   });
 }
 function sdSpecText() {
-  var st = sdHubState(), v2 = st.v2;
-  var out = ["HUB DESIGN — " + (hubNames[sdHubId] || ""), sdDoneCount(sdHubId) + " of " + SD_STEPS.length + " steps done", ""];
+  var st = sdHubState(), v2 = sdV();
+  var out = [(sdRunId() ? "RUN DESIGN — " : "HUB DESIGN — ") + sdScopeName(), sdActiveDone() + " of " + SD_STEPS.length + " steps done", ""];
   SD_STEPS.forEach(function (s, ix) {
     out.push((ix + 1) + ". " + s.t + " (" + s.who + ", " + s.ref + ")" + (v2.done[s.id] ? " ✓" : ""));
     var r = sdResult(s);
