@@ -781,7 +781,12 @@
       </div>
       <div id="writeDraft"></div>
       <div id="writeImage" class="field" style="display:none">
-        <label>Post image</label>
+        <label for="writeImageKind">Post image — hero or thumbnail?</label>
+        <select id="writeImageKind">
+          <option value="thumbnail" selected>Thumbnail — the work, no people</option>
+          <option value="hero">Hero — people, only here</option>
+        </select>
+        <div class="live-note" style="margin:6px 0">People only in heroes. A thumbnail shows the work and may use a color counterpoint to the site. The image maker cannot make a real dash screenshot — tables, UI and backends need a real render from real data/code, never a fake dashboard with invented numbers.</div>
         <div class="write-img-preview" id="writeImagePreview"></div>
         <div class="write-img-btns">
           <button id="writeGenImage" type="button">Generate image</button>
@@ -3319,13 +3324,14 @@ async function generateWriteImage() {
   note.textContent = "Generating image…";
   try {
     var res = await workerCall("generateImage", {
+      kind: (document.getElementById('writeImageKind') || {}).value || "thumbnail",
       imageDirection: currentImageDirection(),
       designSpec: t.designSpec || "",
       hubName: hubName,
       rowId: writeRowId
     }, pin);
     writeImageUrl = res.url;
-    note.textContent = "Image ready — it saves with the post. Regenerate for another take.";
+    note.textContent = "Image ready (" + (res.kind || "thumbnail") + ") — it saves with the post. Regenerate for another take." + (res.warning ? " " + res.warning : "");
     renderWriteImage();
   } catch (e) {
     note.textContent = (e.status === 403)
@@ -3360,6 +3366,7 @@ function openWriteModal(rowId) {
   writeDraft = null;
   writeImageUrl = null;
   document.getElementById('writeImageNote').textContent = "";
+  document.getElementById('writeImageKind').value = "thumbnail"; // people only on an explicit hero
   document.getElementById('writeCopyIdNote').textContent = "";
   document.getElementById('writeCopyIdRow').style.display = "none";
   document.getElementById('writeTitle').textContent = "Write: " + row.name;
@@ -6872,7 +6879,7 @@ var SD_STEPS = [
   { id: "drift", ph: "Look at the hub", ref: "Training 1.4", t: "List what does not match", who: "Buzz", i: "Buzz lists every place the kit and the live site disagree, one line each. The live site wins, and the old value is kept as a note.", box: "What does not match" },
   { id: "baseline", ph: "Look at the hub", ref: "Training 1.5", t: "Save the starting point", who: "Buzz", i: "Buzz writes the starting point down before anything changes. If a piece is missing, we stop here and say so.", box: "Starting point saved where" },
   { id: "vet", ph: "Look at others", ref: "Training 2.1", t: "Check the real skill files", who: "Buzz", i: "Card 2 was the map. This reads each real skill file from the repo and proves all 6 are there before any skill step leans on them.", box: "Skills checked" },
-  { id: "competitors", ph: "Look at others", ref: "Training 2.2 + Evan", t: "Search peers and competitors", who: "Buzz", i: "Buzz searches this hub's keywords and finds the peers and competitors who show up. For each one: their site, colors, fonts, pictures and thumbnails.", box: "Peers and competitors, with links" },
+  { id: "competitors", ph: "Look at others", ref: "Training 2.2 + Evan", t: "Search peers and competitors", who: "Buzz", i: "Buzz searches this hub's keywords and finds the peers and competitors who show up. For each one: their site, colors, fonts, heroes and thumbnails — heroes and thumbnails looked at separately.", box: "Peers and competitors, with links" },
   { id: "examples", ph: "Look at others", ref: "Training 2.2", t: "Look at real good examples", who: "Buzz", i: "Buzz collects 5 real design examples that fit this kind of business. Colors, fonts, and one line on why each one works.", l: [["Refero Styles", "https://styles.refero.design"], ["21st.dev", "https://21st.dev"], ["UI Skills", "https://ui-skills.com"]], box: "5 real examples" },
   { id: "youlike", ph: "Look at others", ref: "Your call", t: "Which ones do you like?", who: "You", i: "Look at the competitors and the examples. Say which ones you like, and what you like about them.", box: "What you like, in your words" },
   { id: "firstsystem", ph: "Make the look", ref: "Training 2.3", t: "Make the first system", who: "Buzz", i: "A picture of a look you like goes in, and a design system comes out: colors, fonts, spacing. Start with a blank page, not a template.", l: [["Claude Design", "https://claude.com/product/claude-design"]], box: "The first system" },
@@ -6880,17 +6887,17 @@ var SD_STEPS = [
   { id: "robotlook", ph: "Make the look", ref: "Training 2.5", t: "Kill the robot look", who: "Skill: taste-skill", i: "Take out the generic AI look: no purple gradients, no boxes inside boxes. Every removal gets named.", l: [["taste-skill", "https://github.com/Leonxlnx/taste-skill"]], box: "What got removed" },
   { id: "critique", ph: "Make the look", ref: "Training 2.6", t: "Critique it, fix it, again", who: "Skill: impeccable", i: "Polish, bolder, quieter. Fix what it says, run it again, and stop when one full run finds nothing to fix.", l: [["impeccable", "https://github.com/pbakaus/impeccable"]], box: "Fixes made" },
   { id: "rules", ph: "Make the look", ref: "Training 2.7", t: "Check the 100+ rules", who: "Skill: web-design-guidelines", i: "Can people read it, do the forms work, does it load fast? Fix every fail, or you say why we keep it.", l: [["Vercel agent-skills", "https://github.com/vercel-labs/agent-skills"]], box: "Failed rules and fixes" },
-  { id: "lockcolors", ph: "Lock it", ref: "Training 2.8", t: "Lock the colors", who: "Buzz", i: "Buzz writes the picture rules as JSON, with colorRestriction holding the exact colors. This is what stops pictures from drifting.", box: "JSON picture rules, with colorRestriction" },
-  { id: "dna", ph: "Lock it", ref: "Training 2.9", t: "Write the Visual DNA", who: "Buzz", i: "Three short sentences: camera, light, colors, texture. It goes at the end of every picture prompt.", box: "Visual DNA" },
+  { id: "lockcolors", ph: "Lock it", ref: "Training 2.8", t: "Lock the colors", who: "Buzz", i: "Buzz writes the picture rules as JSON — hero and thumbnail separately — with colorRestriction holding the exact colors. This is what stops pictures from drifting.", box: "JSON picture rules, with colorRestriction" },
+  { id: "dna", ph: "Lock it", ref: "Training 2.9", t: "Write the Visual DNA", who: "Buzz", i: "Three short sentences: camera, light, colors, texture — the shared look only, no subject. Hero or thumbnail says who or what is in the picture. It goes at the end of every picture prompt.", box: "Visual DNA" },
   { id: "soul", ph: "Fill the kit", ref: "Training 3.1", t: "Soul: your answers", who: "You", i: "Buzz asks, you answer, one question at a time. What is this hub for, and what does it stand for?", box: "Your answers, in your words" },
   { id: "voice", ph: "Fill the kit", ref: "Training 3.2", t: "Voice: how you talk", who: "You", i: "Buzz builds the voice from your own real words, never made up. You only fill the gaps Buzz names.", box: "Voice, and any gaps you filled" },
   { id: "audience", ph: "Fill the kit", ref: "Training 3.3", t: "Audience: their words", who: "Buzz", i: "Buzz finds how these people really talk about the problem online. Their exact words, not cleaned up.", box: "Their exact words" },
   { id: "designboxes", ph: "Fill the kit", ref: "Training 3.4", t: "Fill the design boxes", who: "Buzz", i: "Buzz puts the look into every design box: colors, fonts, pictures, what never to do. A box with no source stays blank.", box: "Design draft, and what stayed blank" },
   { id: "yesno", ph: "Fill the kit", ref: "Training 3.5", t: "You say yes or no", who: "You", i: "Buzz shows you every value, one line each, with where it came from. Nothing is saved until you say yes.", box: "Yes, no, or change" },
   { id: "savekit", ph: "Fill the kit", ref: "Training 3.6", t: "Save it and read it back", who: "Buzz", i: "Buzz saves only what you said yes to, into Notion. Then Buzz reads it back to prove it stuck.", box: "Saved and read back" },
-  { id: "onepicture", ph: "Themed posts", ref: "Evan: a library, not one picture", t: "Build the picture library", who: "Buzz", i: "Not one picture — a library. Pictures for the whole hub, and pictures for each run, all with the same framing and colors so they look like one place.", box: "Pictures you want, or runs to skip" },
-  { id: "threetests", ph: "Themed posts", ref: "Evan: proof first", t: "Make 3 test pictures", who: "Buzz", i: "Buzz makes 3 pictures from 3 real posts, all from the same rules. No batch yet.", box: "The 3 test pictures" },
-  { id: "youjudge", ph: "Themed posts", ref: "Your call", t: "You judge the 3 pictures", who: "You", i: "Look at the 3 side by side. Do they look like the same place, yes or no?", box: "Yes, no, or what to fix" },
+  { id: "onepicture", ph: "Themed posts", ref: "Evan: a library, not one picture", t: "Build the picture library", who: "Buzz", i: "Not one picture — a library, heroes and thumbnails separate. Heroes: people, only there. Thumbnails: the work, no people — real tables and UI rendered from real data, never a fake dashboard. For the whole hub and each run.", box: "Heroes and thumbnails you want, or runs to skip" },
+  { id: "threetests", ph: "Themed posts", ref: "Evan: proof first", t: "Make 3 test pictures", who: "Buzz", i: "3 slots, each one hero or thumbnail — 1 hero and 2 thumbnails unless you change a slot. No batch yet. A real dash screenshot is pasted in as a link; the image maker cannot fake one.", box: "The 3 test pictures, hero and thumbnail" },
+  { id: "youjudge", ph: "Themed posts", ref: "Your call", t: "You judge the 3 pictures", who: "You", i: "Look at the 3 side by side. Same place, and does each one obey its kind — people only in the hero, work only in the thumbnails?", box: "Yes, no, or what to fix" },
   { id: "safety", ph: "Prove it", ref: "Training 4.17", t: "Safety check", who: "Buzz", i: "Buzz checks the design, the words and the picture list for fake proof, logos, rights and claims we cannot make.", box: "Safety check result" },
   { id: "approve", ph: "Prove it", ref: "Your call", t: "You approve the design, or not", who: "You", i: "The whole design in one place. This is where design ends — making posts is other work, and nothing here posts anything.", box: "Approved, or what to fix" }
 ];
@@ -7071,6 +7078,38 @@ var SD_SOUL_QS = [
 ];
 var SD_SKILL_STEP = { picklook: "ui-ux-pro-max", robotlook: "taste-skill", critique: "impeccable", rules: "web-design-guidelines" };
 var sdDataCache = {}, sdDataErr = {}, sdDataBusy = {};
+// Hero vs thumbnail (Evan, Dec 11, 2026): separate in the entire process.
+// This rule rides sdPrior(), so every card prompt, copy prompt and skill
+// prompt built from the cards carries it. Existing state is never moved:
+// test prompts, pictures and judging keep their slots (a slot with no
+// stored kind reads as the default below and can be re-labelled), and a
+// library picture with no label stays "not labelled" — never guessed.
+var SD_IMAGE_RULE = "HERO AND THUMBNAIL ARE SEPARATE (Evan, Dec 11, 2026 — this rules every picture below). " +
+  "Label every picture hero or thumbnail; never write one set of picture rules for both. " +
+  "HERO: people are the main subject, and the hero is the only place people appear (AI Implementation: larger corporate). " +
+  "THUMBNAIL: no people at all — the work itself. For software that means screenshots of tables and UI backends, " +
+  "the real dash preferred, rendered from real data/code if possible. AI image generation cannot make a real dash " +
+  "screenshot: never a fake dashboard, never invented UI, data, numbers, metrics or labels. A thumbnail may use a " +
+  "deliberate color counterpoint to the site.";
+var SD_TEST_DEFAULT_KINDS = ["hero", "thumbnail", "thumbnail"];
+function sdTestKind(w, i) {
+  var k = ((w || {}).testKinds || [])[i];
+  return (k === "hero" || k === "thumbnail") ? k : SD_TEST_DEFAULT_KINDS[i] || "thumbnail";
+}
+function sdKindSelect(key, val, blankLabel) {
+  return '<select class="sd-in" data-sdkey="' + esc(key) + '">' +
+    (blankLabel ? '<option value=""' + (val ? '' : ' selected') + '>' + esc(blankLabel) + '</option>' : '') +
+    [["hero", "Hero — people only here"], ["thumbnail", "Thumbnail — work, no people"]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (val === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join("") + '</select>';
+}
+function sdKindRuleBox() {
+  return sdBox("Hero and thumbnail — separate", '<p style="margin:0"><b>Hero:</b> people, only there' +
+    (hubNames[sdHubId] === "AI Implementation" ? ' — larger corporate for this hub' : '') +
+    '. <b>Thumbnail:</b> the work, no people, and it may use a color counterpoint to the site. ' +
+    'Tables, UI and backends come from the real dash, rendered from real data/code — the image maker cannot make a real screenshot and must not fake a dashboard or invent numbers.</p>');
+}
+
 function sdW() { var v = sdV(); if (!v.work) v.work = {}; if (!v.queue) v.queue = []; return v.work; }
 function sdTrim(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + " …[cut]" : s; }
 function sdData() { return sdDataCache[sdHubId] || null; }
@@ -7121,7 +7160,7 @@ function sdFetchText(f) {
     (f.note ? "Note: " + f.note : ""), "Words on the page:\n" + sdTrim(f.text || "", 6000)].join("\n");
 }
 function sdPrior() {
-  var v = sdV(), w = sdW(), out = ["DESIGNING: " + sdScopeName() + "\nHUB: " + (hubNames[sdHubId] || ""), sdStrategyText(), sdKitText()];
+  var v = sdV(), w = sdW(), out = ["DESIGNING: " + sdScopeName() + "\nHUB: " + (hubNames[sdHubId] || ""), SD_IMAGE_RULE, sdStrategyText(), sdKitText()];
   SD_STEPS.forEach(function (s) {
     var r = sdResult(s);
     if (r) out.push("\nSTEP " + s.t + " — work on the card:\n" + r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (l) { return l[0] + " " + l[1]; }).join("\n") : ""));
@@ -7139,7 +7178,8 @@ function sdPrior() {
   ["claudeDesignResult", "colorJson", "vetList"].forEach(function (k) { if (w[k]) out.push("\n" + k + ":\n" + sdTrim(typeof w[k] === "string" ? w[k] : JSON.stringify(w[k]), 3000)); });
   Object.keys(w.skillResults || {}).forEach(function (k) { if (w.skillResults[k]) out.push("\nSKILL RESULT (" + k + ", pasted by Evan):\n" + sdTrim(w.skillResults[k], 3000)); });
   if (w.soulAnswers) out.push("\nEVAN'S SOUL ANSWERS:\n" + SD_SOUL_QS.map(function (q, i) { return q + "\n" + ((w.soulAnswers || [])[i] || "(not answered)"); }).join("\n"));
-  if (w.testImages) out.push("\nTEST PICTURES: " + JSON.stringify(w.testImages) + "\nEVAN'S JUDGING: " + JSON.stringify(w.judge || {}));
+  if (w.libraryKinds && Object.keys(w.libraryKinds).length) out.push("\nLIBRARY PICTURE KINDS EVAN LABELLED (content id: hero|thumbnail; unlabelled stays unlabelled, never guess): " + JSON.stringify(w.libraryKinds));
+  if (w.testImages || w.testKinds) out.push("\nTEST PICTURES: " + JSON.stringify(w.testImages || []) + "\nTEST SLOT KINDS: " + JSON.stringify([0, 1, 2].map(function (i) { return sdTestKind(w, i); })) + "\nEVAN'S JUDGING: " + JSON.stringify(w.judge || {}));
   return sdTrim(out.join("\n"), 60000);
 }
 var SD_RULES = "\n\nRules: you have NO web, Notion, files, skills or eyes in this call. Use only what is above. Never invent links, prices, photos, people, colors, proof or facts. Blank stays blank — say what is missing. Plain simple words, short lines.";
@@ -7436,7 +7476,7 @@ function sdDoneRule(id) {
     yesno: ["you ticked at least one field yes — or tap Mark done if your answer is no to all of them.", Object.keys(w.approved || {}).some(function (k) { return w.approved[k]; })],
     savekit: ["the ticked fields were saved and read back from the database.", !!w.saveReadback],
     onepicture: ["the picture library plan is on this card.", !!v.outputs.onepicture],
-    threetests: ["3 test pictures are made.", (w.testImages || []).filter(Boolean).length >= 3],
+    threetests: ["3 test pictures are made, at least one hero and one thumbnail.", (w.testImages || []).filter(Boolean).length >= 3 && [0, 1, 2].some(function (i) { return (w.testImages || [])[i] && sdTestKind(w, i) === "hero"; }) && [0, 1, 2].some(function (i) { return (w.testImages || [])[i] && sdTestKind(w, i) === "thumbnail"; })],
     youjudge: ["all 3 pictures have your call: yes, no, or fix.", [0, 1, 2].every(function (i) { return !!(((w.judge || {})[i] || {}).call); })],
     safety: ["the safety check has run and its flags are on this card.", !!v.outputs.safety],
     approve: ["you tapped Yes — I approve this design.", !!v.done.approve]
@@ -7507,7 +7547,7 @@ async function sdRefreshState(onlyIfChanged) {
   var fresh = (await workerCall("getSiteDesigner", {})).state || {};
   if (onlyIfChanged && sdStateSig(fresh) === sdStateSig(sdState)) return false;
   var local = sdV(), hubV = sdHubState().v2, active = hubV.activeRunId || "", cur = local.cur;
-  var keep = { fields: local.fields || {}, picks: (local.work || {}).picks, soul: (local.work || {}).soulAnswers, voiceS: (local.work || {}).voiceSamples, voiceA: (local.work || {}).voiceAnswers, voiceG: (local.work || {}).voiceGaps, judge: (local.work || {}).judge, drift: (local.work || {}).driftCalls };
+  var keep = { fields: local.fields || {}, picks: (local.work || {}).picks, soul: (local.work || {}).soulAnswers, voiceS: (local.work || {}).voiceSamples, voiceA: (local.work || {}).voiceAnswers, voiceG: (local.work || {}).voiceGaps, judge: (local.work || {}).judge, drift: (local.work || {}).driftCalls, testKinds: (local.work || {}).testKinds, libraryKinds: (local.work || {}).libraryKinds };
   sdState = fresh;
   sdHubState().v2.activeRunId = active;
   var v = sdV(), w = sdW();
@@ -7520,6 +7560,8 @@ async function sdRefreshState(onlyIfChanged) {
   if (keep.voiceA) w.voiceAnswers = keep.voiceA;
   if (keep.voiceG) w.voiceGaps = keep.voiceG;
   if (keep.judge) w.judge = keep.judge;
+  if (keep.testKinds) w.testKinds = keep.testKinds;
+  if (keep.libraryKinds) w.libraryKinds = Object.assign({}, w.libraryKinds || {}, keep.libraryKinds);
   return true;
 }
 if (typeof setInterval === "function" && typeof document !== "undefined") setInterval(async function () {
@@ -7635,7 +7677,7 @@ function sdCardWork(step) {
       ["Sites you ticked, with your notes (Step 11)", liked.length > 0]
     ];
     var prompt = "Make a first design system for " + sdScopeName() + ". Start with a blank page, not a template.\n" +
-      "Give me: colors with exact hex, fonts, spacing, how a post picture looks, and what never to do. Plain simple words.\n" +
+      "Give me: colors with exact hex, fonts, spacing, how a HERO looks and how a THUMBNAIL looks (separate — people only in the hero, work only in the thumbnail, no fake dashboard or invented numbers), and what never to do. Plain simple words.\n" +
       "Evan's Step 6 calls rule: live wins means match the site, kit wins means keep the kit, later stays parked.\n\n" +
       "LOOKS EVAN LIKES, IN HIS WORDS:\n" + (liked.map(function (it) { return it.label + " " + it.url + "\n  Evan: " + (((w.picks || {})[it.url] || {}).note || "(ticked, no note)"); }).join("\n") || "(none ticked yet on Steps 9-11)") +
       "\n\nPICTURES TO GRAB AND DROP IN:\n" + (imgUrls.join("\n") || "(none fetched yet)") + "\n\nEVERYTHING SO FAR:\n" + sdPrior();
@@ -7708,7 +7750,7 @@ function sdCardWork(step) {
       (w.saveReadback ? sdBox("Saved, and read back", sdPre(w.saveReadback)) : "");
   }
   if (id === "onepicture") {
-    h += sdNeedData();
+    h += sdKindRuleBox() + sdNeedData();
     if (d) {
       var runName = {}; (d.runs || []).forEach(function (r) { runName[r.id] = r.name; });
       var groups = {};
@@ -7716,11 +7758,12 @@ function sdCardWork(step) {
         var keys = (im.run || []).length ? im.run.map(function (r) { return runName[r] || "Run " + r; }) : ["Whole hub — no run"];
         keys.forEach(function (k) { (groups[k] = groups[k] || []).push(im); });
       });
-      h += '<p style="margin:0 0 10px"><b>' + (d.images || []).length + ' pictures already on this hub.</b> Not one picture — a library: pictures for the whole hub, and pictures for each run.</p>';
+      h += '<p style="margin:0 0 10px"><b>' + (d.images || []).length + ' pictures already on this hub.</b> Not one picture — a library: heroes and thumbnails for the whole hub, and for each run. The database does not say which kind an old picture is, so nothing is guessed — label one yourself and it saves here.</p>';
       h += Object.keys(groups).sort().map(function (k) {
         return sdBox(k + " (" + groups[k].length + ")", '<div class="sd-lib">' + groups[k].map(function (im) {
           return '<figure style="margin:0">' + (im.url ? '<a href="' + esc(im.url) + '" target="_blank" rel="noopener"><img src="' + esc(im.url) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'"></a>' : '') +
-            '<figcaption style="font-size:12px">' + esc(im.name || "") + (im.status ? '<br><span class="sd-kw">' + esc(im.status) + '</span>' : '') + '</figcaption></figure>';
+            '<figcaption style="font-size:12px">' + esc(im.name || "") + (im.status ? '<br><span class="sd-kw">' + esc(im.status) + '</span>' : '') +
+            (im.id ? '<span style="display:block; margin-top:6px">' + sdKindSelect("work.libraryKinds." + im.id, (w.libraryKinds || {})[im.id] || "", "Not labelled yet") + '</span>' : '') + '</figcaption></figure>';
         }).join("") + '</div>');
       }).join("") || '<p class="live-note">No pictures on this hub yet.</p>';
       var noPics = (d.runs || []).filter(function (r) { return !groups[r.name]; }).map(function (r) { return r.name; });
@@ -7731,20 +7774,27 @@ function sdCardWork(step) {
   }
   if (id === "threetests" || id === "youjudge") {
     var prompts = w.testPrompts || [], imgs = w.testImages || [];
+    h += sdKindRuleBox();
     if (id === "threetests") h += '<p style="margin:0 0 10px">' + sdBtn("testPrompts", "Run — Claude writes 3 test prompts", null, true) + '</p>' +
-      sdNote("Or write them yourself. Each Make button is a real picture from the image maker, with the locked colors and Visual DNA added. It saves nothing to Notion and posts nothing.");
+      sdNote("Or write them yourself. Slot 1 starts as the hero and slots 2–3 as thumbnails — change any slot and the prompt rules follow it. Each Make button is a real picture from the image maker, with the kind, the locked colors and Visual DNA added. It saves nothing to Notion and posts nothing. For a real dash table or UI, paste the real render's link in that slot instead of making one.");
     h += '<div class="sd-cols">' + [0, 1, 2].map(function (i) {
-      var j = (w.judge || {})[i] || {};
-      return sdBox("Test picture " + (i + 1),
+      var j = (w.judge || {})[i] || {}, kind = sdTestKind(w, i);
+      return sdBox("Test picture " + (i + 1) + " — " + (kind === "hero" ? "Hero" : "Thumbnail"),
+        '<p style="margin:0 0 8px">' + sdKindSelect("work.testKinds." + i, kind) + '</p>' +
         (imgs[i] ? '<a href="' + esc(imgs[i]) + '" target="_blank" rel="noopener"><img src="' + esc(imgs[i]) + '" alt="" style="width:100%; border-radius:10px; border:1px solid #2a332d"></a>' : '<p class="live-note">No picture yet.</p>') +
-        (id === "threetests" ? '<p style="margin:8px 0 4px"><b>Prompt — you can edit it</b></p>' + sdArea("work.testPrompts." + i, prompts[i], 6, "What the picture shows, in plain words.") +
-          '<p style="margin:8px 0 0">' + sdBtn("genImage", imgs[i] ? "Make picture " + (i + 1) + " again" : "Make picture " + (i + 1), i) + '</p>'
+        ((w.testWarnings || [])[i] ? '<p class="live-note" style="color:#f6ad55">' + esc(w.testWarnings[i]) + '</p>' : '') +
+        (id === "threetests" ? '<p style="margin:8px 0 4px"><b>Prompt — you can edit it</b></p>' + sdArea("work.testPrompts." + i, prompts[i], 6, kind === "hero" ? "The people, in plain words." : "The work itself, in plain words. No people, no fake screenshot.") +
+          '<p style="margin:8px 0 0">' + sdBtn("genImage", "Make " + kind + " " + (i + 1) + (imgs[i] ? " again" : ""), i) + '</p>' +
+          '<p style="margin:10px 0 4px"><b>Or the real picture link</b></p>' +
+          '<input class="sd-in" data-sdkey="work.testImages.' + i + '" value="' + esc(imgs[i] || "") + '" placeholder="Paste a real render or photo link, https://…">' +
+          sdNote("A real dash screenshot or photo goes here. Pasting a link replaces this slot's picture; it deletes nothing anywhere else.")
         : '<p style="margin:8px 0 4px" class="sd-kw">' + esc(prompts[i] || "(no prompt)") + '</p>' +
-          '<select class="sd-in" data-sdkey="work.judge.' + i + '.call"><option value="">Yes, no, or fix?</option>' +
+          sdNote(kind === "hero" ? "Judge the hero: people are the main subject, and it looks like this place." : "Judge the thumbnail: no people, the work is clear, no fake dashboard or invented numbers. A color counterpoint to the site is allowed.") +
+          '<select class="sd-in" style="margin-top:6px" data-sdkey="work.judge.' + i + '.call"><option value="">Yes, no, or fix?</option>' +
           ["yes", "no", "fix"].map(function (o) { return '<option value="' + o + '"' + (j.call === o ? ' selected' : '') + '>' + o + '</option>'; }).join("") + '</select>' +
           '<input class="sd-in" style="margin-top:6px" data-sdkey="work.judge.' + i + '.note" value="' + esc(j.note || "") + '" placeholder="What to fix">'));
     }).join("") + '</div>';
-    return h + (id === "youjudge" ? sdNote("Do they look like the same place? Your call saves as you pick it.") : "");
+    return h + (id === "youjudge" ? sdNote("Do they look like the same place, each obeying its kind? Your call saves as you pick it.") : "");
   }
   if (id === "safety") return h + '<p style="margin:0 0 10px">' + sdBtn("safety", v.outputs.safety ? "Run the safety check again" : "Run the safety check") + '</p>' +
     sdNote("Claude checks the words, links and picture list for fake proof, logos, rights and claims we cannot make. Honest: it cannot see inside the pictures, so your eyes on Step 27 still count.") + sdOut("safety", "Safety check");
@@ -7752,7 +7802,7 @@ function sdCardWork(step) {
     var imgs2 = (w.testImages || []).filter(Boolean);
     h += sdBox("The whole design, in one place",
       '<p style="margin:0 0 8px">' + sdActiveDone() + ' of ' + SD_STEPS.length + ' steps marked done · ' + imgs2.length + ' test pictures · ' + (v.queue || []).filter(function (q) { return q.status === "queued"; }).length + ' searches still queued for Buzz</p>' +
-      (imgs2.length ? '<div class="sd-imgs">' + imgs2.map(function (u) { return '<img src="' + esc(u) + '" alt="">'; }).join("") + '</div>' : '') +
+      (imgs2.length ? '<div class="sd-imgs">' + [0, 1, 2].filter(function (i) { return (w.testImages || [])[i]; }).map(function (i) { return '<figure style="margin:0"><img src="' + esc(w.testImages[i]) + '" alt=""><figcaption style="font-size:12px">' + (sdTestKind(w, i) === "hero" ? "Hero" : "Thumbnail") + '</figcaption></figure>'; }).join("") + '</div>' : '') +
       SD_STEPS.map(function (s, i) { var t = v.outputs[s.id] || (s.id === "lockcolors" ? w.colorJson : "") || ""; return t ? '<details><summary><b>' + (i + 1) + '. ' + esc(s.t) + '</b></summary>' + sdPre(t) + '</details>' : ""; }).join("") +
       (w.saveReadback ? '<details open><summary><b>Saved to the database, read back</b></summary>' + sdPre(w.saveReadback) + '</details>' : '<p class="live-note">Nothing saved to the database on Step 24 yet.</p>')) + (sdRunId() ? sdRunDesignHtml() : "");
     return h + '<p style="margin:0 0 10px; display:flex; gap:8px">' + sdBtn("approve", "Yes — I approve this design", "yes") + sdBtn("approve", "Not yet", "no", true) + '</p>' +
@@ -7824,8 +7874,8 @@ async function sdAct(act, arg, step) {
     return;
   }
   if (act === "queue") {
-    sdQueue(arg, (sdRunId() ? "FOR RUN " + ((sdRun() || {}).name || "") + " in this hub. " : "") + (arg === "peers" ? "Search this hub's keywords on the web. Find the peers and competitors who show up: site, colors, fonts, pictures, thumbnails, prices only if shown. Put the result back on Step 9."
-      : arg === "examples" ? "Find 5 real design examples that fit this kind of business (Refero, 21st.dev, UI Skills and the web): link, colors, fonts, one line on why each works. Put the result back on Step 10."
+    sdQueue(arg, (sdRunId() ? "FOR RUN " + ((sdRun() || {}).name || "") + " in this hub. " : "") + (arg === "peers" ? "Search this hub's keywords on the web. Find the peers and competitors who show up: site, colors, fonts, heroes and thumbnails reported separately (people only in heroes; thumbnails are the work, real UI or tables, never a fake dashboard), prices only if shown. Put the result back on Step 9."
+      : arg === "examples" ? "Find 5 real design examples that fit this kind of business (Refero, 21st.dev, UI Skills and the web): link, colors, fonts, how the hero and the thumbnails differ, one line on why each works. Put the result back on Step 10."
       : "Audience research for ALL topics listed: how these people really talk about the problem online, their exact words with links, not cleaned up. Put the result back on Step 21."));
     return;
   }
@@ -7842,8 +7892,8 @@ async function sdAct(act, arg, step) {
     w.skillDrafts[arg] = "DRAFT HERE — NOT THE SKILL.\n\n" + await sdClaude("Draft this step only: " + step.t + ". " + step.i + " You do not have the " + SD_SKILL_STEP[arg] + " skill, so say what the real skill still has to do.");
     return;
   }
-  if (act === "lockcolors") { w.colorJson = sdCleanJson(await sdClaude("Return ONLY JSON, no other words: {\"colorRestriction\":{\"colors\":[{\"name\":\"\",\"hex\":\"#000000\",\"use\":\"\"}],\"rule\":\"only these colors\"},\"fonts\":[],\"picture\":{\"subject\":\"\",\"framing\":\"\",\"light\":\"\",\"text\":\"\",\"never\":[]}}. Exact colors only from above. If a color has no exact hex above, leave it out and name it under \"missing\".")); return; }
-  if (act === "dna") { v.outputs.dna = await sdClaude("Write the Visual DNA: three short sentences — camera, light, colors, texture. It goes at the end of every picture prompt, so make it work as prompt words. Only the three sentences."); return; }
+  if (act === "lockcolors") { w.colorJson = sdCleanJson(await sdClaude("Return ONLY JSON, no other words: {\"colorRestriction\":{\"colors\":[{\"name\":\"\",\"hex\":\"#000000\",\"use\":\"\"}],\"rule\":\"only these colors\"},\"fonts\":[],\"hero\":{\"subject\":\"people only here\",\"framing\":\"\",\"light\":\"\",\"text\":\"\",\"never\":[]},\"thumbnail\":{\"subject\":\"the work, no people; real dash render for tables/UI, never a fake dashboard or invented numbers\",\"framing\":\"\",\"light\":\"\",\"colorCounterpoint\":\"\",\"text\":\"\",\"never\":[]}}. Hero and thumbnail stay separate objects. Exact colors only from above. If a color has no exact hex above, leave it out and name it under \"missing\".")); return; }
+  if (act === "dna") { v.outputs.dna = await sdClaude("Write the Visual DNA: three short sentences — camera, light, colors, texture. The shared look ONLY: name no subject and no people, because hero or thumbnail decides who or what is in the picture. It goes at the end of every picture prompt, so make it work as prompt words. Only the three sentences."); return; }
   if (act === "soulNext") { w.soulCur = Math.min((w.soulCur || 0) + 1, SD_SOUL_QS.length - 1); return; }
   if (act === "soulBack") { w.soulCur = Math.max((w.soulCur || 0) - 1, 0); return; }
   if (act === "voice") {
@@ -7858,7 +7908,7 @@ async function sdAct(act, arg, step) {
   if (act === "audienceSummary") { v.outputs.audience = await sdClaude("Sum up ONLY what the kit and topics above already say about these people, topic by topic. Quote the kit where it has words. Make up no quotes and no people. End with what real research still has to find."); return; }
   if (act === "designboxes") {
     if (!d) throw new Error("Load the hub first.");
-    w.designProposed = sdCleanJson(await sdClaude((sdRunId() ? "THIS IS A RUN. Its default is the hub design, live. Propose ONLY fields that should differ for this run; a field that should stay hub stays OUT, never copied. " : "") + "Fill the design boxes. Return ONLY JSON, no other words: {\"design\":{\"Exact Field Name\":\"value\"}}. Use Design field names exactly as written above, and only those. Colors, fonts, pictures, the locked colors, the Visual DNA, what never to do — from the cards above only. A box with no source stays out. Do not repeat a value that is already right."));
+    w.designProposed = sdCleanJson(await sdClaude((sdRunId() ? "THIS IS A RUN. Its default is the hub design, live. Propose ONLY fields that should differ for this run; a field that should stay hub stays OUT, never copied. " : "") + "Fill the design boxes. Return ONLY JSON, no other words: {\"design\":{\"Exact Field Name\":\"value\"}}. Use Design field names exactly as written above, and only those. Colors, fonts, pictures, the locked colors, the Visual DNA, what never to do — from the cards above only. In every picture field, state HERO and THUMBNAIL separately under those two words; never one picture rule for both. A box with no source stays out. Do not repeat a value that is already right."));
     w.approved = {}; return;
   }
   if (act === "saveApproved") {
@@ -7874,12 +7924,13 @@ async function sdAct(act, arg, step) {
     w.saveReadback = out.join("\n\n"); return;
   }
   if (act === "library") {
-    var pics = ((d || {}).images || []).map(function (im) { return (im.name || "") + " " + (im.url || "") + " runs:" + (im.run || []).join(","); }).join("\n");
-    v.outputs.onepicture = await sdClaude((sdRunId() ? "THIS RUN ONLY: " + ((sdRun() || {}).name || "") + ". Hub pictures are the family it must still look like. " : "") + "Plan the PICTURE LIBRARY — not one picture. Pictures for the whole hub, then pictures for each run by name: what each picture shows, same framing and colors so they look like one place, real photo or made picture, and what is missing. Use the pictures already on the hub, listed here:\n" + sdTrim(pics, 6000));
+    var pics = ((d || {}).images || []).map(function (im) { return (im.name || "") + " " + (im.url || "") + " kind:" + ((w.libraryKinds || {})[im.id] || "not labelled") + " runs:" + (im.run || []).join(","); }).join("\n");
+    v.outputs.onepicture = await sdClaude((sdRunId() ? "THIS RUN ONLY: " + ((sdRun() || {}).name || "") + ". Hub pictures are the family it must still look like. " : "") + "Plan the PICTURE LIBRARY — not one picture. Two separate sections, HEROES then THUMBNAILS, and inside each: the whole hub, then each run by name. Every line names its kind, what it shows, its source (real photo, real dash render from real data/code, or AI-made), and what is missing. Heroes are the only pictures with people. Thumbnails have no people, may use a color counterpoint to the site, and a table, UI or backend thumbnail is a real render to be made from the real dash — never an AI prompt for a fake dashboard or invented numbers. An old picture marked not labelled stays not labelled; do not guess its kind. Use the pictures already on the hub, listed here:\n" + sdTrim(pics, 6000));
     return;
   }
   if (act === "testPrompts") {
-    var t3 = await sdClaude("Return ONLY a JSON array of 3 strings: 3 test picture prompts from the picture library plan, different subjects, same look. Plain words, no text in the picture.");
+    w.testKinds = [0, 1, 2].map(function (i) { return sdTestKind(w, i); });
+    var t3 = await sdClaude("Return ONLY a JSON array of 3 strings: 3 test picture prompts from the picture library plan, in slot order — slot 1 " + w.testKinds[0] + ", slot 2 " + w.testKinds[1] + ", slot 3 " + w.testKinds[2] + ". Different subjects, same look, plain words, no text in the picture. A hero prompt is people. A thumbnail prompt is the work with no people, and it is for an AI image maker, so it must never ask for a screenshot, dashboard, table, UI, data or numbers — a real dash render is pasted into the slot as a link, not prompted.");
     var arr = null; try { arr = JSON.parse(t3.slice(t3.indexOf("["), t3.lastIndexOf("]") + 1)); } catch (e) {}
     if (!Array.isArray(arr) || !arr.length) throw new Error("Claude did not give 3 clean prompts. Run it again, or write them yourself.");
     w.testPrompts = [0, 1, 2].map(function (i) { return String(arr[i] || ""); }); return;
@@ -7888,12 +7939,14 @@ async function sdAct(act, arg, step) {
     var i2 = Number(arg), prompt = ((w.testPrompts || [])[i2] || "").trim();
     if (!prompt) throw new Error("Write the prompt for picture " + (i2 + 1) + " first.");
     if (!gatePin()) throw new Error("No PIN on file — reload and enter your PIN.");
-    var res = await workerCall("generateImage", { imageDirection: prompt + (v.outputs.dna ? "\n" + v.outputs.dna : ""),
+    var res = await workerCall("generateImage", { kind: sdTestKind(w, i2), imageDirection: prompt + (v.outputs.dna ? "\n" + v.outputs.dna : ""),
       designSpec: w.colorJson || "", hubName: hubNames[sdHubId] || "", hubId: sdHubId, runId: sdRunId() || undefined }, gatePin());
     if (!res.url) throw new Error("The image maker gave no picture back.");
-    w.testImages = w.testImages || []; w.testImages[i2] = res.url; return;
+    w.testImages = w.testImages || []; w.testImages[i2] = res.url;
+    w.testKinds = w.testKinds || []; w.testKinds[i2] = res.kind || sdTestKind(w, i2);
+    w.testWarnings = w.testWarnings || []; w.testWarnings[i2] = res.warning || ""; return;
   }
-  if (act === "safety") { v.outputs.safety = await sdClaude("Safety check every output, link and test picture above: fake proof, other people's logos or pictures, rights, claims we cannot make, prices or facts with no source, mock-ups that look like proof. One line per flag, worst first, with the fix. If a thing is clean, say so. You cannot see inside pictures — say that."); return; }
+  if (act === "safety") { v.outputs.safety = await sdClaude("Safety check every output, link and test picture above: fake proof, other people's logos or pictures, rights, claims we cannot make, prices or facts with no source, mock-ups that look like proof, people in a thumbnail, a hero with no people, and any fake dash screenshot, dashboard or invented numbers. One line per flag, worst first, with the fix. If a thing is clean, say so. You cannot see inside pictures — say that."); return; }
   if (act === "refreshState") { await sdRefreshState(false); if (d) await sdLoadData(true); return; }
   if (act === "kitDrop") { if (w.kitProposed) delete w.kitProposed[arg]; return; }
   if (act === "kitField" || act === "kitAll" || act === "kitSave") {
@@ -7930,7 +7983,13 @@ async function sdAct(act, arg, step) {
 function sdBindWork(wrap, step) {
   wrap.querySelectorAll("[data-sdkey]").forEach(function (el) {
     el.addEventListener("input", function () { sdSetPath(el.getAttribute("data-sdkey"), el.value); sdQueueSave(); });
-    el.addEventListener("change", function () { sdSetPath(el.getAttribute("data-sdkey"), el.value); sdQueueSave(); });
+    el.addEventListener("change", function () {
+      var key = el.getAttribute("data-sdkey"); sdSetPath(key, el.value);
+      var m = key.match(/^work\.testImages\.(\d+)$/);
+      if (m && sdW().testWarnings) sdW().testWarnings[Number(m[1])] = ""; // a pasted real link is not the AI picture the warning was about
+      sdQueueSave();
+      if (/^work\.(testKinds|testImages)\./.test(key)) { var y = window.scrollY; renderSiteDesigner(); window.scrollTo(0, y); }
+    });
   });
   wrap.querySelectorAll("[data-sdapprove]").forEach(function (el) {
     el.addEventListener("change", function () { var w = sdW(); w.approved = w.approved || {}; w.approved[el.getAttribute("data-sdapprove")] = el.checked; sdQueueSave(); });
