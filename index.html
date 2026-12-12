@@ -84,6 +84,10 @@
   .kw-drag:active { cursor: grabbing; }
   #kwWrap tr.kw-drop-target { outline: 2px dashed #2fae5f; outline-offset: -2px; background: #1d2a1f; }
   .kw-plus { margin-left: 6px; padding: 0 6px; min-width: 22px; height: 20px; line-height: 18px; border-radius: 6px; font-size: 14px; vertical-align: middle; }
+  .kw-strat { margin-left: 6px; padding: 0 7px; height: 20px; line-height: 18px; border-radius: 6px; font-size: 12px; vertical-align: middle; white-space: nowrap; }
+  .kw-strat-badge { margin-left: 8px; border-radius: 8px; padding: 0 7px; font-size: 12px; white-space: nowrap; }
+  .kw-strat-evan { color: #7fc98f; border: 1px solid #2fae5f; }
+  .kw-strat-buzz { color: #d8c27a; border: 1px dashed #8a7a3a; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -555,7 +559,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner.</p>
+    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click a Searches/mo value (or a — where there is none yet) to see the keywords in a popup, where you can also run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner. <strong>Strategy:</strong> Make strategy on a cluster (Pick level 2 on a topic) saves your pick to the database; Unpick removes it. A dashed Buzz pick is only Buzz's Dec 10 suggestion — not approved, not saved — until you pick or reject it. <strong>This table is upstream:</strong> SEO/AEO strategy set here is what design, research and writing read. Minimum per strategy cluster: 1 SEO page, 5 AEO answers (posts in AEO runs), 1 product run. * means a run's purpose was guessed from its name/Product field — set Purpose on the run to make it real.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -616,7 +620,7 @@
       <h3 id="kwModalTitle" style="margin:0 0 10px">Keywords</h3>
       <div id="kwModalBody"></div>
       <div style="margin-top:12px; border-top:1px solid #2a332d; padding-top:10px">
-        <label style="font-size:13px">Run keywords from a seed <input id="kwModalSeed" type="text" placeholder="seed keyword" style="margin:0 6px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:6px; padding:4px 8px"></label>
+        <label style="font-size:13px">Keyword run / re-run — your seed <input id="kwModalSeed" type="text" placeholder="seed keyword" style="margin:0 6px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:6px; padding:4px 8px"></label>
         <button id="kwModalRunBtn" class="primary" type="button">Run</button>
         <div id="kwModalResults" style="margin-top:8px"></div>
       </div>
@@ -4315,9 +4319,17 @@ document.getElementById('kwModalRunBtn').addEventListener('click', async functio
     var d = await workerCall("kwRun", { seeds: [seed] });
     var terms = (d.keywords || []).filter(function (t) { return typeof t === 'string' && t; });
     if (!terms.length) { box.innerHTML = '<span class="live-note">No expansions came back for that seed.</span>'; return; }
-    box.innerHTML = terms.map(function (t) { return '<div style="font-size:13px; color:#2fae5f; padding:1px 0">' + esc(t) + '</div>'; }).join('') + '<p style="margin:8px 0 0"><button id="kwModalSaveBtn" class="primary" type="button">Save all to ' + esc(kwModalCtx.label) + '</button></p>';
+    // Review before saving (Evan, Dec 11): real Google-suggest terms, no
+    // volumes measured by this run — measured numbers only ever come from
+    // Keyword Planner. Nothing saves until Evan ticks and clicks.
+    box.innerHTML = '<p class="live-note" style="margin:0 0 6px">' + terms.length + ' real Google-suggest terms. No search volumes are measured by this run — volumes only come from Keyword Planner. Untick anything you do not want; nothing is saved yet.</p>'
+      + terms.map(function (t, i) { return '<label style="display:block; font-size:13px; color:#2fae5f; padding:1px 0"><input type="checkbox" data-kwterm="' + i + '" checked> ' + esc(t) + '</label>'; }).join('')
+      + '<p style="margin:8px 0 0"><button id="kwModalSaveBtn" class="primary" type="button">Save ticked to ' + esc(kwModalCtx.label) + '</button></p>';
     document.getElementById('kwModalSaveBtn').addEventListener('click', async function () {
-      try { await kwModalSave(terms); box.innerHTML = '<span class="live-note">Saved to ' + esc(kwModalCtx.label) + '.</span>'; }
+      var picked = [];
+      box.querySelectorAll('input[data-kwterm]').forEach(function (x) { if (x.checked) picked.push(terms[Number(x.getAttribute('data-kwterm'))]); });
+      if (!picked.length) { box.insertAdjacentHTML('beforeend', '<p class="live-note">Nothing ticked — nothing saved.</p>'); return; }
+      try { await kwModalSave(picked); box.innerHTML = '<span class="live-note">Saved ' + picked.length + ' to ' + esc(kwModalCtx.label) + '.</span>'; }
       catch (e) { box.innerHTML = '<span class="live-note">Save failed: ' + esc(e.message || String(e)) + '</span>'; }
     });
   } catch (e) { box.innerHTML = '<span class="live-note">Run failed: ' + esc(e.message || String(e)) + '</span>'; }
@@ -5254,7 +5266,7 @@ async function kwClustersForHub(hubId) {
   var cd = await workerCall("getClusters", {});
   var byHub = {};
   (cd.clusters || []).forEach(function (c) {
-    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitClusterTopics(c.topics || "") }); });
+    (c.hub || []).forEach(function (h) { (byHub[h] = byHub[h] || []).push({ id: c.id, name: c.name, topics: kwSplitClusterTopics(c.topics || ""), strategy: c.strategy || "" }); });
   });
   Object.keys(byHub).forEach(function (h) { kwClusterCache[h] = byHub[h]; });
   if (!kwClusterCache[hubId]) kwClusterCache[hubId] = [];
@@ -5995,6 +6007,139 @@ function kwSyncSelChecks(wrap) {
     box.indeterminate = sel > 0 && sel < ids.length;
   });
 }
+// Strategy picks (Evan, Dec 11 2026: "add seo content and aeo content and
+// set clusters as 'strategy' capability" — built on this table, not Site
+// Designer; the SEO/AEO shape is held for Evan's ruling, so this is the
+// strategy half only). A cluster can be set/unset as strategy, and a topic
+// picked/unpicked as a level 2; Evan's click is the ONLY write (PIN-gated
+// setStrategy, additive Strategy select on the Clusters / Topics database,
+// read back by the worker). Buzz's Dec 10 picks below are labels in this
+// page only, never seeded into Notion: he picked a main group + 3 level-2
+// groups per hub (hub-strategy-2026-12-10), Evan never approved them, and
+// several level 2s share one cluster or topic — so a row can honestly read
+// "Buzz picks #1, #3". Matched by exact hub + cluster/topic name (all 36
+// matched the live databases Dec 11); a renamed row simply loses the label,
+// never gains a guessed one. A saved "Not strategy" hides the Buzz label,
+// so rejecting a suggestion sticks. [level-2 number, cluster, topic]
+var KW_BUZZ_PICKS = {"AI Implementation": [[1, "Small business", "Small Business Marketing"], [2, "Business Process Automation", "Fractional AI Operations & Content Automation"], [3, "Small business", "Small Business Marketing"]], "Build Watcher": [[1, "Owner’s Representative Consulting", "Contractor Problems & Project Reviews"], [2, "Pre-Construction Planning", "Pre-Construction Planning & Advisory"], [3, "Homebuilding Project Management", "Residential Construction Project Management"]], "Construction Project Management": [[1, "Construction Project Management Companies", "Fractional Construction Project Management Services"], [2, "Construction Management Software", "Construction AI Automation & Software Implementation"], [3, "Construction Inspection", "Construction Inspection"]], "Creative Flow Guitar": [[1, "Guitar Backing Tracks & Downloads", "Guitar Backing Tracks & Jam Sessions"], [2, "Music T-Shirts", "Original Guitar Music & Sessions"], [3, "Guitar Backing Tracks & Downloads", "Guitar Practice and Home Recording Gear"]], "Home Services": [[1, "Rental Property Caretaking", "Handyman & Small Repairs"], [2, "Vacation Home Caretaking", "Private Property & Estate Caretaking"], [3, "Rental Property Caretaking", "Rental Property Operations & Oversight"]], "Medicare Services Consulting": [[1, "Medicare Clarity Consulting", "Medicare Guidance & Plan Clarity"], [2, "Medicare Clarity Consulting", "Medicare Guidance & Plan Clarity"], [3, "Medicare Plan Review", "Medicare Plan Review & Guidance"]], "Mountainwize": [[1, "Mindset & Self-Leadership Coaching", "Self-Leadership, Discipline & Personal Direction"], [2, "Business Coaching", "Business Direction, Positioning & Strategic Decisions"], [3, "Internal Energy", "Flow State Peak Performance"]], "Multifamily Acquisitions": [[1, "Multifamily Acquisition Analysis", "Multifamily Underwriting & Acquisition Analysis"], [2, "Multifamily Investment Opportunities", "Multifamily Investment Opportunities & Off-Market Deals"], [3, "Multifamily Acquisition Analysis", "Multifamily Investing Tools and Software"]], "Sunflower Acres": [[1, "Garden Products & Crafts", "Garden Plants, Flowers & Botanical Gifts"], [2, "Garden Products & Crafts", "Garden Plants, Flowers & Botanical Gifts"], [3, "Garden Products & Crafts", "Garden Products"]], "Surf Vacations": [[1, "Surf Charters & Liveaboards", "Surf Charter & Liveaboard Packages"], [2, "Surf Camps", "Surf Camp Packages"], [3, "Surf Stories", "Surf Gear"]], "Sustainable Aquarium": [[1, "Self-Sustaining Aquarium", "Natural Aquariums for the Home"], [2, "Self-Sustaining Aquarium", "Natural Aquariums for the Home"], [3, "Aquarium Art and Education", "Fish Pictures, Aquarium Art and Educational Materials"]], "The Care Gap": [[1, "Caregiver Support", "Caregiver Case Management & Coordination"], [2, "Caregiver Housing", "Caregiver Housing Assistance & Stability"], [3, "Caregiver Support", "Caregiver Support & Community Resources"]]};
+function kwBuzzPickNumbers(hubId, kind, name) {
+  var list = KW_BUZZ_PICKS[hubNames[hubId] || ""] || [], out = [];
+  list.forEach(function (x) { if ((kind === "cluster" ? x[1] : x[2]) === name) out.push(x[0]); });
+  return out;
+}
+function kwStrategyHtml(kind, id, name, value, hubId) {
+  if (!name || (kind === "topic" && !id)) return ""; // checker-only topics have no database row to save on
+  var buzz = kwBuzzPickNumbers(hubId, kind, name);
+  var pickLabel = kind === "cluster" ? "Make strategy" : "Pick level 2";
+  function btn(v, label, title) {
+    return '<button type="button" class="ghost kw-strat" data-kwstrategy="' + kind + '" data-kwstratid="' + esc(id || "") + '" data-kwstratname="' + esc(name) + '" data-kwstratvalue="' + esc(v) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(title) + '">' + label + '</button>';
+  }
+  if (value === "Evan pick") {
+    return '<span class="kw-strat-badge kw-strat-evan" title="Your pick, saved in the database">\u2605 ' + (kind === "cluster" ? "Strategy" : "Level 2") + '</span>'
+      + btn("Not strategy", "Unpick", "Remove your " + (kind === "cluster" ? "strategy" : "level 2") + " pick — saved to the database");
+  }
+  var h = "";
+  if (!value && buzz.length) {
+    h += '<span class="kw-strat-badge kw-strat-buzz" title="Buzz\u2019s Dec 10 level-2 suggestion' + (buzz.length > 1 ? "s — more than one of the 3 level 2s sits here" : "") + '. Not approved and not saved: pick it or reject it.">Buzz pick' + (buzz.length > 1 ? "s" : "") + " " + buzz.map(function (n) { return "#" + n; }).join(", ") + ' \u00b7 Dec 10</span>';
+  }
+  h += btn("Evan pick", pickLabel, "Save this " + kind + " as your " + (kind === "cluster" ? "strategy cluster" : "level 2") + " — database write");
+  if (!value && buzz.length) h += btn("Not strategy", "Not strategy", "Reject Buzz\u2019s suggestion — saved, so the label does not come back");
+  return h;
+}
+async function kwSetStrategy(kind, id, name, value, hubId, button) {
+  if (hubId) kwSetHub(hubId);
+  if (button) button.disabled = true;
+  try {
+    if (kind === "cluster" && !id) { // cluster only in checker state: database row first, same route as rename
+      if (!kwClusterRows.length) await kwSeedClustersDb();
+      var row0 = kwClusterRows.filter(function (r) { return r.name === name; })[0];
+      if (!row0) throw new Error("that cluster has no database row yet");
+      id = row0.id;
+    }
+    var res = await workerCallWithPin("setStrategy", { kind: kind, id: id, value: value });
+    if (kind === "cluster") kwClusterRows.forEach(function (r) { if (r.id === id) r.strategy = res.strategy; });
+    else ((kwTopicsCache && kwTopicsCache.topics) || []).forEach(function (t) { if (t.id === id) t.strategy = res.strategy; });
+    kwRender(); // the worker already read the value back; open state is kept
+  } catch (e) {
+    if (button) button.disabled = false;
+    window.alert("The strategy choice did not save \u2014 " + e.message);
+  }
+}
+
+// Minimums (Evan, Dec 11 2026): per STRATEGY cluster, 1 SEO page, 5 AEO
+// answers, 1 product run. Runs are the content; Purpose (SEO / AEO /
+// Product) is a field on the run, set here — this table is upstream, and
+// design, research and writing read it. SEO counts pages (posts in SEO
+// runs), AEO counts answers (posts in AEO runs), Product counts runs. A run
+// with no Purpose saved is classified only from its real name/Product field
+// and marked * (a guess Evan can overrule in the run's Purpose box):
+// seo/aeo in the name, else a Product field on a run that is not single
+// posts, research, YouTube or episodes. Everything else counts nowhere.
+function kwRunPurpose(rec) {
+  rec = rec || {};
+  if (["SEO", "AEO", "Product"].indexOf(rec.purpose) >= 0) return { value: rec.purpose, derived: false };
+  var n = String(rec.name || "").toLowerCase();
+  if (/\baeo\b|aeo answers/.test(n)) return { value: "AEO", derived: true };
+  if (/\bseo\b/.test(n)) return { value: "SEO", derived: true };
+  if (String(rec.product || "").trim() && !/single posts|research|youtube|weekly episodes|short videos|pain posts/.test(n)) return { value: "Product", derived: true };
+  return { value: "", derived: false };
+}
+function kwPurposeCounts(entries) {
+  var c = { SEO: { runs: 0, posts: 0, derived: 0 }, AEO: { runs: 0, posts: 0, derived: 0 }, Product: { runs: 0, posts: 0, derived: 0 } };
+  (entries || []).forEach(function (e) {
+    var p = kwRunPurpose(e.rec); if (!p.value) return;
+    c[p.value].runs++; c[p.value].posts += e.posts || 0; if (p.derived) c[p.value].derived++;
+  });
+  return c;
+}
+var KW_MINIMUMS = { SEO: 1, AEO: 5, Product: 1 };
+function kwPurposeValue(c, k) { return k === "Product" ? c[k].runs : c[k].posts; }
+function kwPurposeCells(c, opts) {
+  opts = opts || {};
+  return ["SEO", "AEO", "Product"].map(function (k) {
+    var v = kwPurposeValue(c, k), min = KW_MINIMUMS[k];
+    var label = k === "SEO" ? "SEO pages (posts in SEO runs)" : k === "AEO" ? "AEO answers (posts in AEO runs)" : "product runs";
+    var gap = opts.minimum && v < min;
+    var h = '<td style="text-align:center; padding:2px 6px; white-space:nowrap' + (gap ? '; color:#f6ad55' : opts.minimum ? '; color:#7fc98f' : '') + '" title="' + esc(label + ": " + v + (opts.minimum ? " of " + min + " minimum for a strategy cluster" : "") + " · " + c[k].runs + " run(s)" + (c[k].derived ? " · * " + c[k].derived + " guessed from the run name/Product field — set Purpose on the run to make it real" : "")) + '">'
+      + v + (opts.minimum ? "/" + min : "") + (c[k].derived ? "*" : "");
+    if (opts.topicId && !c[k].runs) h += ' <button type="button" class="ghost kw-strat" data-kwcreaterun="' + k + '" data-kwcreatetopic="' + esc(opts.topic) + '" data-kwhub="' + esc(opts.hubId) + '" title="Create the missing ' + k + ' run under ' + esc(opts.topic) + ' — database write, nothing published">+ run</button>';
+    return h + '</td>';
+  }).join("");
+}
+function kwKeywordsBtn(kind, key, hubId) {
+  return '<button type="button" class="ghost kw-strat" data-kwkeywords="' + kind + '" data-kwkwkey="' + esc(key) + '" data-kwhub="' + esc(hubId) + '" title="See the keywords, type a seed, run or re-run, and review before anything saves">Keywords</button>';
+}
+function kwPurposeSelect(rec, runId, hubId) {
+  var p = kwRunPurpose(rec), saved = (rec || {}).purpose || "";
+  return '<select data-kwpurpose="' + esc(runId) + '" data-kwhub="' + esc(hubId) + '" title="Purpose, set on the Keyword Checker — design, research and writing read it" style="background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:6px; padding:1px 4px; font-size:12px">'
+    + '<option value=""' + (saved ? "" : " selected") + '>' + (p.derived ? "Purpose? looks like " + p.value : "Purpose —") + '</option>'
+    + ["SEO", "AEO", "Product"].map(function (k) { return '<option value="' + k + '"' + (saved === k ? " selected" : "") + '>' + k + '</option>'; }).join("") + '</select>';
+}
+async function kwCreatePurposeRun(purpose, topicName, hubId, button) {
+  if (hubId) kwSetHub(hubId);
+  var topic = kwNewPostTopicsDb().filter(function (x) { return x.name === topicName && (x.hub || []).indexOf(hubId) >= 0; })[0];
+  if (!topic) { window.alert("That topic has no database row, so a run cannot sit under it yet."); return; }
+  var niches = kwNewPostNichesDb().filter(function (n) { return (n.topic || []).indexOf(topic.id) >= 0; });
+  var nicheId = niches.length === 1 ? niches[0].id : "";
+  if (niches.length > 1) {
+    var ans = window.prompt("Put the " + purpose + " run under which niche?\n" + niches.map(function (n, i) { return (i + 1) + ". " + n.name; }).join("\n"), "1");
+    if (!ans) return;
+    nicheId = (niches[parseInt(ans, 10) - 1] || niches[0]).id;
+  }
+  var rows = kwRows.filter(function (r) { return r.topic === topicName; }).slice()
+    .sort(function (a, b) { return kwPv(b.volume) - kwPv(a.volume); });
+  var base = (rows.length ? rows[0].kw : topicName).toLowerCase().replace(/\s+/g, " ").trim();
+  var name = base + (purpose === "SEO" ? " seo page" : purpose === "AEO" ? " aeo answers" : " product");
+  if (!window.confirm("Create run \"" + name + "\"\nPurpose: " + purpose + "\nTopic: " + topicName + (niches.length ? "" : "\n(No niche yet — one named for the topic is made first.)") + "\nNothing is published and no posts are invented.")) return;
+  if (button) button.disabled = true;
+  try {
+    var res = await workerCallWithPin("createPurposeRun", { hubId: hubId, topicId: topic.id, nicheId: nicheId || undefined, name: name, purpose: purpose, keywords: rows.map(function (r) { return r.kw; }).join(", ") });
+    kwRunsCache = null; kwTopicsCache = null;
+    await kwLoad(hubId);
+    if (!res.created) window.alert("That run already existed — no duplicate was made. Its Purpose is " + res.purpose + ".");
+  } catch (e) { if (button) button.disabled = false; window.alert("The run was not created — " + e.message); }
+}
+
 // One hub's rows: the collapse header (true hub totals, visible while
 // collapsed), then, when open, the existing
 // Cluster -> Topic -> Niche -> Run -> Posts drill-down plus an Unplaced section
@@ -6039,9 +6184,11 @@ function kwHubRowsHtml() {
     list.forEach(function (e) { posts = posts.concat(topicPostList(e.t)); });
     return posts;
   }
+  function topicCounts(t) { return kwPurposeCounts((kwRunList[t] || []).map(function (rn) { return { rec: runRecById[rn.id] || rn, posts: (kwRunPosts[rn.id] || []).length }; })); }
+  function clusterCounts(list) { var e = []; list.forEach(function (x) { (kwRunList[x.t] || []).forEach(function (rn) { e.push({ rec: runRecById[rn.id] || rn, posts: (kwRunPosts[rn.id] || []).length }); }); }); return kwPurposeCounts(e); }
   function runSearches(id) { return (kwRunKw[id] || []).reduce(function (x, k) { return x + pv((st.volumes || {})[k.toLowerCase()]); }, 0); }
   function postHtml(pn, pad) {
-    return '<tr><td style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><input type="checkbox" class="kw-sel" data-kwselpost="' + esc(pn.id) + '"' + H + (selected[pn.id] ? ' checked' : '') + ' title="Select this post for bulk edit"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="4"></td></tr>';
+    return '<tr><td style="padding:1px 10px 1px ' + pad + 'px; color:#d7ddd8"><input type="checkbox" class="kw-sel" data-kwselpost="' + esc(pn.id) + '"' + H + (selected[pn.id] ? ' checked' : '') + ' title="Select this post for bulk edit"><span data-kwpost="' + pn.id + '"' + H + ' title="Open the post editor" style="cursor:pointer; text-decoration:underline dotted">' + esc(pn.name) + '</span></td><td style="padding:1px 10px 1px 0; color:#b9c4bb">' + esc(pn.type || "") + '</td><td colspan="7"></td></tr>';
   }
   function sortedPosts(posts, c) {
     return kwSortedWithin(posts || [], function (pn) {
@@ -6062,9 +6209,10 @@ function kwHubRowsHtml() {
     var h = '<tr data-kwhead="run" data-kwheadkey="' + esc(rn.id) + '"' + H + '><td style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in any hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span>'
       + (!rOpen && cta ? ' <span title="' + esc(String(rec.offer || "").trim() || rec.ctaLink || "") + '" style="color:#7fc98f; border:1px solid #2a3a2e; border-radius:8px; padding:0 6px; font-size:12px; white-space:nowrap">' + esc(cta) + '</span>' : '')
       + '<button type="button" class="ghost kw-plus" data-kwaddpost="' + esc(rn.id) + '" data-kwptopic="' + esc(ctx.topic || "") + '" data-kwpcluster="' + esc(ctx.cluster === undefined ? c : ctx.cluster) + '" data-kwpunplaced="' + (ctx.unplaced ? "1" : "") + '"' + H + ' title="Add a post to ' + esc(rn.name) + '">+</button></td>'
-      + '<td></td>'
+      + '<td style="padding:1px 10px 1px 0">' + kwPurposeSelect(rec, rn.id, hubId) + '</td>'
       + '<td style="text-align:right; padding:1px 10px 1px 0">' + (rOpen ? '' : '<span data-kwmrun="' + rn.id + '" data-kwmrunname="' + esc(rn.name) + '"' + H + ' title="See the run keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(runSearches(rn.id)) || '—') + '</span>') + '</td>'
       + '<td></td>'
+      + ["SEO", "AEO", "Product"].map(function (k) { return '<td style="text-align:center">' + (kwRunPurpose(rec).value === k ? (kwRunPurpose(rec).derived ? "○*" : "●") : "") + '</td>'; }).join("")
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
     if (rOpen) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
@@ -6112,7 +6260,7 @@ function kwHubRowsHtml() {
       + (g.id ? '<button type="button" class="ghost kw-plus" data-kwaddrun="' + esc(g.id) + '" data-kwptopic="' + esc(t) + '" data-kwpcluster="' + esc(c) + '"' + H + ' title="Add a run to ' + esc(g.name) + '">+</button>' : '')
       + '</td><td></td>'
       + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwSearches(tot)) + '</td>'
-      + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwNum(g.runs.length)) + '</td>'
+      + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwNum(g.runs.length)) + '</td><td></td><td></td><td></td>'
       + '<td></td><td></td></tr>';
     if (open) sortedRuns(g.runs, c).forEach(function (rn) { h += runHtml(rn, c, 78, { topic: t, cluster: c }); });
     return h;
@@ -6126,7 +6274,7 @@ function kwHubRowsHtml() {
   if ((kwHubTopicNames || []).length) parts.push(kwHubTopicNames.length + (kwHubTopicNames.length === 1 ? ' topic' : ' topics'));
   var html = '<tr data-kwhead="hub" data-kwheadkey="' + esc(hubId) + '"' + H + ' style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + (!hubOpen && parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td></td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : kwSearches(kwRows.reduce(function (x, r) { return x + pv(r.volume); }, 0))) + '</td>'
-    + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : '<strong>' + kwNum(kwHubTotals.runs) + '</strong>') + '</td>'
+    + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : '<strong>' + kwNum(kwHubTotals.runs) + '</strong>') + '</td><td></td><td></td><td></td>'
     + '<td></td><td></td></tr>';
   if (!hubOpen) return html;
   sections.forEach(function (c) {
@@ -6136,20 +6284,23 @@ function kwHubRowsHtml() {
     var cOpen = !!kwOpenClusters[c];
     var ctot = list.reduce(function (x, e) { return x + e.tot; }, 0);
     var cruns = list.reduce(function (x, e) { return x + (kwRunCounts[e.t] || 0); }, 0);
+    var cRec = kwClusterRows.filter(function (r) { return r.name === c; })[0] || {};
     // Hide empty removes the whole cluster (No cluster included) when no
     // topic under it has a run. This must be checked before the heading
     // is rendered, not only inside an open cluster: clusters start
     // collapsed, so filtering topics alone looked like nothing happened.
     if (kwHideEmpty && !list.some(function (e) { return (kwRunList[e.t] || []).length > 0; })) return;
-    html += '<tr data-kwhead="cluster" data-kwheadkey="' + esc(c) + '"' + H + ' style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : '<span data-kwmcluster="' + esc(c) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(ctot) || '—') + '</span>') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : kwNum(cruns)) + '</td><td></td><td></td></tr>';
+    html += '<tr data-kwhead="cluster" data-kwheadkey="' + esc(c) + '"' + H + ' style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(clusterPostList(list), hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Rename this cluster" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + (c ? kwStrategyHtml("cluster", cRec.id || "", c, cRec.strategy || "", hubId) + kwKeywordsBtn("cluster", c, hubId) : '') + '</td><td></td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : '<span data-kwmcluster="' + esc(c) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(ctot) || '—') + '</span>') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : kwNum(cruns)) + '</td>' + kwPurposeCells(clusterCounts(list), { minimum: cRec.strategy === "Evan pick" }) + '<td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
-      html += '<tr data-kwhead="topic" data-kwheadkey="' + esc(e.t) + '"' + H + '><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(topicPostList(e.t), hubId) + '<span class="kw-drag" draggable="true" data-kwdragtopic="' + esc(e.t) + '"' + H + ' title="Drag this topic onto a cluster in this hub">⠿</span><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span></td>'
+      var tRec = kwNewPostTopicsDb().filter(function (x) { return x.name === e.t && (x.hub || []).indexOf(hubId) >= 0; })[0] || {};
+      html += '<tr data-kwhead="topic" data-kwheadkey="' + esc(e.t) + '"' + H + '><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(topicPostList(e.t), hubId) + '<span class="kw-drag" draggable="true" data-kwdragtopic="' + esc(e.t) + '"' + H + ' title="Drag this topic onto a cluster in this hub">⠿</span><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span> <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Rename this topic" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span>' + kwStrategyHtml("topic", tRec.id || "", e.t, tRec.strategy || "", hubId) + kwKeywordsBtn("topic", e.t, hubId) + '</td>'
         + '<td></td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : '<span data-kwmtopic="' + esc(e.t) + '"' + H + ' title="See the keywords" style="text-decoration:underline dotted; cursor:pointer">' + (kwSearches(e.tot) || '—') + '</span>') + '</td>'
         + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwNum(kwRunCounts[e.t] || 0)) + '</td>'
+        + kwPurposeCells(topicCounts(e.t), { topic: e.t, topicId: tRec.id || "", hubId: hubId })
         + '<td></td><td></td></tr>';
       if (open) {
         var groups = topicNicheGroups(e.t);
@@ -6165,7 +6316,7 @@ function kwHubRowsHtml() {
     var uTot = kwUnplacedRuns.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
     html += '<tr data-kwhead="unplaced" data-kwheadkey=""' + H + ' style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(uPosts, hubId) + '<strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong></td><td></td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwSearches(uTot)) + '</td>'
-      + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwNum(kwUnplacedRuns.length)) + '</td>'
+      + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwNum(kwUnplacedRuns.length)) + '</td><td></td><td></td><td></td>'
       + '<td></td><td></td></tr>';
     if (kwOpenUnplaced) {
       sortedRuns(kwUnplacedRuns, "Unplaced").forEach(function (rn) { html += runHtml(rn, "Unplaced", 46, { unplaced: true, cluster: "" }); });
@@ -6229,7 +6380,7 @@ function kwRender() {
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th style="text-align:center; padding:2px 6px 4px" title="SEO pages — posts in SEO runs. Strategy minimum 1.">SEO</th><th style="text-align:center; padding:2px 6px 4px" title="AEO answers — posts in AEO runs. Strategy minimum 5.">AEO</th><th style="text-align:center; padding:2px 6px 4px" title="Product runs. Strategy minimum 1.">Product</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
   kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
@@ -6409,11 +6560,33 @@ function kwBindChecker(wrap) {
       if (row) { await workerCallWithPin("archiveCluster", { id: row.id }); kwLoad(kwHubId); }
     });
   });
+  wrap.querySelectorAll('[data-kwstrategy]').forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation(); var hubId = hubOf(b);
+      return kwSetStrategy(b.getAttribute('data-kwstrategy'), b.getAttribute('data-kwstratid') || "", b.getAttribute('data-kwstratname') || "", b.getAttribute('data-kwstratvalue') || "", hubId, b);
+    });
+  });
+  wrap.querySelectorAll('[data-kwcreaterun]').forEach(function (b) {
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); return kwCreatePurposeRun(b.getAttribute('data-kwcreaterun'), b.getAttribute('data-kwcreatetopic') || "", hubOf(b), b); });
+  });
+  wrap.querySelectorAll('select[data-kwpurpose]').forEach(function (sel) {
+    sel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    sel.addEventListener('change', async function (ev) {
+      ev.stopPropagation(); hubOf(sel); sel.disabled = true;
+      try {
+        var res = await workerCallWithPin("setRunPurpose", { runId: sel.getAttribute('data-kwpurpose'), value: sel.value });
+        kwNewPostRunsDb().forEach(function (r) { if (r.id === res.runId) r.purpose = res.purpose; });
+        if (runRows[res.runId]) runRows[res.runId].purpose = res.purpose;
+        kwRender();
+      } catch (e) { sel.disabled = false; window.alert("The purpose did not save — " + e.message); kwRender(); }
+    });
+  });
   function kwShowModal(title, bodyHtml, ctx) {
     kwModalCtx = ctx || null;
     document.getElementById('kwModalTitle').textContent = title;
     document.getElementById('kwModalBody').innerHTML = bodyHtml;
-    var sd = document.getElementById('kwModalSeed'); if (sd) sd.value = '';
+    var sd = document.getElementById('kwModalSeed'); if (sd) sd.value = (ctx && ctx.seed) || '';
+    var rb = document.getElementById('kwModalRunBtn'); if (rb) rb.textContent = (ctx && ctx.hasKw) ? 'Re-run' : 'Run';
     var rs = document.getElementById('kwModalResults'); if (rs) rs.innerHTML = '';
     document.getElementById('kwModal').style.display = 'flex';
   }
@@ -6437,6 +6610,15 @@ function kwBindChecker(wrap) {
     sp.addEventListener('click', function (ev) {
       ev.stopPropagation(); var hubId = hubOf(sp), t = sp.getAttribute('data-kwmtopic');
       kwShowModal('Keywords — ' + (hubNames[hubId] || '') + ' · ' + t, kwTableHtml(kwByT[t] || []), { kind: 'topic', key: t, label: t, hubId: hubId });
+    });
+  });
+  wrap.querySelectorAll('[data-kwkeywords]').forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.stopPropagation(); var hubId = hubOf(b), kind = b.getAttribute('data-kwkeywords'), key = b.getAttribute('data-kwkwkey'), rows = [];
+      if (kind === 'cluster') (kwLastByC[key] || []).forEach(function (e) { rows = rows.concat(kwByT[e.t] || []); });
+      else rows = kwByT[key] || [];
+      var top = rows.slice().sort(function (a, x) { return kwPv(x.volume) - kwPv(a.volume); })[0];
+      kwShowModal('Keywords — ' + (hubNames[hubId] || '') + ' · ' + key, kwTableHtml(rows), { kind: kind, key: key, label: key, hubId: hubId, seed: top ? top.kw : key, hasKw: rows.length > 0 });
     });
   });
   wrap.querySelectorAll('[data-kwmrun]').forEach(function (sp) {
@@ -6893,7 +7075,7 @@ function sdFetchText(f) {
     (f.note ? "Note: " + f.note : ""), "Words on the page:\n" + sdTrim(f.text || "", 6000)].join("\n");
 }
 function sdPrior() {
-  var v = sdV(), w = sdW(), out = ["DESIGNING: " + sdScopeName() + "\nHUB: " + (hubNames[sdHubId] || ""), sdKitText()];
+  var v = sdV(), w = sdW(), out = ["DESIGNING: " + sdScopeName() + "\nHUB: " + (hubNames[sdHubId] || ""), sdStrategyText(), sdKitText()];
   SD_STEPS.forEach(function (s) {
     var r = sdResult(s);
     if (r) out.push("\nSTEP " + s.t + " — work on the card:\n" + r.lines.join("\n") + ((r.links || []).length ? "\n" + r.links.map(function (l) { return l[0] + " " + l[1]; }).join("\n") : ""));
@@ -6934,7 +7116,7 @@ function sdQueue(kind, what) {
   var v = sdV(); sdW();
   v.queue = v.queue.filter(function (q) { return !(q.kind === kind && q.status === "queued"); });
   var d = sdData() || {};
-  v.queue.push({ kind: kind, what: what, hubId: sdHubId, hubName: hubNames[sdHubId] || "", runId: sdRunId() || "", runName: (sdRun() || {}).name || "", status: "queued", askedAt: new Date().toISOString(),
+  v.queue.push({ kind: kind, what: what + "\n\n" + sdStrategyText(), strategy: sdStrategyText(), hubId: sdHubId, hubName: hubNames[sdHubId] || "", runId: sdRunId() || "", runName: (sdRun() || {}).name || "", status: "queued", askedAt: new Date().toISOString(),
     topics: (d.topics || []).map(function (t) { return { name: t.name, keywords: t.keywords || "" }; }),
     keywords: sdKeywords(), note: (v.fields[kind === "audience" ? "audience" : kind === "examples" ? "examples" : "competitors"] || "") });
 }
@@ -6978,6 +7160,45 @@ function sdSiteInput(w) {
   var d = sdData() || {}, url = w.siteUrl || (d.hub || {}).domain || "";
   return '<p style="margin:0 0 8px"><label style="font-size:13px; color:#8a978d">Live site</label><input id="sdSiteUrl" class="sd-in" data-sdkey="work.siteUrl" value="' + esc(url) + '" placeholder="https://example.com"></p>';
 }
+// Chosen strategy, downstream only (Evan, Dec 11 2026): strategy and run
+// Purpose are set on the Keyword Checker table — that table is upstream and
+// sets the information flow for design, research and writing. Card 1 only
+// outputs what was chosen; nothing is edited here, and Buzz's Dec 10
+// suggestions never appear as chosen.
+function sdStrategyRows() {
+  var d = sdData(); if (!d) return null;
+  var posts = d.posts || [];
+  return (d.clusters || []).filter(function (c) { return c.strategy === "Evan pick"; }).map(function (c) {
+    var names = kwSplitClusterTopics(c.topics || "");
+    var topics = (d.topics || []).filter(function (t) { return names.indexOf(t.name) >= 0; });
+    var niches = (d.niches || []).filter(function (n) { return topics.some(function (t) { return (n.topic || []).indexOf(t.id) >= 0; }); });
+    var runs = (d.runs || []).filter(function (r) { return niches.some(function (n) { return (r.niche || []).indexOf(n.id) >= 0; }); });
+    var counts = kwPurposeCounts(runs.map(function (r) { return { rec: r, posts: posts.filter(function (x) { return (x.run || []).indexOf(r.id) >= 0; }).length }; }));
+    return { cluster: c, topics: topics, runs: runs, counts: counts };
+  });
+}
+function sdStrategyText() {
+  var rows = sdStrategyRows();
+  if (!rows) return "";
+  if (!rows.length) return "CHOSEN STRATEGY (set on the Keyword Checker table, upstream): none chosen yet for this hub. Buzz's Dec 10 suggestions are not approved and must not be treated as chosen.";
+  return "CHOSEN STRATEGY (set on the Keyword Checker table, upstream — design, research and writing read this; minimum per strategy cluster: 1 SEO page, 5 AEO answers, 1 product run):\n" + rows.map(function (r) {
+    return "- Strategy cluster: " + r.cluster.name + " · topics: " + r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (level 2)" : ""); }).join(", ")
+      + " · SEO pages " + r.counts.SEO.posts + "/1 · AEO answers " + r.counts.AEO.posts + "/5 · product runs " + r.counts.Product.runs + "/1"
+      + " · runs: " + (r.runs.map(function (x) { var p = kwRunPurpose(x); return x.name + (p.value ? " [" + p.value + (p.derived ? ", guessed" : "") + "]" : ""); }).join("; ") || "none yet");
+  }).join("\n");
+}
+function sdStrategyHtml() {
+  var rows = sdStrategyRows(); if (!rows) return "";
+  var body = '<p style="margin:0 0 8px"><b>Set on the Keyword Checker table — this card only reads it.</b> SEO/AEO strategy there sets the information flow for design, research and writing. Minimum per strategy cluster: 1 SEO page, 5 AEO answers, 1 product run.</p>';
+  if (!rows.length) body += '<p style="margin:0 0 8px">No strategy cluster chosen for this hub yet. Buzz\'s Dec 10 picks show as suggestions on the checker — not approved, not chosen.</p>';
+  else body += '<div style="overflow-x:auto"><table class="sd-table"><tr><th>Strategy cluster</th><th>Topics</th><th>SEO pages</th><th>AEO answers</th><th>Product runs</th><th>Runs</th></tr>' + rows.map(function (r) {
+    function cell(k) { var v = kwPurposeValue(r.counts, k); return '<td style="text-align:center; color:' + (v < KW_MINIMUMS[k] ? '#f6ad55' : '#7fc98f') + '"><b>' + v + '/' + KW_MINIMUMS[k] + (r.counts[k].derived ? '*' : '') + '</b></td>'; }
+    return '<tr><td><b>★ ' + esc(r.cluster.name) + '</b></td><td>' + esc(r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (level 2)" : ""); }).join(", ")) + '</td>' + cell("SEO") + cell("AEO") + cell("Product")
+      + '<td>' + esc(r.runs.map(function (x) { var p = kwRunPurpose(x); return x.name + (p.value ? " [" + p.value + (p.derived ? "*" : "") + "]" : ""); }).join("; ") || "none yet") + '</td></tr>';
+  }).join("") + '</table></div><p class="live-note" style="margin:6px 0 8px">* guessed from the run name/Product field until Purpose is set on the checker. AEO answers are posts in AEO runs; SEO pages are posts in SEO runs.</p>';
+  return sdBox("Chosen strategy — from the Keyword Checker", body + '<p style="margin:0">' + sdBtn("goChecker", "Open the Keyword Checker", null, true) + '</p>');
+}
+
 function sdTreeHtml() {
   var d = sdData(); if (!d) return sdNeedData();
   var topics = d.topics || [], niches = d.niches || [], runs = d.runs || [], posts = d.posts || null, vols = d.volumes || {};
@@ -7111,7 +7332,7 @@ function sdRunInfoHtml() {
   var niche = (d.niches || []).filter(function (n) { return (run.niche || []).indexOf(n.id) >= 0; })[0];
   var topic = niche ? (d.topics || []).filter(function (t) { return (niche.topic || []).indexOf(t.id) >= 0; })[0] : null;
   return sdBox("Where this run sits", sdPre([hubNames[sdHubId] || "", topic ? "Topic: " + topic.name : "Topic: (not found)", niche ? "Niche: " + niche.name : "Niche: (none)", "Run: " + run.name,
-    "Keywords: " + (run.keywords || "(blank)"), "Brief: " + (run.brief || "(blank)"), "Offer: " + (run.offer || "(blank)"), "Product: " + (run.product || "(blank)"),
+    "Purpose (Keyword Checker): " + (run.purpose || (kwRunPurpose(run).derived ? "not set — looks like " + kwRunPurpose(run).value : "not set")), "Keywords: " + (run.keywords || "(blank)"), "Brief: " + (run.brief || "(blank)"), "Offer: " + (run.offer || "(blank)"), "Product: " + (run.product || "(blank)"),
     "Platform / format: " + [run.platform, run.format].filter(Boolean).join(" / "), "Voice: " + (run.voice || "(blank)"), "Method: " + (run.method || "(blank)")].join("\n")));
 }
 // --- Evan's notes, Dec 11 (second pass) -----------------------------------
@@ -7268,7 +7489,7 @@ if (typeof setInterval === "function" && typeof document !== "undefined") setInt
 }, 15000);
 function sdCardWork(step) {
   var v = sdV(), w = sdW(), d = sdData(), id = step.id, h = '<p id="sdWorkNote" class="live-note" style="margin:0 0 8px"></p>';
-  if (id === "keywords") return h + (sdRunId() ? sdRunInfoHtml() + sdRunDesignHtml() : sdTreeHtml());
+  if (id === "keywords") return h + sdStrategyHtml() + (sdRunId() ? sdRunInfoHtml() + sdRunDesignHtml() : sdTreeHtml());
   if (id === "skills") return h + sdSkillsHtml(false);
   if (id === "kit") {
     if (!d) return h + sdNeedData();
@@ -7502,6 +7723,7 @@ function sdSetPath(path, val) {
 async function sdAct(act, arg, step) {
   var v = sdV(), w = sdW(), d = sdData();
   if (act === "loadData") { await sdLoadData(true); return; }
+  if (act === "goChecker") { showHubSub("kw"); return; }
   if (act === "saveOverride" || act === "resetOverride") {
     if (!sdRunId()) throw new Error("Pick a run first.");
     var val = act === "resetOverride" ? "" : String((w.overrideDrafts || {})[arg] == null ? "" : w.overrideDrafts[arg]).trim();
