@@ -665,7 +665,7 @@
 
   <div id="designerTab" style="display:none">
     <p style="margin:0 0 12px"><button id="sdViewCards" class="page-tab active" type="button">Design cards</button> <button id="sdViewThumbs" class="page-tab" type="button">Thumbnail Review</button></p>
-    <div id="sdThumbReview" style="display:none"><h2 style="margin:0 0 6px">Thumbnail Review</h2><div id="sdtrBody"></div></div>
+    <div id="sdThumbReview" style="display:none"><h2 style="margin:0 0 6px">Thumbnail Review</h2><div id="sdtrBody"></div><div id="sdGov"></div></div>
     <div id="sdCardsView">
     <p class="live-note" style="margin:2px 0 8px">One step at a time. Buzz does the work. You only answer when it says Your turn. Pick a hub: each hub keeps its own place, and everything saves as you go.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="sdHubSel"></select></label> &nbsp;<span id="sdProgress" class="live-note"></span> &nbsp;<button id="sdSpecBtn" class="ghost" type="button">Full spec</button> &nbsp;<span id="sdSaveNote" class="live-note"></span></p>
@@ -8477,7 +8477,62 @@ function sdtrRender(){
   var ca=document.getElementById("sdtrClearAll");
   if(ca) ca.addEventListener("click",function(){ if(confirm("Clear every Thumbnail Review answer on this device?")){ try{localStorage.removeItem(SDTR_KEY);}catch(e){} sdtrRender(); } });
 }
+
+// Governing hub document: all 12 hubs, runs under each, kits editable here.
+var sdGovLoaded=false, sdGovData={};
+async function sdGovLoad(){
+  if(sdGovLoaded)return; sdGovLoaded=true;
+  var el=document.getElementById("sdGov"); if(!el)return;
+  el.innerHTML='<h2 style="margin:28px 0 6px">Governing hub document</h2><p class="live-note">Loading all hubs…</p>';
+  try{
+    var d=await workerCall("getHubs",{});
+    el.innerHTML='<h2 style="margin:28px 0 6px">Governing hub document</h2><p class="live-note">All '+(d.hubs||[]).length+' hubs. Open a hub to update its design kit and every run kit. Notion is authority; saves read back.</p>'
+    +(d.hubs||[]).map(function(h){return '<details data-gov-hub="'+h.id+'" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 14px;margin:8px 0"><summary style="font-weight:700;cursor:pointer">'+sdtrEsc(h.name)+(h.domain?' — '+sdtrEsc(h.domain):'')+'</summary><div data-gov-body><p class="live-note">Open to load runs and kit.</p></div></details>';}).join("");
+    el.querySelectorAll("[data-gov-hub]").forEach(function(det){det.addEventListener("toggle",function(){if(det.open)sdGovHub(det);});});
+  }catch(e){el.innerHTML='<p>Hubs did not load: '+sdtrEsc(e.message)+'</p>';}
+}
+function sdGovFields(fields,rec,attr){
+  var pr=sdProps(rec);
+  return fields.map(function(f){return '<label style="display:block;margin:8px 0 3px;font-size:13px"><b>'+sdtrEsc(f)+'</b></label><textarea rows="3" style="width:100%" '+attr+'="'+sdtrEsc(f)+'">'+sdtrEsc(sdVal(pr[f]))+'</textarea>';}).join("");
+}
+async function sdGovHub(det){
+  var id=det.getAttribute("data-gov-hub"), body=det.querySelector("[data-gov-body]");
+  if(sdGovData[id])return; body.innerHTML='<p class="live-note">Loading runs and kit…</p>';
+  try{
+    var d=await workerCall("sdData",{hubId:id}); sdGovData[id]=d;
+    var fields=d.designFields||[];
+    body.innerHTML='<p class="live-note">'+(d.clusters||[]).length+' clusters · '+(d.topics||[]).length+' topics · '+(d.runs||[]).length+' runs · '+(d.contentCount||0)+' posts</p>'
+    +'<h3>Hub design kit</h3>'+(d.design?'':'<p class="live-note">No Design row yet — fill fields and save to create it.</p>')
+    +sdGovFields(fields,d.design,"data-gov-kit")
+    +'<p><button type="button" style="font-weight:700" data-gov-save>Save hub kit to Notion</button> <span data-gov-note></span></p>'
+    +'<h3>Runs</h3>'+((d.runs||[]).map(function(r){
+        var rd=(d.runDesigns||{})[r.id];
+        return '<details style="border-top:1px solid #ddd;padding:8px 0"><summary style="cursor:pointer"><b>'+sdtrEsc(r.name)+'</b>'+(rd?' — run kit':' — hub default')+'</summary>'
+        +'<p class="live-note">Blank fields use hub kit. Fill only overrides.</p>'
+        +sdGovFields(fields,rd,"data-gov-run-field")
+        +'<p><button type="button" data-gov-run-save="'+r.id+'">Save run kit</button> <span data-gov-run-note></span></p></details>';
+      }).join("")||'<p>No runs.</p>');
+    body.querySelector("[data-gov-save]").addEventListener("click",async function(){
+      var props={}; body.querySelectorAll("[data-gov-kit]").forEach(function(t){var old=sdVal(sdProps(d.design)[t.getAttribute("data-gov-kit")]); if(t.value!==old)props[t.getAttribute("data-gov-kit")]=t.value;});
+      var n=body.querySelector("[data-gov-note]");
+      if(!Object.keys(props).length){n.textContent="No changes.";return;}
+      n.textContent="Saving…";
+      try{await workerCall("sdSaveFields",{hubId:id,target:"design",properties:props},gatePin()); n.textContent="Saved to Notion and read back ✓"; delete sdGovData[id];}
+      catch(e){n.textContent="Not saved: "+e.message;}
+    });
+    body.querySelectorAll("[data-gov-run-save]").forEach(function(b){b.addEventListener("click",async function(){
+      var det2=b.closest("details"), rid=b.getAttribute("data-gov-run-save"), rd=(d.runDesigns||{})[rid], props={};
+      det2.querySelectorAll("[data-gov-run-field]").forEach(function(t){var f=t.getAttribute("data-gov-run-field"); if(t.value!==sdVal(sdProps(rd)[f]))props[f]=t.value;});
+      var n=det2.querySelector("[data-gov-run-note]");
+      if(!Object.keys(props).length){n.textContent="No changes.";return;}
+      n.textContent="Saving…";
+      try{await workerCall("sdSaveFields",{hubId:id,target:"runDesign",runId:rid,properties:props},gatePin()); n.textContent="Run kit saved and read back ✓";}
+      catch(e){n.textContent="Not saved: "+e.message;}
+    });});
+  }catch(e){body.innerHTML='<p>Did not load: '+sdtrEsc(e.message)+'</p>';}
+}
 function sdtrOpen(){
+  sdGovLoad();
   if(window.SD_THUMB_LOCAL||window.SD_THUMB_IMG){ sdtrRender(); return; }
   var el=document.getElementById("sdtrBody"); if(el) el.innerHTML='<p class="live-note">Loading thumbnails…</p>';
   var sc=document.createElement("script"); sc.src="thumbnail-review-images.js";
