@@ -8373,18 +8373,50 @@ async function verLink() {
 // --- Thumbnail Review (2026-12-11): separate Site Designer subview ---
 var SDTR_HUBS = [["guitar", "Creative Flow Guitar", "After-dark listening room — walnut #1a1512, amber #e0913f, cream; red used once only.", ["Backing tracks — session desk, tube amp", "Newsletter — records and turntable", "Original — hands on guitar"], ["https://cliffsmithguitarlessons.co.uk/free-music-resources/backing-tracks/", "https://www.guitarmaps.com/Original-Guitar-Backing-Tracks-Jam-Tracks-Download-MP3.html", "https://www.enterthejam.com/pages/the-bend", "https://www.riffculture.net/newsletter/"], "Caveat: generated test images — not Evan, and not his gear."], ["mountainwize", "Mountainwize", "Sparse alpine — slate and granite, rust rope as the signature. Regulation / control / reset.", ["Self-leadership — ridge", "Cairn and lake — flow", "Compass — founder"], ["https://miamimountaineer.vercel.app/", "https://orderofman.com/podcasts/archives-jocko-willink/", "http://stoicmindset.org/category/stoicism-in-high-stress-environments/stoic-discipline-self-mastery/"], ""], ["care-gap", "The Care Gap", "Policy brief — grey #eceef2, blue #23506e, red used once only. Paperwork, no faces.", ["Case folders", "Blue door and ramp", "Phone and notebook"], ["https://www.caregiveraction.org/helpdesk/", "https://caringacross.org/about/", "https://www.constructive.co/insight/nonprofit-healthcare-branding-national-alliance-caregiving/"], "Copy flag: the nonprofit side is not formed — nothing here should imply it is."], ["aquarium", "Sustainable Aquarium", "Dark teal, planted, amber light.", ["Walstad tank", "Fish close-up", "Soil and roots"], ["https://www.aquariumcoop.com/pages/getting-started-with-aquarium-plants", "https://aquariumscience.org/15-8-walstad-aquarium/", "https://fishtankadvisor.com/walstad-method/"], "Accuracy caveat on #3: the soil looks uncapped."], ["multifamily", "Multifamily Acquisitions", "Paper grey, steel blue, navy, orange.", ["Low-rise building", "Underwriting — laptop", "Map pins"], ["https://smartland.com/resources/5-step-deal-flow-process-for-off-market-multifamily-acquisitions/", "https://www.blvd-ventures.com/post/our-buying-processthe-blvd-distribution", "https://ctacquisitions.com/how-to-find-off-market-multifamily-properties-with-real-roi/"], "Note on #1: weak / dark — likely needs a redo."], ["medicare", "Medicare Services Consulting", "Cream, lavender, purple, sage. Flat illustration.", ["Kitchen-table questions", "Papers side by side", "Newsletter / video — armchair"], ["https://www.carecompasspa.com/trust-truman-october-2025", "https://www.medicarewithebonie.com/blog/helping-aging-parents-navigate-medicare-during-the-holidays.php", "https://www.ardellseniorbenefits.com/blog/"], "Caveat: nothing should imply a licensed advisor."], ["surf", "Surf Vacations", "Sea-mist, ocean, buoy orange. Tide-chart feel, not a brochure.", ["Liveaboard", "Camp cabins", "Gear flat lay"], ["https://mentawaiwaveborn.com/", "https://www.siboncharters.com/", "https://mojosurf.com/surf-camps/", "https://nomadsurfers.com/accommodation-type/surf-camps/?page=4"], "Decision on #2: it reads cool, not tropical — keep or redo?"]];
 var SDTR_KEY = "sdThumbReview20261211";
-function sdtrState(){ try{ var s=JSON.parse(localStorage.getItem(SDTR_KEY)||"{}"); return {hub:s.hub||{},img:s.img||{},notes:s.notes||{}}; }catch(e){ return {hub:{},img:{},notes:{}}; } }
-function sdtrSave(s){ try{ localStorage.setItem(SDTR_KEY,JSON.stringify(s)); }catch(e){} var n=document.getElementById("sdtrSaveNote"); if(n)n.textContent="saved on this device"; }
+function sdtrState(){ try{ var s=JSON.parse(localStorage.getItem(SDTR_KEY)||"{}"); return {hub:s.hub||{},img:s.img||{},notes:s.notes||{},submittedAt:s.submittedAt||""}; }catch(e){ return {hub:{},img:{},notes:{},submittedAt:""}; } }
+function sdtrSave(s){ try{ localStorage.setItem(SDTR_KEY,JSON.stringify(s)); }catch(e){} var n=document.getElementById("sdtrSaveNote"); if(n)n.textContent="saved on this device — press Submit all notes to send"; }
 function sdtrEsc(x){ return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
 function sdtrHost(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return u; } }
 function sdtrYN(kind,key,val){
   return '<span class="sdtr-yn"><button type="button" class="ghost" data-sdtr-kind="'+kind+'" data-sdtr-key="'+sdtrEsc(key)+'" data-sdtr-val="yes" aria-pressed="'+(val==="yes")+'">Yes</button>'
   +'<button type="button" class="ghost sdtr-no" data-sdtr-kind="'+kind+'" data-sdtr-key="'+sdtrEsc(key)+'" data-sdtr-val="no" aria-pressed="'+(val==="no")+'">No</button></span>';
 }
+var sdtrKvLoaded=false;
+async function sdtrLoadKv(){
+  if(sdtrKvLoaded) return; sdtrKvLoaded=true;
+  try{
+    var d=await workerCall("getThumbReview",{}), kv=d.state||{}, s=sdtrState(), changed=false;
+    // Local answers always win: KV only fills blanks, never overwrites this device.
+    ["hub","img","notes"].forEach(function(kind){ Object.keys(kv[kind]||{}).forEach(function(k){ if(s[kind][k]==null||s[kind][k]===""){ s[kind][k]=kv[kind][k]; changed=true; } }); });
+    if(!s.submittedAt&&kv.submittedAt){ s.submittedAt=kv.submittedAt; changed=true; }
+    if(changed){ try{localStorage.setItem(SDTR_KEY,JSON.stringify(s));}catch(e){} var y=window.scrollY; sdtrRender(); window.scrollTo(0,y); }
+  }catch(e){}
+}
+async function sdtrSubmit(){
+  var s=sdtrState();
+  document.querySelectorAll("[data-sdtr-note]").forEach(function(t){ s.notes[t.getAttribute("data-sdtr-note")]=t.value; });
+  s.submittedAt=new Date().toISOString();
+  try{localStorage.setItem(SDTR_KEY,JSON.stringify(s));}catch(e){}
+  document.querySelectorAll(".sdtr-submit").forEach(function(b){ b.disabled=true; b.textContent="Submitting…"; });
+  var n=document.getElementById("sdtrSaveNote");
+  try{
+    var d=await workerCall("saveThumbReview",{state:s},gatePin());
+    if(!d.saved||JSON.stringify(d.state)!==JSON.stringify(s)) throw new Error("saved copy did not match");
+    var notes=Object.keys(s.notes).filter(function(k){return (s.notes[k]||"").trim();}).length;
+    var msg="Submitted and saved ✓ "+new Date(s.submittedAt).toLocaleString()+" — "+notes+" hub notes, "+Object.keys(s.hub).length+" look calls, "+Object.keys(s.img).length+" thumbnail calls. Buzz can read them now.";
+    if(n)n.textContent=msg;
+    document.querySelectorAll(".sdtr-submit").forEach(function(b){ b.disabled=false; b.textContent="Submit all notes again"; });
+    alert(msg);
+  }catch(e){
+    if(n)n.textContent="NOT submitted — "+e.message+". Your notes are still safe on this device.";
+    document.querySelectorAll(".sdtr-submit").forEach(function(b){ b.disabled=false; b.textContent="Submit all notes"; });
+    alert("Not submitted: "+e.message+"\nYour notes are still safe on this device.");
+  }
+}
 function sdtrRender(){
   var el=document.getElementById("sdtrBody"); if(!el) return;
-  var s=sdtrState(), h='<p class="live-note">Seven hubs, three test thumbnails each. Say Yes or No to the look and to each thumbnail, and leave a note. <span id="sdtrSaveNote">Answers save on this device only — nothing is posted or written to Notion.</span></p>';
-  h+='<p><button type="button" class="ghost" id="sdtrClearAll">Clear all answers</button></p>';
+  var s=sdtrState(), h='<p class="live-note">Seven hubs, three test thumbnails each. Say Yes or No to the look and to each thumbnail, and leave a note. <span id="sdtrSaveNote">Answers save on this device as you type. Press Submit all notes to send them to Buzz.</span></p>';
+  h+='<p><button type="button" class="sdtr-submit" style="font-weight:700;padding:10px 18px">Submit all notes</button> <button type="button" class="ghost" id="sdtrClearAll">Clear all answers</button>'+(s.submittedAt?' <span class="live-note">Last submitted '+sdtrEsc(new Date(s.submittedAt).toLocaleString())+'</span>':'')+'</p>';
   h+='<table class="sdtr-table"><thead><tr><th>Hub and look</th><th>Thumbnails</th><th>Inspiration / peers / competitors</th><th>Your call</th></tr></thead><tbody>';
   SDTR_HUBS.forEach(function(hub){
     h+='<tr><td><h3 style="margin:0 0 6px">'+sdtrEsc(hub[1])+'</h3><p style="margin:0">'+sdtrEsc(hub[2])+'</p>'+(hub[5]?'<p class="live-note">'+sdtrEsc(hub[5])+'</p>':'')+'</td><td><div class="sdtr-imgs">';
@@ -8398,7 +8430,9 @@ function sdtrRender(){
       +'<label style="display:block;margin:10px 0 4px;font-size:13px">Notes</label><textarea class="sdtr-note" rows="4" data-sdtr-note="'+hub[0]+'" placeholder="What to change">'+sdtrEsc(s.notes[hub[0]]||"")+'</textarea>'
       +'<p><button type="button" class="ghost" data-sdtr-clear="'+hub[0]+'">Clear this hub</button></p></td></tr>';
   });
-  el.innerHTML=h+'</tbody></table>';
+  el.innerHTML=h+'</tbody></table><p style="margin:16px 0"><button type="button" class="sdtr-submit" style="font-weight:700;padding:10px 18px">Submit all notes</button></p>';
+  el.querySelectorAll(".sdtr-submit").forEach(function(b){ b.addEventListener("click",sdtrSubmit); });
+  sdtrLoadKv();
   el.querySelectorAll("[data-sdtr-kind]").forEach(function(b){ b.addEventListener("click",function(){
     var st=sdtrState(), kind=b.getAttribute("data-sdtr-kind"), k=b.getAttribute("data-sdtr-key"), v=b.getAttribute("data-sdtr-val");
     if(st[kind][k]===v) delete st[kind][k]; else st[kind][k]=v;
