@@ -329,6 +329,22 @@
   .todo-item .todo-what { color: #8a978c; font-size: 13px; white-space: nowrap; }
   .todo-item .todo-text { flex: 1; white-space: pre-wrap; }
   .todo-item button { flex: none; }
+
+.sdtr-table{width:100%;border-collapse:collapse}
+.sdtr-table th,.sdtr-table td{border:1px solid #2a332d;padding:10px;vertical-align:top;text-align:left}
+.sdtr-table th{font-size:13px;color:#8a978d}
+.sdtr-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;min-width:0}
+.sdtr-imgs figure{margin:0;min-width:0}
+.sdtr-imgs img{width:100%;height:auto;display:block;border-radius:8px;background:#141a15}
+.sdtr-imgs figcaption{font-size:13px;margin:5px 0}
+.sdtr-yn{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.sdtr-yn button{padding:8px 14px;min-height:40px}
+.sdtr-yn button[aria-pressed="true"]{background:#2e5d3a;color:#fff;border-color:#2e5d3a}
+.sdtr-yn button.sdtr-no[aria-pressed="true"]{background:#7a2e2e;border-color:#7a2e2e}
+.sdtr-links{margin:0;padding-left:18px;overflow-wrap:anywhere}
+.sdtr-links li{margin:0 0 7px}
+.sdtr-note{width:100%;box-sizing:border-box;background:#141a15;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;padding:8px;font-family:inherit}
+@media(max-width:760px){.sdtr-table,.sdtr-table tbody,.sdtr-table tr,.sdtr-table td{display:block;width:100%;box-sizing:border-box}.sdtr-table thead{display:none}.sdtr-table tr{margin:0 0 18px}.sdtr-imgs{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -648,6 +664,9 @@
   </div>
 
   <div id="designerTab" style="display:none">
+    <p style="margin:0 0 12px"><button id="sdViewCards" class="page-tab active" type="button">Design cards</button> <button id="sdViewThumbs" class="page-tab" type="button">Thumbnail Review</button></p>
+    <div id="sdThumbReview" style="display:none"><h2 style="margin:0 0 6px">Thumbnail Review</h2><div id="sdtrBody"></div></div>
+    <div id="sdCardsView">
     <p class="live-note" style="margin:2px 0 8px">One step at a time. Buzz does the work. You only answer when it says Your turn. Pick a hub: each hub keeps its own place, and everything saves as you go.</p>
     <p style="margin:0 0 6px"><label>Hub <select id="sdHubSel"></select></label> &nbsp;<span id="sdProgress" class="live-note"></span> &nbsp;<button id="sdSpecBtn" class="ghost" type="button">Full spec</button> &nbsp;<span id="sdSaveNote" class="live-note"></span></p>
     <div id="sdWrap"><p class="live-note">Loading…</p></div>
@@ -656,6 +675,7 @@
       <pre id="sdSpecText" style="background:#22201c; color:#f4f2ec; padding:14px; border-radius:10px; overflow-x:auto; font-size:13px; white-space:pre-wrap"></pre>
     </div>
     <p class="live-note" style="margin-top:14px">Your training process, plus peers and competitors, real examples, and a picture library. Keywords are already done. Every card does its step here; web searches queue for Buzz, and skills run in Claude Code in the design folder.</p>
+    </div>
   </div>
 
   <div id="todoTab" style="display:none">
@@ -8349,6 +8369,71 @@ async function verLink() {
   const next = prompt("This page's address (already copied). Edit it and press OK to open it:", cur);
   if (next && next.trim() && next.trim() !== cur) location.href = next.trim();
 }
+
+// --- Thumbnail Review (2026-12-11): separate Site Designer subview ---
+var SDTR_HUBS = [["guitar", "Creative Flow Guitar", "After-dark listening room — walnut #1a1512, amber #e0913f, cream; red used once only.", ["Backing tracks — session desk, tube amp", "Newsletter — records and turntable", "Original — hands on guitar"], ["https://cliffsmithguitarlessons.co.uk/free-music-resources/backing-tracks/", "https://www.guitarmaps.com/Original-Guitar-Backing-Tracks-Jam-Tracks-Download-MP3.html", "https://www.enterthejam.com/pages/the-bend", "https://www.riffculture.net/newsletter/"], "Caveat: generated test images — not Evan, and not his gear."], ["mountainwize", "Mountainwize", "Sparse alpine — slate and granite, rust rope as the signature. Regulation / control / reset.", ["Self-leadership — ridge", "Cairn and lake — flow", "Compass — founder"], ["https://miamimountaineer.vercel.app/", "https://orderofman.com/podcasts/archives-jocko-willink/", "http://stoicmindset.org/category/stoicism-in-high-stress-environments/stoic-discipline-self-mastery/"], ""], ["care-gap", "The Care Gap", "Policy brief — grey #eceef2, blue #23506e, red used once only. Paperwork, no faces.", ["Case folders", "Blue door and ramp", "Phone and notebook"], ["https://www.caregiveraction.org/helpdesk/", "https://caringacross.org/about/", "https://www.constructive.co/insight/nonprofit-healthcare-branding-national-alliance-caregiving/"], "Copy flag: the nonprofit side is not formed — nothing here should imply it is."], ["aquarium", "Sustainable Aquarium", "Dark teal, planted, amber light.", ["Walstad tank", "Fish close-up", "Soil and roots"], ["https://www.aquariumcoop.com/pages/getting-started-with-aquarium-plants", "https://aquariumscience.org/15-8-walstad-aquarium/", "https://fishtankadvisor.com/walstad-method/"], "Accuracy caveat on #3: the soil looks uncapped."], ["multifamily", "Multifamily Acquisitions", "Paper grey, steel blue, navy, orange.", ["Low-rise building", "Underwriting — laptop", "Map pins"], ["https://smartland.com/resources/5-step-deal-flow-process-for-off-market-multifamily-acquisitions/", "https://www.blvd-ventures.com/post/our-buying-processthe-blvd-distribution", "https://ctacquisitions.com/how-to-find-off-market-multifamily-properties-with-real-roi/"], "Note on #1: weak / dark — likely needs a redo."], ["medicare", "Medicare Services Consulting", "Cream, lavender, purple, sage. Flat illustration.", ["Kitchen-table questions", "Papers side by side", "Newsletter / video — armchair"], ["https://www.carecompasspa.com/trust-truman-october-2025", "https://www.medicarewithebonie.com/blog/helping-aging-parents-navigate-medicare-during-the-holidays.php", "https://www.ardellseniorbenefits.com/blog/"], "Caveat: nothing should imply a licensed advisor."], ["surf", "Surf Vacations", "Sea-mist, ocean, buoy orange. Tide-chart feel, not a brochure.", ["Liveaboard", "Camp cabins", "Gear flat lay"], ["https://mentawaiwaveborn.com/", "https://www.siboncharters.com/", "https://mojosurf.com/surf-camps/", "https://nomadsurfers.com/accommodation-type/surf-camps/?page=4"], "Decision on #2: it reads cool, not tropical — keep or redo?"]];
+var SDTR_KEY = "sdThumbReview20261211";
+function sdtrState(){ try{ var s=JSON.parse(localStorage.getItem(SDTR_KEY)||"{}"); return {hub:s.hub||{},img:s.img||{},notes:s.notes||{}}; }catch(e){ return {hub:{},img:{},notes:{}}; } }
+function sdtrSave(s){ try{ localStorage.setItem(SDTR_KEY,JSON.stringify(s)); }catch(e){} var n=document.getElementById("sdtrSaveNote"); if(n)n.textContent="saved on this device"; }
+function sdtrEsc(x){ return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function sdtrHost(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return u; } }
+function sdtrYN(kind,key,val){
+  return '<span class="sdtr-yn"><button type="button" class="ghost" data-sdtr-kind="'+kind+'" data-sdtr-key="'+sdtrEsc(key)+'" data-sdtr-val="yes" aria-pressed="'+(val==="yes")+'">Yes</button>'
+  +'<button type="button" class="ghost sdtr-no" data-sdtr-kind="'+kind+'" data-sdtr-key="'+sdtrEsc(key)+'" data-sdtr-val="no" aria-pressed="'+(val==="no")+'">No</button></span>';
+}
+function sdtrRender(){
+  var el=document.getElementById("sdtrBody"); if(!el) return;
+  var s=sdtrState(), h='<p class="live-note">Seven hubs, three test thumbnails each. Say Yes or No to the look and to each thumbnail, and leave a note. <span id="sdtrSaveNote">Answers save on this device only — nothing is posted or written to Notion.</span></p>';
+  h+='<p><button type="button" class="ghost" id="sdtrClearAll">Clear all answers</button></p>';
+  h+='<table class="sdtr-table"><thead><tr><th>Hub and look</th><th>Thumbnails</th><th>Inspiration / peers / competitors</th><th>Your call</th></tr></thead><tbody>';
+  SDTR_HUBS.forEach(function(hub){
+    h+='<tr><td><h3 style="margin:0 0 6px">'+sdtrEsc(hub[1])+'</h3><p style="margin:0">'+sdtrEsc(hub[2])+'</p>'+(hub[5]?'<p class="live-note">'+sdtrEsc(hub[5])+'</p>':'')+'</td><td><div class="sdtr-imgs">';
+    hub[3].forEach(function(cap,i){
+      var k=hub[0]+"-"+(i+1), src=window.SD_THUMB_LOCAL?("img/"+k+".jpg"):((window.SD_THUMB_IMG||{})[k]||"");
+      h+='<figure>'+(src?'<img loading="lazy" alt="'+sdtrEsc(hub[1]+" thumbnail "+(i+1)+": "+cap)+'" src="'+src+'">':'<p class="live-note">Image did not load.</p>')+'<figcaption><b>'+(i+1)+'.</b> '+sdtrEsc(cap)+'</figcaption>'+sdtrYN("img",k,s.img[k])+'</figure>';
+    });
+    h+='</div></td><td><ul class="sdtr-links">';
+    hub[4].forEach(function(u){ h+='<li><a href="'+sdtrEsc(u)+'" target="_blank" rel="noopener">'+sdtrEsc(sdtrHost(u))+'</a></li>'; });
+    h+='</ul></td><td><p style="margin:0 0 4px"><b>This look?</b></p>'+sdtrYN("hub",hub[0],s.hub[hub[0]])
+      +'<label style="display:block;margin:10px 0 4px;font-size:13px">Notes</label><textarea class="sdtr-note" rows="4" data-sdtr-note="'+hub[0]+'" placeholder="What to change">'+sdtrEsc(s.notes[hub[0]]||"")+'</textarea>'
+      +'<p><button type="button" class="ghost" data-sdtr-clear="'+hub[0]+'">Clear this hub</button></p></td></tr>';
+  });
+  el.innerHTML=h+'</tbody></table>';
+  el.querySelectorAll("[data-sdtr-kind]").forEach(function(b){ b.addEventListener("click",function(){
+    var st=sdtrState(), kind=b.getAttribute("data-sdtr-kind"), k=b.getAttribute("data-sdtr-key"), v=b.getAttribute("data-sdtr-val");
+    if(st[kind][k]===v) delete st[kind][k]; else st[kind][k]=v;
+    sdtrSave(st); var y=window.scrollY; sdtrRender(); window.scrollTo(0,y);
+  });});
+  el.querySelectorAll("[data-sdtr-note]").forEach(function(t){ t.addEventListener("input",function(){
+    var st=sdtrState(); st.notes[t.getAttribute("data-sdtr-note")]=t.value; sdtrSave(st);
+  });});
+  el.querySelectorAll("[data-sdtr-clear]").forEach(function(b){ b.addEventListener("click",function(){
+    var st=sdtrState(), k=b.getAttribute("data-sdtr-clear"); delete st.hub[k]; delete st.notes[k];
+    [1,2,3].forEach(function(i){ delete st.img[k+"-"+i]; }); sdtrSave(st); var y=window.scrollY; sdtrRender(); window.scrollTo(0,y);
+  });});
+  var ca=document.getElementById("sdtrClearAll");
+  if(ca) ca.addEventListener("click",function(){ if(confirm("Clear every Thumbnail Review answer on this device?")){ try{localStorage.removeItem(SDTR_KEY);}catch(e){} sdtrRender(); } });
+}
+function sdtrOpen(){
+  if(window.SD_THUMB_LOCAL||window.SD_THUMB_IMG){ sdtrRender(); return; }
+  var el=document.getElementById("sdtrBody"); if(el) el.innerHTML='<p class="live-note">Loading thumbnails…</p>';
+  var sc=document.createElement("script"); sc.src="thumbnail-review-images.js";
+  sc.onload=sdtrRender; sc.onerror=function(){ if(el) el.innerHTML='<p class="live-note">The thumbnail images did not load. Reload and try again.</p>'; };
+  document.head.appendChild(sc);
+}
+
+(function(){
+  var c=document.getElementById("sdViewCards"), t=document.getElementById("sdViewThumbs");
+  if(!c||!t) return;
+  function show(thumbs){
+    document.getElementById("sdCardsView").style.display=thumbs?"none":"";
+    document.getElementById("sdThumbReview").style.display=thumbs?"":"none";
+    c.classList.toggle("active",!thumbs); t.classList.toggle("active",thumbs);
+    if(thumbs) sdtrOpen();
+  }
+  c.addEventListener("click",function(){show(false);});
+  t.addEventListener("click",function(){show(true);});
+})();
 </script>
 </body>
 </html>
