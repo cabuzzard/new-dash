@@ -344,7 +344,8 @@
 .sdtr-links{margin:0;padding-left:18px;overflow-wrap:anywhere}
 .sdtr-links li{margin:0 0 7px}
 .sdtr-note{width:100%;box-sizing:border-box;background:#141a15;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;padding:8px;font-family:inherit}
-@media(max-width:760px){.sdtr-table,.sdtr-table tbody,.sdtr-table tr,.sdtr-table td{display:block;width:100%;box-sizing:border-box}.sdtr-table thead{display:none}.sdtr-table tr{margin:0 0 18px}.sdtr-imgs{grid-template-columns:1fr}}
+.sdrt-table{width:100%;border-collapse:collapse;margin:0 0 22px}.sdrt-table th,.sdrt-table td{border:1px solid #2a332d;padding:8px;vertical-align:top;text-align:left}.sdrt-table th{font-size:13px;color:#8a978d}.sdrt-table td:first-child{width:17%}.sdrt-src{font-size:11px;color:#8a978d;margin:3px 0 0}
+@media(max-width:760px){.sdrt-table,.sdrt-table tbody,.sdrt-table tr,.sdrt-table td{display:block;width:100%;box-sizing:border-box}.sdrt-table thead{display:none}.sdrt-table tr{margin:0 0 18px}.sdtr-table,.sdtr-table tbody,.sdtr-table tr,.sdtr-table td{display:block;width:100%;box-sizing:border-box}.sdtr-table thead{display:none}.sdtr-table tr{margin:0 0 18px}.sdtr-imgs{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -664,7 +665,8 @@
   </div>
 
   <div id="designerTab" style="display:none">
-    <p style="margin:0 0 12px"><button id="sdViewCards" class="page-tab active" type="button">Design cards</button> <button id="sdViewThumbs" class="page-tab" type="button">Thumbnail Review</button></p>
+    <p style="margin:0 0 12px"><button id="sdViewCards" class="page-tab active" type="button">Design cards</button> <button id="sdViewThumbs" class="page-tab" type="button">Thumbnail Review</button> <button id="sdViewRuns" class="page-tab" type="button">Runs table</button></p>
+    <div id="sdRunsTable" style="display:none"><h2 style="margin:0 0 6px">Runs</h2><div id="sdrtBody"></div></div>
     <div id="sdThumbReview" style="display:none"><h2 style="margin:0 0 6px">Thumbnail Review</h2><div id="sdtrBody"></div><div id="sdGov"></div></div>
     <div id="sdCardsView">
     <p class="live-note" style="margin:2px 0 8px">One step at a time. Buzz does the work. You only answer when it says Your turn. Pick a hub: each hub keeps its own place, and everything saves as you go.</p>
@@ -8535,17 +8537,89 @@ function sdtrOpen(){
   document.head.appendChild(sc);
 }
 
+// Runs table (Evan, Dec 11 2026): Run | Keywords | Audience | Product | Notes.
+// Live Notion. Keywords shown run > niche > topic, Audience niche > topic,
+// with the source named. Editing keywords/product/notes saves the run;
+// editing audience saves the niche (audience lives there, shared by its runs).
+var sdrtLoaded=false, sdrtRows={};
+function sdrtCell(key,val,src,rows){
+  return '<td><textarea class="sdtr-note" rows="'+rows+'" data-sdrt="'+key+'">'+sdtrEsc(val)+'</textarea>'+(src?'<p class="sdrt-src">'+sdtrEsc(src)+'</p>':'')+'</td>';
+}
+async function sdrtLoad(force){
+  if(sdrtLoaded&&!force)return; sdrtLoaded=true;
+  var el=document.getElementById("sdrtBody"); if(!el)return;
+  el.innerHTML='<p class="live-note">Loading runs…</p>';
+  try{
+    var a=await Promise.all([workerCall("getHubs",{}),workerCall("getRuns",{}),workerCall("getNiches",{}),workerCall("getTopics",{})]);
+    var hubs=a[0].hubs||[], runs=a[1].runs||[], niches={}, topics={};
+    (a[2].niches||[]).forEach(function(n){niches[n.id]=n;});
+    (a[3].topics||[]).forEach(function(t){topics[t.id]=t;});
+    sdrtRows={};
+    var h='<p class="live-note">'+runs.length+' runs, live from Notion. Blank means blank. Keywords: run, else niche, else topic. Audience lives on the niche, else topic. Edit a row and press Save — notes save to the run.</p><p><button type="button" class="ghost" id="sdrtReload">Reload</button></p>';
+    hubs.forEach(function(hub){
+      var mine=runs.filter(function(r){return (r.hub||[]).indexOf(hub.id)>=0;});
+      h+='<h3 style="margin:22px 0 6px">'+sdtrEsc(hub.name)+' <span class="live-note">'+mine.length+' runs</span></h3>';
+      if(!mine.length){h+='<p class="live-note">No runs.</p>';return;}
+      h+='<table class="sdrt-table"><thead><tr><th>Run</th><th>Keywords</th><th>Audience</th><th>Product</th><th>Notes</th></tr></thead><tbody>';
+      mine.forEach(function(r){
+        var n=niches[(r.niche||[])[0]], t=n?topics[(n.topic||[])[0]]:null;
+        var kw=r.keywords||(n&&n.keywords)||(t&&t.keywords)||"";
+        var kwSrc=r.keywords?"run":((n&&n.keywords)?"niche: "+n.name:((t&&t.keywords)?"topic: "+t.name:""));
+        var aud=(n&&n.audience)||(t&&t.audience)||"";
+        var audSrc=(n&&n.audience)?"niche: "+n.name:((t&&t.audience)?"topic: "+t.name:(n?"saves to niche: "+n.name:""));
+        sdrtRows[r.id]={nicheId:n?n.id:"",kw:kw,aud:aud,prod:r.product||"",notes:r.notes||""};
+        h+='<tr data-sdrt-run="'+r.id+'"><td><b>'+sdtrEsc(r.name)+'</b>'+(t?'<p class="sdrt-src">'+sdtrEsc(t.name)+'</p>':'')
+          +'<p><button type="button" style="font-weight:700" data-sdrt-save>Save</button></p><p class="sdrt-src" data-sdrt-note></p></td>'
+          +sdrtCell("kw",kw,kwSrc,4)+sdrtCell("aud",aud,audSrc,4)+sdrtCell("prod",r.product||"","",4)+sdrtCell("notes",r.notes||"","",4)+'</tr>';
+      });
+      h+='</tbody></table>';
+    });
+    var orphans=runs.filter(function(r){return !hubs.some(function(hub){return (r.hub||[]).indexOf(hub.id)>=0;});});
+    if(orphans.length)h+='<p class="live-note">'+orphans.length+' runs have no hub: '+sdtrEsc(orphans.map(function(r){return r.name;}).join(", "))+'</p>';
+    el.innerHTML=h;
+    document.getElementById("sdrtReload").addEventListener("click",function(){sdrtLoad(true);});
+    el.querySelectorAll("[data-sdrt-save]").forEach(function(b){b.addEventListener("click",async function(){
+      var tr=b.closest("tr"), id=tr.getAttribute("data-sdrt-run"), old=sdrtRows[id], note=tr.querySelector("[data-sdrt-note]"), v={};
+      tr.querySelectorAll("[data-sdrt]").forEach(function(t){v[t.getAttribute("data-sdrt")]=t.value;});
+      var fields={};
+      if(v.kw!==old.kw)fields.Keywords=v.kw;
+      if(v.prod!==old.prod)fields.Product=v.prod;
+      if(v.notes!==old.notes)fields.Notes=v.notes;
+      var audChanged=v.aud!==old.aud;
+      if(!Object.keys(fields).length&&!audChanged){note.textContent="No changes.";return;}
+      if(audChanged&&!old.nicheId){note.textContent="No niche — audience has nowhere to save.";return;}
+      b.disabled=true; note.textContent="Saving…";
+      try{
+        if(Object.keys(fields).length){
+          var d=await workerCall("updateCategory",{kind:"run",id:id,fields:fields},gatePin());
+          Object.keys(fields).forEach(function(f){if((d.saved||{})[f]!==fields[f])throw new Error(f+" did not read back");});
+        }
+        if(audChanged){
+          var d2=await workerCall("updateCategory",{kind:"niche",id:old.nicheId,fields:{Audience:v.aud}},gatePin());
+          if((d2.saved||{}).Audience!==v.aud)throw new Error("Audience did not read back");
+        }
+        sdrtRows[id]={nicheId:old.nicheId,kw:v.kw,aud:v.aud,prod:v.prod,notes:v.notes};
+        note.textContent="Saved to Notion and read back ✓";
+      }catch(e){note.textContent="Not saved: "+e.message;}
+      b.disabled=false;
+    });});
+  }catch(e){sdrtLoaded=false; el.innerHTML='<p>Runs did not load: '+sdtrEsc(e.message)+'</p>';}
+}
+
 (function(){
-  var c=document.getElementById("sdViewCards"), t=document.getElementById("sdViewThumbs");
+  var c=document.getElementById("sdViewCards"), t=document.getElementById("sdViewThumbs"), r=document.getElementById("sdViewRuns");
   if(!c||!t) return;
-  function show(thumbs){
-    document.getElementById("sdCardsView").style.display=thumbs?"none":"";
-    document.getElementById("sdThumbReview").style.display=thumbs?"":"none";
-    c.classList.toggle("active",!thumbs); t.classList.toggle("active",thumbs);
-    if(thumbs) sdtrOpen();
+  function show(view){
+    document.getElementById("sdCardsView").style.display=view==="cards"?"":"none";
+    document.getElementById("sdThumbReview").style.display=view==="thumbs"?"":"none";
+    document.getElementById("sdRunsTable").style.display=view==="runs"?"":"none";
+    c.classList.toggle("active",view==="cards"); t.classList.toggle("active",view==="thumbs"); if(r)r.classList.toggle("active",view==="runs");
+    if(view==="thumbs") sdtrOpen();
+    if(view==="runs") sdrtLoad();
   }
-  c.addEventListener("click",function(){show(false);});
-  t.addEventListener("click",function(){show(true);});
+  c.addEventListener("click",function(){show("cards");});
+  t.addEventListener("click",function(){show("thumbs");});
+  if(r) r.addEventListener("click",function(){show("runs");});
 })();
 </script>
 </body>
