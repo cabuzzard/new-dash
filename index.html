@@ -219,13 +219,17 @@
      regular / white for dev (no change) yellow for publish and green for
      published"). Same yellow/green as the Status tags; Development, Idea
      and anything else get no class, so the name keeps its regular color.
-     Checker headings containing Publish posts: the runs/posts count goes
-     yellow and a small "N publish" sits by the heading name, open or
-     collapsed, so Publish work is identifiable from any collapse level. */
+     Checker headings: any Publish beneath -> the runs/posts count goes
+     yellow; else any Published beneath -> green; else regular (yellow
+     wins). A small "N publish" / "N published" also sits by the heading
+     name, open or collapsed, so it is identifiable from any collapse
+     level — a run has no count column, so the badge is its only signal. */
   .st-name-publish, table.out td a.name-link.st-name-publish { color: #ecc94b; }
   .st-name-published, table.out td a.name-link.st-name-published { color: #48bb78; }
   .kw-count-publish { color: #ecc94b; font-weight: 600; }
   .kw-publish-count { color: #ecc94b; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .kw-count-published { color: #48bb78; font-weight: 600; }
+  .kw-published-count { color: #48bb78; font-size: 12px; font-weight: 600; white-space: nowrap; }
   /* Floating Notes button + raw notes panel. The button floats above the
      page (below the modals and the PIN gate); when the bulk-edit bar is
      showing, render() lifts it by the bar's height so it never covers the
@@ -6085,22 +6089,33 @@ function kwPostIds(posts) {
   (posts || []).forEach(function (pn) { if (pn && pn.id && !seen[pn.id]) { seen[pn.id] = 1; out.push(pn.id); } });
   return out;
 }
-// Publish posts under a heading, deduped by post id (a run can sit under
-// more than one topic, so a heading's list can repeat a post). The badge
-// shows open or collapsed; the count wrapper yellows the heading's own
+// Publish / Published posts under a heading, deduped by post id (a run
+// can sit under more than one topic, so a heading's list can repeat a
+// post). Evan's rule (Dec 11 2026): any Publish beneath -> yellow; else
+// any Published beneath -> green; else regular. Yellow wins. The badge
+// shows open or collapsed; the count wrapper colors the heading's own
 // runs/posts count, which only shows while collapsed.
-function kwPublishCount(posts) {
-  var seen = {}, n = 0;
+function kwHeadingStatus(posts) {
+  var seen = {}, st = { publish: 0, published: 0 };
   (posts || []).forEach(function (pn) {
-    if (pn && pn.id && !seen[pn.id]) { seen[pn.id] = 1; if (pn.status === "Publish") n++; }
+    if (pn && pn.id && !seen[pn.id]) {
+      seen[pn.id] = 1;
+      if (pn.status === "Publish") st.publish++;
+      else if (pn.status === "Published") st.published++;
+    }
   });
-  return n;
+  return st;
 }
-function kwPublishBadge(n) {
-  return n ? ' <span class="kw-publish-count" title="' + n + (n === 1 ? ' post' : ' posts') + ' at Publish under this heading">· ' + n + ' publish</span>' : '';
+function kwStatusBadge(st) {
+  if (st.publish) return ' <span class="kw-publish-count" title="' + st.publish + (st.publish === 1 ? ' post' : ' posts') + ' at Publish under this heading">· ' + st.publish + ' publish</span>';
+  if (st.published) return ' <span class="kw-published-count" title="' + st.published + (st.published === 1 ? ' post' : ' posts') + ' Published under this heading, none at Publish">· ' + st.published + ' published</span>';
+  return '';
 }
-function kwYellowIfPublish(html, n) {
-  return (n && html) ? '<span class="kw-count-publish">' + html + '</span>' : html;
+function kwColorHeadingCount(html, st) {
+  if (!html) return html;
+  if (st.publish) return '<span class="kw-count-publish">' + html + '</span>';
+  if (st.published) return '<span class="kw-count-published">' + html + '</span>';
+  return html;
 }
 function kwHeadingSelBox(posts, hubId) {
   var ids = kwPostIds(posts);
@@ -6343,8 +6358,8 @@ function kwHubRowsHtml() {
     var rOpen = !!kwOpenRuns[rn.id];
     var rec = runRecById[rn.id] || runRows[rn.id] || {};
     var cta = kwRunCtaText(rec, posts.length);
-    var runPub = kwPublishCount(posts); // a run has no count column, so the badge is its yellow signal
-    var h = '<tr data-kwhead="run" data-kwheadkey="' + esc(rn.id) + '"' + H + '><td style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in any hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span>' + kwPublishBadge(runPub)
+    var runSt = kwHeadingStatus(posts); // a run has no count column, so the badge is its only signal
+    var h = '<tr data-kwhead="run" data-kwheadkey="' + esc(rn.id) + '"' + H + '><td style="padding:1px 10px 1px ' + pad + 'px">' + kwHeadingSelBox(posts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragrun="' + rn.id + '" data-kwdragname="' + esc(rn.name) + '"' + H + ' title="Drag this run onto a topic in any hub">⠿</span><span data-kwrun="' + rn.id + '"' + H + ' style="cursor:pointer">' + (rOpen ? '▾' : '▸') + '</span> <span data-kweditrun="' + rn.id + '"' + H + ' title="Edit this run" style="cursor:pointer; text-decoration:underline dotted">' + esc(rn.name) + '</span>' + kwStatusBadge(runSt)
       + (!rOpen && cta ? ' <span title="' + esc(String(rec.offer || "").trim() || rec.ctaLink || "") + '" style="color:#7fc98f; border:1px solid #2a3a2e; border-radius:8px; padding:0 6px; font-size:12px; white-space:nowrap">' + esc(cta) + '</span>' : '')
       + '<button type="button" class="ghost kw-plus" data-kwaddpost="' + esc(rn.id) + '" data-kwptopic="' + esc(ctx.topic || "") + '" data-kwpcluster="' + esc(ctx.cluster === undefined ? c : ctx.cluster) + '" data-kwpunplaced="' + (ctx.unplaced ? "1" : "") + '"' + H + ' title="Add a post to ' + esc(rn.name) + '">+</button></td>'
       + '<td></td><td></td>'
@@ -6371,12 +6386,12 @@ function kwHubRowsHtml() {
         return a.toLowerCase().localeCompare(b.toLowerCase()) * typeDir || a.localeCompare(b);
       });
       typeLabels.forEach(function (t) {
-        var group = byType[t], key = kwRunTypeKey(rn.id, t), tOpen = !!kwOpenRunTypes[key], typePub = kwPublishCount(group);
+        var group = byType[t], key = kwRunTypeKey(rn.id, t), tOpen = !!kwOpenRunTypes[key], typeSt = kwHeadingStatus(group);
         h += '<tr data-kwhead="runtype" data-kwheadkey="' + esc(key) + '"' + H + ' style="background:#1e2520"><td style="padding:2px 10px 2px ' + (pad + 20) + 'px">' + kwHeadingSelBox(group, hubId)
           + '<span data-kwruntype="' + esc(key) + '"' + H + ' style="cursor:pointer">' + (tOpen ? '▾' : '▸') + '</span> '
           + (t ? '<strong style="color:#cfe3d2">' + esc(t) + '</strong>' : '<strong style="color:#8a978d">No type</strong>')
-          + kwPublishBadge(typePub)
-          + (!tOpen ? ' <span style="color:#8a978d; font-size:12px">' + kwYellowIfPublish(group.length + (group.length === 1 ? ' post' : ' posts'), typePub) + '</span>' : '')
+          + kwStatusBadge(typeSt)
+          + (!tOpen ? ' <span style="color:#8a978d; font-size:12px">' + kwColorHeadingCount(group.length + (group.length === 1 ? ' post' : ' posts'), typeSt) + '</span>' : '')
           + '</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
         if (tOpen) group.forEach(function (pn) { h += postHtml(pn, pad + 40); });
       });
@@ -6417,17 +6432,17 @@ function kwHubRowsHtml() {
     var posts = nichePostList(g);
     var open = !!kwOpenNiches[g.key]; // niches default collapsed, like every other level
     var tot = g.runs.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
-    var nichePub = kwPublishCount(posts);
+    var nicheSt = kwHeadingStatus(posts);
     var h = '<tr data-kwhead="niche" data-kwheadkey="' + esc(g.key) + '"' + H + '><td style="padding:2px 10px 2px 48px">' + kwHeadingSelBox(posts, hubId)
       + (g.id ? '<span class="kw-drag" draggable="true" data-kwdragniche="' + esc(g.id) + '" data-kwdragname="' + esc(g.name) + '" data-kwdragtopicname="' + esc(t) + '"' + H + ' title="Drag this niche onto a topic in any hub">⠿</span>' : '')
       + '<span data-kwnichehead="' + esc(g.key) + '"' + H + ' style="cursor:pointer">' + (open ? '▾' : '▸') + '</span> '
       + (g.id ? '<span data-kweditniche="' + esc(g.id) + '"' + H + ' title="Edit this niche" style="cursor:pointer; text-decoration:underline dotted"><strong>' + esc(g.name) + '</strong></span>'
               : '<strong style="color:#8a978d">No niche</strong>')
-      + kwPublishBadge(nichePub)
+      + kwStatusBadge(nicheSt)
       + (g.id ? '<button type="button" class="ghost kw-plus" data-kwaddrun="' + esc(g.id) + '" data-kwptopic="' + esc(t) + '" data-kwpcluster="' + esc(c) + '"' + H + ' title="Add a run to ' + esc(g.name) + '">+</button>' : '')
       + '</td><td></td><td></td>'
       + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwSearches(tot)) + '</td>'
-      + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwYellowIfPublish(kwNum(g.runs.length), nichePub)) + '</td>'
+      + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwColorHeadingCount(kwNum(g.runs.length), nicheSt)) + '</td>'
       + '<td></td><td></td></tr>';
     if (open) sortedRuns(g.runs, c).forEach(function (rn) { h += runHtml(rn, c, 78, { topic: t, cluster: c }); });
     return h;
@@ -6439,10 +6454,10 @@ function kwHubRowsHtml() {
   var parts = [];
   if (kwClusterNamesList.length) parts.push(kwClusterNamesList.length + (kwClusterNamesList.length === 1 ? ' cluster' : ' clusters'));
   if ((kwHubTopicNames || []).length) parts.push(kwHubTopicNames.length + (kwHubTopicNames.length === 1 ? ' topic' : ' topics'));
-  var hubPub = kwPublishCount(allPosts);
-  var html = '<tr data-kwhead="hub" data-kwheadkey="' + esc(hubId) + '"' + H + ' style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + kwPublishBadge(hubPub) + (!hubOpen && parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td class="kw-level-cell" title="Level 1 hub"><span class="kw-level-dot kw-level-l1 kw-level-evan" data-kwleveldot="hub"></span></td><td></td>'
+  var hubSt = kwHeadingStatus(allPosts);
+  var html = '<tr data-kwhead="hub" data-kwheadkey="' + esc(hubId) + '"' + H + ' style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + kwStatusBadge(hubSt) + (!hubOpen && parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td class="kw-level-cell" title="Level 1 hub"><span class="kw-level-dot kw-level-l1 kw-level-evan" data-kwleveldot="hub"></span></td><td></td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : kwSearches(kwRows.reduce(function (x, r) { return x + pv(r.volume); }, 0))) + '</td>'
-    + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : kwYellowIfPublish('<strong>' + kwNum(kwHubTotals.runs) + '</strong>', hubPub)) + '</td>'
+    + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : kwColorHeadingCount('<strong>' + kwNum(kwHubTotals.runs) + '</strong>', hubSt)) + '</td>'
     + '<td></td><td></td></tr>';
   if (!hubOpen) return html;
   sections.forEach(function (c) {
@@ -6458,18 +6473,18 @@ function kwHubRowsHtml() {
     // is rendered, not only inside an open cluster: clusters start
     // collapsed, so filtering topics alone looked like nothing happened.
     if (kwHideEmpty && !list.some(function (e) { return (kwRunList[e.t] || []).length > 0; })) return;
-    var cPosts = clusterPostList(list), cPub = kwPublishCount(cPosts);
-    html += '<tr data-kwhead="cluster" data-kwheadkey="' + esc(c) + '"' + H + ' style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(cPosts, hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + kwPublishBadge(cPub) + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Edit this cluster — rename and level" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td>' + kwLevelCell("cluster", cRec.id || "", c, cRec.strategy || "", hubId) + '<td></td><td data-kwmcluster="' + esc(c) + '"' + H + ' title="Keywords — click to see the list and run or re-run a seed" style="text-align:right; padding:5px 10px 5px 0; cursor:pointer">' + (cOpen ? '' : '<span style="text-decoration:underline dotted">' + (kwSearches(ctot) || '—') + '</span>') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : kwYellowIfPublish(kwNum(cruns), cPub)) + '</td><td></td><td></td></tr>';
+    var cPosts = clusterPostList(list), cSt = kwHeadingStatus(cPosts);
+    html += '<tr data-kwhead="cluster" data-kwheadkey="' + esc(c) + '"' + H + ' style="background:#232a25"><td data-kwchead="' + esc(c) + '"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(cPosts, hubId) + '<strong>' + (cOpen ? '▾' : '▸') + ' ' + esc(c || 'No cluster') + '</strong>' + kwStatusBadge(cSt) + (c ? ' <span data-kwcedit="' + esc(c) + '"' + H + ' title="Edit this cluster — rename and level" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwcdel="' + esc(c) + '"' + H + ' title="Remove this cluster" style="cursor:pointer; color:#8a978d">✕</span>' : '') + '</td>' + kwLevelCell("cluster", cRec.id || "", c, cRec.strategy || "", hubId) + '<td></td><td data-kwmcluster="' + esc(c) + '"' + H + ' title="Keywords — click to see the list and run or re-run a seed" style="text-align:right; padding:5px 10px 5px 0; cursor:pointer">' + (cOpen ? '' : '<span style="text-decoration:underline dotted">' + (kwSearches(ctot) || '—') + '</span>') + '</td><td style="text-align:right; padding:5px 10px 5px 0">' + (cOpen ? '' : kwColorHeadingCount(kwNum(cruns), cSt)) + '</td><td></td><td></td></tr>';
     if (!cOpen) return;
     var visibleList = kwHideEmpty ? list.filter(function (e) { return (kwRunList[e.t] || []).length > 0; }) : list;
     visibleList.forEach(function (e) {
       var open = !!kwOpenTopics[e.t];
       var tRec = kwNewPostTopicsDb().filter(function (x) { return x.name === e.t && (x.hub || []).indexOf(hubId) >= 0; })[0] || {};
-      var tPosts = topicPostList(e.t), tPub = kwPublishCount(tPosts);
-      html += '<tr data-kwhead="topic" data-kwheadkey="' + esc(e.t) + '"' + H + '><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(tPosts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragtopic="' + esc(e.t) + '"' + H + ' title="Drag this topic onto a cluster in this hub">⠿</span><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span>' + kwPublishBadge(tPub) + ' <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Edit this topic — rename, cluster and level" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span>' + '</td>'
+      var tPosts = topicPostList(e.t), tSt = kwHeadingStatus(tPosts);
+      html += '<tr data-kwhead="topic" data-kwheadkey="' + esc(e.t) + '"' + H + '><td style="padding:2px 10px 2px 32px">' + kwHeadingSelBox(tPosts, hubId) + '<span class="kw-drag" draggable="true" data-kwdragtopic="' + esc(e.t) + '"' + H + ' title="Drag this topic onto a cluster in this hub">⠿</span><span data-kwtopic="' + esc(e.t) + '"' + H + ' style="cursor:pointer"><strong>' + (open ? '▾' : '▸') + ' ' + esc(e.t) + '</strong></span>' + kwStatusBadge(tSt) + ' <span data-kwtren="' + esc(e.t) + '"' + H + ' title="Edit this topic — rename, cluster and level" style="cursor:pointer; color:#8a978d">✎</span> <span data-kwtrem="' + esc(e.t) + '"' + H + ' title="Remove this topic" style="cursor:pointer; color:#8a978d">✕</span>' + '</td>'
         + kwLevelCell("topic", tRec.id || "", e.t, tRec.strategy || "", hubId) + '<td></td>'
         + '<td data-kwmtopic="' + esc(e.t) + '"' + H + ' title="Keywords — click to see the list and run or re-run a seed" style="text-align:right; padding:2px 10px 2px 0; cursor:pointer">' + (open ? '' : '<span style="text-decoration:underline dotted">' + (kwSearches(e.tot) || '—') + '</span>') + '</td>'
-        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwYellowIfPublish(kwNum(kwRunCounts[e.t] || 0), tPub)) + '</td>'
+        + '<td style="text-align:right; padding:2px 10px 2px 0">' + (open ? '' : kwColorHeadingCount(kwNum(kwRunCounts[e.t] || 0), tSt)) + '</td>'
         + '<td></td><td></td></tr>';
       if (open) {
         var groups = topicNicheGroups(e.t);
@@ -6483,10 +6498,10 @@ function kwHubRowsHtml() {
     kwUnplacedRuns.forEach(function (rn) { uPosts = uPosts.concat(kwRunPosts[rn.id] || []); });
     uPosts = uPosts.concat(kwNoRunPosts || []);
     var uTot = kwUnplacedRuns.reduce(function (x, rn) { return x + runSearches(rn.id); }, 0);
-    var uPub = kwPublishCount(uPosts);
-    html += '<tr data-kwhead="unplaced" data-kwheadkey=""' + H + ' style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(uPosts, hubId) + '<strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong>' + kwPublishBadge(uPub) + '</td><td></td><td></td>'
+    var uSt = kwHeadingStatus(uPosts);
+    html += '<tr data-kwhead="unplaced" data-kwheadkey=""' + H + ' style="background:#232a25"><td data-kwunplaced="1"' + H + ' style="padding:5px 10px 5px 16px; cursor:pointer">' + kwHeadingSelBox(uPosts, hubId) + '<strong>' + (kwOpenUnplaced ? '▾' : '▸') + ' Unplaced</strong>' + kwStatusBadge(uSt) + '</td><td></td><td></td>'
       + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwSearches(uTot)) + '</td>'
-      + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwYellowIfPublish(kwNum(kwUnplacedRuns.length), uPub)) + '</td>'
+      + '<td style="text-align:right; padding:5px 10px 5px 0">' + (kwOpenUnplaced ? '' : kwColorHeadingCount(kwNum(kwUnplacedRuns.length), uSt)) + '</td>'
       + '<td></td><td></td></tr>';
     if (kwOpenUnplaced) {
       sortedRuns(kwUnplacedRuns, "Unplaced").forEach(function (rn) { html += runHtml(rn, "Unplaced", 46, { unplaced: true, cluster: "" }); });
