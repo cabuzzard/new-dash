@@ -95,6 +95,7 @@
   .kw-level-not { background: #5a655c; border: 1px solid #5a655c; width: 7px; height: 7px; }
   .kw-level-none { background: transparent; border: 1px solid #3a443c; }
   .kw-level-cell:hover .kw-level-none { border-color: #8a978d; }
+  .kw-level-num { color: #8a978d; font-size: 11px; margin-left: 4px; vertical-align: middle; }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -566,7 +567,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The old structure: hubs hold clusters, clusters hold topics, topics hold niches, niches hold runs, runs hold posts. The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click the Searches/mo field (the value, or a — where there is none yet) to see the keywords in a popup, where you can also run or re-run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner. <strong>Level:</strong> a green dot is your pick (strategy cluster, or level 2 topic), an amber dashed ring is only Buzz's Dec 10 suggestion — not approved, not saved — a small grey dot is Not strategy, and a faint ring is no level set yet. Click the dot (or the ✎) to open the editor, where the pick, unpick and suggestion controls live. SEO/AEO content will be planned later in its own editor; this table just has runs.</p>
+    <p class="live-note" style="margin:0 0 6px">The levels: hub is level 1, cluster is level 2, topic is level 3, and niches sit within a topic (niches hold runs, runs hold posts). The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click the Searches/mo field (the value, or a — where there is none yet) to see the keywords in a popup, where you can also run or re-run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner. <strong>Level:</strong> the number is the level (hub 1, cluster 2, topic 3); a green dot is your pick (a strategy level 2 cluster, or a picked level 3 topic), an amber dashed ring on a cluster is only Buzz's Dec 10 level 2 suggestion — not approved, not saved — a small grey dot is not picked, and a faint ring is no pick yet. Click the dot (or the ✎) to open the editor, where the pick, unpick and suggestion controls live. SEO/AEO content will be planned later in its own editor; this table just has runs.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -6055,39 +6056,43 @@ function kwSyncSelChecks(wrap) {
 // Strategy picks (Evan, Dec 11 2026: "add seo content and aeo content and
 // set clusters as 'strategy' capability" — built on this table, not Site
 // Designer; the SEO/AEO shape is held for Evan's ruling, so this is the
-// strategy half only). A cluster can be set/unset as strategy, and a topic
-// picked/unpicked as a level 2; Evan's click is the ONLY write (PIN-gated
+// strategy half only). Levels (Evan, Dec 11 2026): hub is level 1, cluster
+// is level 2, topic is level 3, niche within topic. So a strategy pick is a
+// level 2 CLUSTER, and a topic pick is a picked level 3 topic; Evan's click
+// is the ONLY write (PIN-gated
 // setStrategy, additive Strategy select on the Clusters / Topics database,
 // read back by the worker). Buzz's Dec 10 picks below are labels in this
 // page only, never seeded into Notion: he picked a main group + 3 level-2
 // groups per hub (hub-strategy-2026-12-10), Evan never approved them, and
-// several level 2s share one cluster or topic — so a row can honestly read
-// "Buzz picks #1, #3". Matched by exact hub + cluster/topic name (all 36
+// level 2 is the cluster — so the suggestions map to CLUSTERS only, never to
+// level 3 topics, and several share one cluster, so a cluster can honestly
+// read "Buzz picks #1, #3". Matched by exact hub + cluster name (all 36
 // matched the live databases Dec 11); a renamed row simply loses the label,
 // never gains a guessed one. A saved "Not strategy" hides the Buzz label,
-// so rejecting a suggestion sticks. [level-2 number, cluster, topic]
+// so rejecting a suggestion sticks. [level-2 number, cluster, Dec 10 topic (provenance only)]
 var KW_BUZZ_PICKS = {"AI Implementation": [[1, "Small business", "Small Business Marketing"], [2, "Business Process Automation", "Fractional AI Operations & Content Automation"], [3, "Small business", "Small Business Marketing"]], "Build Watcher": [[1, "Owner’s Representative Consulting", "Contractor Problems & Project Reviews"], [2, "Pre-Construction Planning", "Pre-Construction Planning & Advisory"], [3, "Homebuilding Project Management", "Residential Construction Project Management"]], "Construction Project Management": [[1, "Construction Project Management Companies", "Fractional Construction Project Management Services"], [2, "Construction Management Software", "Construction AI Automation & Software Implementation"], [3, "Construction Inspection", "Construction Inspection"]], "Creative Flow Guitar": [[1, "Guitar Backing Tracks & Downloads", "Guitar Backing Tracks & Jam Sessions"], [2, "Music T-Shirts", "Original Guitar Music & Sessions"], [3, "Guitar Backing Tracks & Downloads", "Guitar Practice and Home Recording Gear"]], "Home Services": [[1, "Rental Property Caretaking", "Handyman & Small Repairs"], [2, "Vacation Home Caretaking", "Private Property & Estate Caretaking"], [3, "Rental Property Caretaking", "Rental Property Operations & Oversight"]], "Medicare Services Consulting": [[1, "Medicare Clarity Consulting", "Medicare Guidance & Plan Clarity"], [2, "Medicare Clarity Consulting", "Medicare Guidance & Plan Clarity"], [3, "Medicare Plan Review", "Medicare Plan Review & Guidance"]], "Mountainwize": [[1, "Mindset & Self-Leadership Coaching", "Self-Leadership, Discipline & Personal Direction"], [2, "Business Coaching", "Business Direction, Positioning & Strategic Decisions"], [3, "Internal Energy", "Flow State Peak Performance"]], "Multifamily Acquisitions": [[1, "Multifamily Acquisition Analysis", "Multifamily Underwriting & Acquisition Analysis"], [2, "Multifamily Investment Opportunities", "Multifamily Investment Opportunities & Off-Market Deals"], [3, "Multifamily Acquisition Analysis", "Multifamily Investing Tools and Software"]], "Sunflower Acres": [[1, "Garden Products & Crafts", "Garden Plants, Flowers & Botanical Gifts"], [2, "Garden Products & Crafts", "Garden Plants, Flowers & Botanical Gifts"], [3, "Garden Products & Crafts", "Garden Products"]], "Surf Vacations": [[1, "Surf Charters & Liveaboards", "Surf Charter & Liveaboard Packages"], [2, "Surf Camps", "Surf Camp Packages"], [3, "Surf Stories", "Surf Gear"]], "Sustainable Aquarium": [[1, "Self-Sustaining Aquarium", "Natural Aquariums for the Home"], [2, "Self-Sustaining Aquarium", "Natural Aquariums for the Home"], [3, "Aquarium Art and Education", "Fish Pictures, Aquarium Art and Educational Materials"]], "The Care Gap": [[1, "Caregiver Support", "Caregiver Case Management & Coordination"], [2, "Caregiver Housing", "Caregiver Housing Assistance & Stability"], [3, "Caregiver Support", "Caregiver Support & Community Resources"]]};
 function kwBuzzPickNumbers(hubId, kind, name) {
   var list = KW_BUZZ_PICKS[hubNames[hubId] || ""] || [], out = [];
-  list.forEach(function (x) { if ((kind === "cluster" ? x[1] : x[2]) === name) out.push(x[0]); });
+  if (kind !== "cluster") return out; // level 2 is the cluster; level 3 topics get no Buzz suggestion
+  list.forEach(function (x) { if (x[1] === name) out.push(x[0]); });
   return out;
 }
 function kwStrategyHtml(kind, id, name, value, hubId) {
   if (!name || (kind === "topic" && !id)) return ""; // checker-only topics have no database row to save on
   var buzz = kwBuzzPickNumbers(hubId, kind, name);
-  var pickLabel = kind === "cluster" ? "Make strategy" : "Pick level 2";
+  var pickLabel = kind === "cluster" ? "Make strategy" : "Pick this level 3 topic";
   function btn(v, label, title) {
     return '<button type="button" class="ghost kw-strat" data-kwstrategy="' + kind + '" data-kwstratid="' + esc(id || "") + '" data-kwstratname="' + esc(name) + '" data-kwstratvalue="' + esc(v) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(title) + '">' + label + '</button>';
   }
   if (value === "Evan pick") {
-    return '<span class="kw-strat-badge kw-strat-evan" title="Your pick, saved in the database">\u2605 ' + (kind === "cluster" ? "Strategy" : "Level 2") + '</span>'
-      + btn("Not strategy", "Unpick", "Remove your " + (kind === "cluster" ? "strategy" : "level 2") + " pick — saved to the database");
+    return '<span class="kw-strat-badge kw-strat-evan" title="Your pick, saved in the database">\u2605 ' + (kind === "cluster" ? "Strategy \u00b7 level 2" : "Level 3 pick") + '</span>'
+      + btn("Not strategy", "Unpick", "Remove your " + (kind === "cluster" ? "strategy level 2 cluster" : "level 3 topic") + " pick — saved to the database");
   }
   var h = "";
   if (!value && buzz.length) {
-    h += '<span class="kw-strat-badge kw-strat-buzz" title="Buzz\u2019s Dec 10 level-2 suggestion' + (buzz.length > 1 ? "s — more than one of the 3 level 2s sits here" : "") + '. Not approved and not saved: pick it or reject it.">Buzz pick' + (buzz.length > 1 ? "s" : "") + " " + buzz.map(function (n) { return "#" + n; }).join(", ") + ' \u00b7 Dec 10</span>';
+    h += '<span class="kw-strat-badge kw-strat-buzz" title="Buzz\u2019s Dec 10 level 2 cluster suggestion' + (buzz.length > 1 ? "s — more than one of the 3 level 2 groups sits in this cluster" : "") + '. Not approved and not saved: pick it or reject it.">Buzz pick' + (buzz.length > 1 ? "s" : "") + " " + buzz.map(function (n) { return "#" + n; }).join(", ") + ' \u00b7 Dec 10</span>';
   }
-  h += btn("Evan pick", pickLabel, "Save this " + kind + " as your " + (kind === "cluster" ? "strategy cluster" : "level 2") + " — database write");
+  h += btn("Evan pick", pickLabel, "Save this " + kind + " as your " + (kind === "cluster" ? "strategy level 2 cluster" : "picked level 3 topic") + " — database write");
   if (!value && buzz.length) h += btn("Not strategy", "Not strategy", "Reject Buzz\u2019s suggestion — saved, so the label does not come back");
   return h;
 }
@@ -6116,12 +6121,13 @@ async function kwSetStrategy(kind, id, name, value, hubId, button) {
   }
 }
 // Level column (Evan, Dec 11 2026 cleanup): one clean dot per cluster/topic
-// heading, no controls in the row. Green solid = Evan's pick (strategy
-// cluster / level 2 topic, saved); amber dashed ring = Buzz's Dec 10
-// suggestion only (the # ranks show in the editor, not here); small grey =
-// Not strategy (saved rejection); faint ring = no level set. The whole cell
-// opens the heading edit modal. Checker-only topics have no database row,
-// so no dot; their editor says so.
+// heading, no controls in the row. The number is the level itself (cluster
+// 2, topic 3; hubs show 1). Green solid = Evan's pick (strategy level 2
+// cluster / picked level 3 topic, saved); amber dashed ring = Buzz's Dec 10
+// level 2 cluster suggestion only (clusters only; the # ranks show in the
+// editor, not here); small grey = not picked (saved); faint ring = no pick
+// yet. The whole cell opens the heading edit modal. Checker-only topics
+// have no database row, so a muted 3 and no dot; their editor says so.
 function kwLevelState(kind, name, value, hubId) {
   if (value === "Evan pick") return "evan";
   if (value === "Not strategy") return "not";
@@ -6129,12 +6135,14 @@ function kwLevelState(kind, name, value, hubId) {
   return "none";
 }
 function kwLevelCell(kind, id, name, value, hubId) {
-  if (!name || (kind === "topic" && !id)) return '<td></td>';
+  if (!name) return '<td></td>';
+  var num = kind === "cluster" ? 2 : 3;
+  if (kind === "topic" && !id) return '<td class="kw-level-cell" title="Level 3 topic — checker only, no database row to save a pick on"><span class="kw-level-num">3</span></td>';
   var st = kwLevelState(kind, name, value, hubId);
-  var what = st === "evan" ? (kind === "cluster" ? "Strategy cluster — your pick" : "Level 2 — your pick")
-    : st === "buzz" ? "Buzz\u2019s Dec 10 suggestion — not approved, not saved"
-    : st === "not" ? "Not strategy" : "No level set";
-  return '<td class="kw-level-cell" data-kwlevel="' + kind + '" data-kwlevelname="' + esc(name) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(what + ". Click to open the level editor.") + '"><span class="kw-level-dot kw-level-' + st + '" data-kwleveldot="' + st + '"></span></td>';
+  var what = (kind === "cluster" ? "Level 2 cluster" : "Level 3 topic") + " — " + (st === "evan" ? (kind === "cluster" ? "strategy, your pick" : "your pick")
+    : st === "buzz" ? "Buzz\u2019s Dec 10 level 2 suggestion, not approved, not saved"
+    : st === "not" ? "not picked" : "no pick yet");
+  return '<td class="kw-level-cell" data-kwlevel="' + kind + '" data-kwlevelname="' + esc(name) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(what + ". Click to open the level editor.") + '"><span class="kw-level-dot kw-level-' + st + '" data-kwleveldot="' + st + '"></span><span class="kw-level-num">' + num + '</span></td>';
 }
 function kwLevelRec(kind, name, hubId) {
   if (kind === "cluster") return kwClusterRows.filter(function (r) { return r.name === name; })[0] || {};
@@ -6151,16 +6159,16 @@ function kwFillLevelSection(elId, kind, name, hubId) {
   var rec = kwLevelRec(kind, name, hubId), value = rec.strategy || "";
   var head = '<div style="margin-top:12px; border-top:1px solid #2a332d; padding-top:10px"><b>Level</b> ';
   if (kind === "topic" && !rec.id) {
-    box.innerHTML = head + '<span class="live-note" style="margin:0">This topic is only in the checker — it has no database row yet, so there is nowhere to save a level.</span></div>';
+    box.innerHTML = head + '<span class="live-note" style="margin:0">This topic is only in the checker — it has no database row yet, so there is nowhere to save a level 3 pick.</span></div>';
     return;
   }
   var st = kwLevelState(kind, name, value, hubId);
-  var state = st === "evan" ? (kind === "cluster" ? "Strategy cluster, saved." : "Level 2, saved.")
-    : st === "buzz" ? "No level saved. The dashed pick below is Buzz\u2019s Dec 10 suggestion only — not approved."
-    : st === "not" ? "Not strategy, saved." : "No level set yet.";
+  var state = (kind === "cluster" ? "Cluster is level 2. " : "Topic is level 3, niches within it. ") + (st === "evan" ? (kind === "cluster" ? "Strategy cluster, saved." : "Picked, saved.")
+    : st === "buzz" ? "No pick saved. The dashed pick below is Buzz\u2019s Dec 10 level 2 cluster suggestion only — not approved."
+    : st === "not" ? "Not picked, saved." : "No pick yet.");
   box.innerHTML = head + '<span class="live-note" style="margin:0">' + esc(state) + '</span>'
     + '<p style="margin:8px 0 0">' + kwStrategyHtml(kind, rec.id || "", name, value, hubId) + '</p>'
-    + '<p class="live-note" style="margin:8px 0 0">Dot in the table: green = your pick, amber dashed = Buzz suggestion, grey = Not strategy, faint ring = no level set.</p></div>';
+    + '<p class="live-note" style="margin:8px 0 0">Hub 1, cluster 2, topic 3, niche within topic. Dot in the table: green = your pick, amber dashed = Buzz level 2 cluster suggestion, grey = not picked, faint ring = no pick yet.</p></div>';
   box.querySelectorAll('[data-kwstrategy]').forEach(function (b) {
     b.addEventListener('click', async function (ev) {
       ev.stopPropagation();
@@ -6329,7 +6337,7 @@ function kwHubRowsHtml() {
   var parts = [];
   if (kwClusterNamesList.length) parts.push(kwClusterNamesList.length + (kwClusterNamesList.length === 1 ? ' cluster' : ' clusters'));
   if ((kwHubTopicNames || []).length) parts.push(kwHubTopicNames.length + (kwHubTopicNames.length === 1 ? ' topic' : ' topics'));
-  var html = '<tr data-kwhead="hub" data-kwheadkey="' + esc(hubId) + '"' + H + ' style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + (!hubOpen && parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td></td><td></td>'
+  var html = '<tr data-kwhead="hub" data-kwheadkey="' + esc(hubId) + '"' + H + ' style="background:#2b362d"><td data-kwhubhead="' + esc(hubId) + '"' + H + ' style="padding:7px 10px 7px 0; cursor:pointer; font-size:14px">' + kwHeadingSelBox(allPosts, hubId) + '<strong>' + (hubOpen ? '▾' : '▸') + ' ' + esc(hubNames[hubId] || hubId) + '</strong>' + (!hubOpen && parts.length ? ' <span style="color:#8a978d; font-size:12px">' + esc(parts.join(' · ')) + '</span>' : '') + '</td><td class="kw-level-cell" title="Level 1 hub"><span class="kw-level-num">1</span></td><td></td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : kwSearches(kwRows.reduce(function (x, r) { return x + pv(r.volume); }, 0))) + '</td>'
     + '<td style="text-align:right; padding:7px 10px 7px 0">' + (hubOpen ? '' : '<strong>' + kwNum(kwHubTotals.runs) + '</strong>') + '</td>'
     + '<td></td><td></td></tr>';
@@ -6436,7 +6444,7 @@ function kwRender() {
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th style="text-align:center; padding:2px 6px 4px" title="Green = your pick (strategy cluster / level 2 topic). Amber dashed = Buzz Dec 10 suggestion, not approved. Grey = Not strategy. Faint ring = no level set. Click a dot for the level editor.">Level</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th style="text-align:center; padding:2px 6px 4px" title="Hub 1, cluster 2, topic 3, niche within topic. Green = your pick (strategy level 2 cluster / picked level 3 topic). Amber dashed = Buzz Dec 10 level 2 cluster suggestion, not approved. Grey = not picked. Faint ring = no pick yet. Click a dot for the level editor.">Level</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
   kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
@@ -7223,19 +7231,19 @@ function sdStrategyText() {
   var rows = sdStrategyRows();
   if (!rows) return "";
   if (!rows.length) return "CHOSEN STRATEGY (set on the Keyword Checker table, upstream): none chosen yet for this hub. Buzz's Dec 10 suggestions are not approved and must not be treated as chosen.";
-  return "CHOSEN STRATEGY (set on the Keyword Checker table, upstream — design, research and writing read this; minimum per strategy cluster: 1 SEO page, 5 AEO answers, 1 product run):\n" + rows.map(function (r) {
-    return "- Strategy cluster: " + r.cluster.name + " · topics: " + r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (level 2)" : ""); }).join(", ")
+  return "CHOSEN STRATEGY (set on the Keyword Checker table, upstream — design, research and writing read this; levels: hub 1, cluster 2, topic 3, niche within topic; minimum per strategy level 2 cluster: 1 SEO page, 5 AEO answers, 1 product run):\n" + rows.map(function (r) {
+    return "- Strategy level 2 cluster: " + r.cluster.name + " · level 3 topics: " + r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (picked)" : ""); }).join(", ")
       + " · SEO pages " + r.counts.SEO.posts + "/1 · AEO answers " + r.counts.AEO.posts + "/5 · product runs " + r.counts.Product.runs + "/1"
       + " · runs: " + (r.runs.map(function (x) { var p = kwRunPurpose(x); return x.name + (p.value ? " [" + p.value + (p.derived ? ", guessed" : "") + "]" : ""); }).join("; ") || "none yet");
   }).join("\n");
 }
 function sdStrategyHtml() {
   var rows = sdStrategyRows(); if (!rows) return "";
-  var body = '<p style="margin:0 0 8px"><b>Set on the Keyword Checker table — this card only reads it.</b> SEO/AEO strategy there sets the information flow for design, research and writing. Minimum per strategy cluster: 1 SEO page, 5 AEO answers, 1 product run.</p>';
-  if (!rows.length) body += '<p style="margin:0 0 8px">No strategy cluster chosen for this hub yet. Buzz\'s Dec 10 picks show as suggestions in the checker\'s level editor — not approved, not chosen.</p>';
-  else body += '<div style="overflow-x:auto"><table class="sd-table"><tr><th>Strategy cluster</th><th>Topics</th><th>SEO pages</th><th>AEO answers</th><th>Product runs</th><th>Runs</th></tr>' + rows.map(function (r) {
+  var body = '<p style="margin:0 0 8px"><b>Set on the Keyword Checker table — this card only reads it.</b> SEO/AEO strategy there sets the information flow for design, research and writing. Hub is level 1, cluster level 2, topic level 3, niches within a topic. Minimum per strategy level 2 cluster: 1 SEO page, 5 AEO answers, 1 product run.</p>';
+  if (!rows.length) body += '<p style="margin:0 0 8px">No strategy level 2 cluster chosen for this hub yet. Buzz\'s Dec 10 cluster picks show as suggestions in the checker\'s level editor — not approved, not chosen.</p>';
+  else body += '<div style="overflow-x:auto"><table class="sd-table"><tr><th>Strategy cluster (level 2)</th><th>Topics (level 3)</th><th>SEO pages</th><th>AEO answers</th><th>Product runs</th><th>Runs</th></tr>' + rows.map(function (r) {
     function cell(k) { var v = kwPurposeValue(r.counts, k); return '<td style="text-align:center; color:' + (v < KW_MINIMUMS[k] ? '#f6ad55' : '#7fc98f') + '"><b>' + v + '/' + KW_MINIMUMS[k] + (r.counts[k].derived ? '*' : '') + '</b></td>'; }
-    return '<tr><td><b>★ ' + esc(r.cluster.name) + '</b></td><td>' + esc(r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (level 2)" : ""); }).join(", ")) + '</td>' + cell("SEO") + cell("AEO") + cell("Product")
+    return '<tr><td><b>★ ' + esc(r.cluster.name) + '</b></td><td>' + esc(r.topics.map(function (t) { return t.name + (t.strategy === "Evan pick" ? " (picked)" : ""); }).join(", ")) + '</td>' + cell("SEO") + cell("AEO") + cell("Product")
       + '<td>' + esc(r.runs.map(function (x) { var p = kwRunPurpose(x); return x.name + (p.value ? " [" + p.value + (p.derived ? "*" : "") + "]" : ""); }).join("; ") || "none yet") + '</td></tr>';
   }).join("") + '</table></div><p class="live-note" style="margin:6px 0 8px">* guessed from the run name/Product field; the Purpose field is dormant until the SEO/AEO editor. AEO answers are posts in AEO runs; SEO pages are posts in SEO runs.</p>';
   return sdBox("Chosen strategy — from the Keyword Checker", body + '<p style="margin:0">' + sdBtn("goChecker", "Open the Keyword Checker", null, true) + '</p>');
