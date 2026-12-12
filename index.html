@@ -5916,6 +5916,7 @@ async function kwSubmitNewPost() {
         else if (direct.viewTopic) kwOpenNiches["__none__:" + direct.viewTopic] = true;
       }
       kwOpenRuns[direct.runId] = true;
+      kwOpenRunTypes[kwRunTypeKey(direct.runId, "")] = true; kwOpenRunTypes[kwRunTypeKey(direct.runId, "single post")] = true;
       kwSaveContext();
       kwTopicsCache = null; kwRunsCache = null;
       await loadAll();
@@ -5975,7 +5976,7 @@ async function kwSubmitNewPost() {
     kwOpenHubs[kwHubId] = true;
     kwOpenClusters[clusterName] = true;
     kwOpenTopics[topicName] = true;
-    if (runId) kwOpenRuns[runId] = true;
+    if (runId) { kwOpenRuns[runId] = true; kwOpenRunTypes[kwRunTypeKey(runId, "")] = true; kwOpenRunTypes[kwRunTypeKey(runId, "single post")] = true; }
     kwTopicsCache = null;
     kwRunsCache = null;
     await loadAll();
@@ -6000,6 +6001,15 @@ document.getElementById('kwNewPostCreate').addEventListener('click', kwSubmitNew
 document.getElementById('kwNewPostModal').addEventListener('click', function (e) { if (e.target === this) kwCloseNewPost(); });
 
 var kwOpenRuns = {};
+// Post type collapse headers inside a run (Evan, Dec 11 2026: no arc —
+// "sort by post type? yea thats fine but add dynamic headers or post type
+// collapse headers inside of run on the keyword checker page"). Headers
+// are dynamic: one per type actually present in that run, nothing for a
+// type with no posts, "No type" last. Keyed run id + type label, so the
+// same type opens independently in every run. Default collapsed, like
+// every other level.
+var kwOpenRunTypes = {};
+function kwRunTypeKey(runId, type) { return runId + "|" + (type || ""); }
 var kwSortLevels = []; // [{key, dir}] — plain click sets, Ctrl+click adds, Alt+click removes; rows sort only inside their existing headings
 var kwHideEmpty = false; // when true, every heading with no runs inside it (transitively) is removed up through cluster; hubs and runs always stay
 function kwToggleEmpty() {
@@ -6305,7 +6315,34 @@ function kwHubRowsHtml() {
       + '<td></td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwtodo="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].todo ? '<span style="color:#7fc98f; text-decoration:underline">td</span>' : '') + '</td>'
       + '<td style="text-align:center; padding:1px 0; cursor:pointer" data-kwbrief="' + rn.id + '"' + H + '>' + (runRows[rn.id] && runRows[rn.id].brief ? '<span style="color:#7fc98f; text-decoration:underline">brief</span>' : '') + '</td></tr>';
-    if (rOpen) posts.forEach(function (pn) { h += postHtml(pn, pad + 20); });
+    if (rOpen) {
+      // Dynamic post type headers: group this run's posts by their real
+      // Type label (a post carrying several types keeps its combined
+      // label, so no post ever shows twice), types A-Z — the Type column
+      // sort flips that order — and posts with no type last, under
+      // "No type". Posts inside a header keep the table's sort.
+      var byType = {}, typeLabels = [];
+      posts.forEach(function (pn) {
+        var t = String(pn.type || "").trim();
+        if (!byType[t]) { byType[t] = []; typeLabels.push(t); }
+        byType[t].push(pn);
+      });
+      var typeDir = 1;
+      kwSortLevels.forEach(function (l) { if (l.key === "type") typeDir = l.dir; });
+      typeLabels.sort(function (a, b) {
+        if (!a || !b) return (!a) - (!b); // No type always last, either direction
+        return a.toLowerCase().localeCompare(b.toLowerCase()) * typeDir || a.localeCompare(b);
+      });
+      typeLabels.forEach(function (t) {
+        var group = byType[t], key = kwRunTypeKey(rn.id, t), tOpen = !!kwOpenRunTypes[key];
+        h += '<tr data-kwhead="runtype" data-kwheadkey="' + esc(key) + '"' + H + ' style="background:#1e2520"><td style="padding:2px 10px 2px ' + (pad + 20) + 'px">' + kwHeadingSelBox(group, hubId)
+          + '<span data-kwruntype="' + esc(key) + '"' + H + ' style="cursor:pointer">' + (tOpen ? '▾' : '▸') + '</span> '
+          + (t ? '<strong style="color:#cfe3d2">' + esc(t) + '</strong>' : '<strong style="color:#8a978d">No type</strong>')
+          + (!tOpen ? ' <span style="color:#8a978d; font-size:12px">' + group.length + (group.length === 1 ? ' post' : ' posts') + '</span>' : '')
+          + '</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+        if (tOpen) group.forEach(function (pn) { h += postHtml(pn, pad + 40); });
+      });
+    }
     return h;
   }
 
@@ -6623,6 +6660,7 @@ function kwBindChecker(wrap) {
       else if (kind === 'topic') kwOpenTopics[k] = !kwOpenTopics[k];
       else if (kind === 'niche') kwOpenNiches[k] = !kwOpenNiches[k];
       else if (kind === 'run') kwOpenRuns[k] = !kwOpenRuns[k];
+      else if (kind === 'runtype') kwOpenRunTypes[k] = !kwOpenRunTypes[k];
       else if (kind === 'unplaced') kwOpenUnplaced = !kwOpenUnplaced;
       else return;
       kwRender();
