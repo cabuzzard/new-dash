@@ -94,9 +94,6 @@
   .kw-level-l2 { --kw-level-color: #e07a1f; }
   .kw-level-l3 { --kw-level-color: #2fae5f; }
   .kw-level-evan { background: var(--kw-level-color); border: 1px solid var(--kw-level-color); }
-  .kw-level-buzz { background: transparent; border: 2px dashed var(--kw-level-color); }
-  .kw-level-not { background: transparent; border: 1px solid var(--kw-level-color); width: 7px; height: 7px; opacity: .45; }
-  .kw-level-none { background: transparent; border: 2px solid var(--kw-level-color); }
   .table-wrap { overflow-x: auto; margin: 16px 0; }
   /* Top scrollbar: a proxy above the table, synced both ways with the table's own scroll. */
   .top-scroll { overflow-x: auto; overflow-y: hidden; height: 18px; margin: 16px 0 0; }
@@ -568,7 +565,7 @@
     </div>
     <div id="hubSubKw" style="display:none">
     <h3 style="margin:20px 0 4px">Keyword checker</h3>
-    <p class="live-note" style="margin:0 0 6px">The levels: hub is level 1, cluster is level 2, topic is level 3, and niches sit within a topic (niches hold runs, runs hold posts). The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click the Searches/mo field (the value, or a — where there is none yet) to see the keywords in a popup, where you can also run or re-run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner. <strong>Level:</strong> yellow is level 1 (hub), orange level 2 (cluster), green level 3 (topic). Solid is your pick, a ring is unpicked, a dashed ring on a cluster is only Buzz's Dec 10 suggestion — not approved, not saved — and a small faint ring is not picked. Click the dot (or the ✎) to open the editor, where the pick, unpick and suggestion controls live. SEO/AEO content will be planned later in its own editor; this table just has runs.</p>
+    <p class="live-note" style="margin:0 0 6px">The levels: hub is level 1, cluster is level 2, topic is level 3, and niches sit within a topic (niches hold runs, runs hold posts). The + on a niche adds a run there; the + on a run adds a post there. Everything starts collapsed. Click the Searches/mo field (the value, or a — where there is none yet) to see the keywords in a popup, where you can also run or re-run a seed. To arrange: drag a topic by its ⠿ handle onto a cluster header to move it. Drag a niche by its ⠿ handle onto a topic in any hub to move it in the database - the niche, its runs and their posts take that hub and topic. Drag a run by its ⠿ handle onto a topic in any hub to move it in the database - the run and its posts take that hub, topic and niche (you pick when a topic has more than one niche). Volumes are monthly searches (US) from Keyword Planner. <strong>Level:</strong> yellow is level 1 (hub), orange level 2 (cluster), green level 3 (topic). In or out: a solid dot is in (your pick; hubs are always in), blank is out. Buzz's Dec 10 suggestions show only in the editor — not approved, not saved. Click the level cell (or the ✎) to open the editor, where the pick, unpick and suggestion controls live. SEO/AEO content will be planned later in its own editor; this table just has runs.</p>
     <div id="bulkBarSlotKw"></div>
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
@@ -6121,12 +6118,12 @@ async function kwSetStrategy(kind, id, name, value, hubId, button) {
     return false;
   }
 }
-// Level column (Evan, Dec 11 2026): colour only, no number. Yellow level 1
-// hub, orange level 2 cluster, green level 3 topic. Solid = Evan's pick,
-// ring = unpicked, dashed ring = Buzz's Dec 10 cluster suggestion only
-// (the # ranks show in the editor, not here), small faint ring = not picked
-// (saved). The whole cell opens the heading edit modal. Checker-only topics
-// have no database row, so a muted green ring; their editor says so.
+// Level column (Evan, Dec 11 2026): colour only, no number, no hollow ring.
+// In or out: solid dot = in (yellow level 1 hub, always in; orange level 2
+// cluster; green level 3 topic), out = blank. Buzz's Dec 10 suggestions
+// show only in the editor, never here. The blank cell still opens the
+// heading edit modal. Checker-only topics have no database row, so blank;
+// their editor says so.
 function kwLevelState(kind, name, value, hubId) {
   if (value === "Evan pick") return "evan";
   if (value === "Not strategy") return "not";
@@ -6136,12 +6133,12 @@ function kwLevelState(kind, name, value, hubId) {
 function kwLevelCell(kind, id, name, value, hubId) {
   if (!name) return '<td></td>';
   var lvl = kind === "cluster" ? "l2" : "l3";
-  if (kind === "topic" && !id) return '<td class="kw-level-cell" title="Level 3 topic — checker only, no database row to save a pick on"><span class="kw-level-dot kw-level-l3 kw-level-not" data-kwleveldot="checker-only"></span></td>';
-  var st = kwLevelState(kind, name, value, hubId);
-  var what = (kind === "cluster" ? "Level 2 cluster" : "Level 3 topic") + " — " + (st === "evan" ? (kind === "cluster" ? "strategy, your pick" : "your pick")
-    : st === "buzz" ? "Buzz\u2019s Dec 10 level 2 suggestion, not approved, not saved"
-    : st === "not" ? "not picked" : "no pick yet");
-  return '<td class="kw-level-cell" data-kwlevel="' + kind + '" data-kwlevelname="' + esc(name) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(what + ". Click to open the level editor.") + '"><span class="kw-level-dot kw-level-' + lvl + ' kw-level-' + st + '" data-kwleveldot="' + st + '"></span></td>';
+  var checkerOnly = kind === "topic" && !id;
+  var st = checkerOnly ? "none" : kwLevelState(kind, name, value, hubId);
+  var what = checkerOnly ? "Level 3 topic — checker only, no database row to save a pick on"
+    : (kind === "cluster" ? "Level 2 cluster" : "Level 3 topic") + " — " + (st === "evan" ? (kind === "cluster" ? "in: strategy, your pick" : "in: your pick") : "out");
+  var dot = st === "evan" ? '<span class="kw-level-dot kw-level-' + lvl + ' kw-level-evan" data-kwleveldot="evan"></span>' : '';
+  return '<td class="kw-level-cell" data-kwlevel="' + kind + '" data-kwlevelname="' + esc(name) + '" data-kwhub="' + esc(hubId) + '" title="' + esc(what + ". Click to open the level editor.") + '">' + dot + '</td>';
 }
 function kwLevelRec(kind, name, hubId) {
   if (kind === "cluster") return kwClusterRows.filter(function (r) { return r.name === name; })[0] || {};
@@ -6167,7 +6164,7 @@ function kwFillLevelSection(elId, kind, name, hubId) {
     : st === "not" ? "Not picked, saved." : "No pick yet.");
   box.innerHTML = head + '<span class="live-note" style="margin:0">' + esc(state) + '</span>'
     + '<p style="margin:8px 0 0">' + kwStrategyHtml(kind, rec.id || "", name, value, hubId) + '</p>'
-    + '<p class="live-note" style="margin:8px 0 0">Hub 1, cluster 2, topic 3, niche within topic. Dot in the table: yellow level 1, orange level 2, green level 3. Solid = your pick, ring = unpicked, dashed = Buzz suggestion, small faint ring = not picked.</p></div>';
+    + '<p class="live-note" style="margin:8px 0 0">Hub 1, cluster 2, topic 3, niche within topic. In the table it is in or out: solid yellow level 1, orange level 2, green level 3 is in; blank is out.</p></div>';
   box.querySelectorAll('[data-kwstrategy]').forEach(function (b) {
     b.addEventListener('click', async function (ev) {
       ev.stopPropagation();
@@ -6443,7 +6440,7 @@ function kwRender() {
   if (!wrap || !ids.length) return;
   var focus = kwHubId;
   var R = ' style="text-align:right"';
-  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th style="text-align:center; padding:2px 6px 4px" title="Yellow level 1 hub, orange level 2 cluster, green level 3 topic, niche within topic. Solid = your pick. Ring = unpicked. Dashed = Buzz Dec 10 cluster suggestion, not approved. Small faint ring = not picked. Click a dot for the level editor.">Level</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
+  var html = '<table style="border-collapse:collapse; font-size:13px"><tr><th data-kwsort="name" style="text-align:left; padding:2px 10px 4px 0">Hub / Topic / Niche / Run' + kwSortArrow("name") + '</th><th style="text-align:center; padding:2px 6px 4px" title="In or out. Solid dot is in: yellow level 1 hub, orange level 2 cluster, green level 3 topic, niche within topic. Blank is out. Click the cell for the level editor.">Level</th><th data-kwsort="type" style="text-align:left; padding:2px 10px 4px 0">Type' + kwSortArrow("type") + '</th><th data-kwsort="searches"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Searches/mo' + kwSortArrow("searches") + '</th><th data-kwsort="runs"' + R + ' style="text-align:right; padding:2px 10px 4px 0">Runs' + kwSortArrow("runs") + '</th><th data-kwsort="todo"' + R + ' style="text-align:center">To Do' + kwSortArrow("todo") + '</th><th data-kwsort="brief"' + R + ' style="text-align:center">Brief' + kwSortArrow("brief") + '</th></tr>';
   kwSelSets = []; // heading post sets are rebuilt with the rows they describe
   ids.forEach(function (id) { kwSetHub(id); html += kwHubRowsHtml(); });
   html += '</table>';
