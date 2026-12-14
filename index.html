@@ -45,6 +45,15 @@
   .link-save-wrap { display: grid; gap: 3px; justify-items: start; }
   .link-save-status { color: #8a978d; font-size: 12px; max-width: 150px; }
   .link-save-status.err { color: #f6ad55; }
+  .link-saved-note { color: #d6b25e; font-size: 12px; margin-top: 3px; }
+  .link-tags-wrap { position: relative; margin-top: 7px; }
+  .link-tags { font-family: inherit; font-size: 13px; width: 100%; padding: 7px 9px;
+    background: #1a211c; color: #e8ece9; border: 1px solid #35503c; border-radius: 8px; }
+  .link-tag-suggest { position: absolute; z-index: 20; left: 0; right: 0; top: 100%;
+    background: #202822; border: 1px solid #35503c; border-radius: 8px; overflow: hidden; }
+  .link-tag-suggest button { display: block; width: 100%; text-align: left; background: transparent;
+    color: #e8ece9; border-radius: 0; padding: 7px 9px; }
+  .link-tag-suggest button:hover { background: #2a3a2e; }
   @media (max-width: 720px) { .link-row { grid-template-columns: 1fr auto; } .link-main { grid-column: 1 / -1; } }
   .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
   .filters input[type="text"], .filters select {
@@ -488,6 +497,9 @@
     <p class="lede">Every saved link, newest first — the same list the old dash Links tab showed. New saves land here on their own.</p>
     <div class="filters">
       <span id="linksCount" class="live-note" style="margin:0"></span>
+      <select id="linksTagFilter" aria-label="Filter links by tags">
+        <option value="all">All links</option><option value="untagged">Untagged</option><option value="tagged">Tagged</option>
+      </select>
       <button id="linksRefresh" class="ghost" type="button">↺ Refresh</button>
     </div>
     <div id="linksRows"></div>
@@ -4770,6 +4782,45 @@ async function submitToDoAdd() {
   }
 }
 
+var linksData = [];
+function linkTagVocabulary() {
+  var seen = {};
+  linksData.forEach(function (l) { (l.tags || []).forEach(function (t) { seen[t] = true; }); });
+  return Object.keys(seen).sort();
+}
+function parseTagInput(value) {
+  var out = [], seen = {};
+  String(value || "").split(",").forEach(function (raw) {
+    var tag = raw.trim().replace(/\s+/g, " ").toLowerCase();
+    if (tag && !seen[tag]) { seen[tag] = true; out.push(tag); }
+  });
+  return out;
+}
+function renderLinksTab() {
+  var box = document.getElementById('linksRows');
+  var count = document.getElementById('linksCount');
+  var filter = document.getElementById('linksTagFilter').value;
+  var tagged = linksData.filter(function (l) { return (l.tags || []).length; }).length;
+  var links = linksData.filter(function (l) {
+    return filter === "all" || (filter === "tagged") === !!(l.tags || []).length;
+  });
+  count.textContent = linksData.length + " links · " + tagged + " tagged by you · " +
+    (linksData.length - tagged) + " untagged" + (filter !== "all" ? " · showing " + links.length : "");
+  box.innerHTML = links.map(function (l) {
+    var title = String(l.title || "").trim();
+    return '<div class="link-row" data-link-id="' + esc(l.id) + '">' +
+      '<div class="link-main"><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(title || l.url) + '</a>' +
+      (title ? '<div class="link-url" title="' + esc(l.url) + '">' + esc(l.url) + '</div>' : '') +
+      (l.savedNote ? '<div class="link-saved-note">Saved note: ' + esc(l.savedNote) + '</div>' : '') +
+      '<div class="link-tags-wrap"><input class="link-tags" type="text" autocomplete="off" ' +
+      'placeholder="Your tags, comma separated" aria-label="Your tags for ' + esc(title || l.url) + '" value="' +
+      esc((l.tags || []).join(", ")) + '"' + (l.id ? '' : ' disabled') + '><div class="link-tag-suggest" style="display:none"></div></div></div>' +
+      '<textarea class="link-notes" placeholder="Notes" aria-label="Notes for ' + esc(title || l.url) + '"' + (l.id ? '' : ' disabled') + '>' + esc(l.notes || "") + '</textarea>' +
+      '<div class="link-save-wrap"><button class="ghost link-save-tags" type="button"' + (l.id ? '' : ' disabled') + '>Save tags</button>' +
+      '<button class="ghost link-save" type="button"' + (l.id ? '' : ' disabled') + '>Save notes</button>' +
+      '<span class="link-save-status" role="status"></span></div></div>';
+  }).join("");
+}
 async function loadLinksTab() {
   var box = document.getElementById('linksRows');
   var count = document.getElementById('linksCount');
@@ -4777,34 +4828,59 @@ async function loadLinksTab() {
   box.innerHTML = "";
   try {
     var data = await workerCall("getLinks", {});
-    var links = data.links || [];
+    linksData = (data.links || []).map(function (l) {
+      return typeof l === "string" ? { id: "", title: "", url: l, notes: "", savedNote: "", tags: [] } : l;
+    });
     linksLoaded = true;
-    count.textContent = links.length + " links";
-    box.innerHTML = links.map(function (l) {
-      // Tolerate an older worker's URL strings during a deploy, without
-      // pretending those rows can save notes.
-      if (typeof l === "string") l = { id: "", title: "", url: l, notes: "" };
-      var title = String(l.title || "").trim();
-      return '<div class="link-row" data-link-id="' + esc(l.id) + '">' +
-        '<div class="link-main"><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(title || l.url) + '</a>' +
-        (title ? '<div class="link-url" title="' + esc(l.url) + '">' + esc(l.url) + '</div>' : '') + '</div>' +
-        '<textarea class="link-notes" placeholder="Notes" aria-label="Notes for ' + esc(title || l.url) + '"' + (l.id ? '' : ' disabled') + '>' + esc(l.notes || "") + '</textarea>' +
-        '<div class="link-save-wrap"><button class="ghost link-save" type="button"' + (l.id ? '' : ' disabled') + '>Save notes</button>' +
-        '<span class="link-save-status" role="status"></span></div></div>';
-    }).join("");
+    renderLinksTab();
+    document.getElementById('linksTagFilter').onchange = renderLinksTab;
+    // Autocomplete offers only tags Evan himself has already saved.
+    box.oninput = function (ev) {
+      if (!ev.target.classList.contains('link-tags')) return;
+      var input = ev.target, menu = input.parentNode.querySelector('.link-tag-suggest');
+      var parts = input.value.split(",");
+      var current = parts[parts.length - 1].trim().toLowerCase();
+      var already = parseTagInput(parts.slice(0, -1).join(","));
+      var matches = current ? linkTagVocabulary().filter(function (t) {
+        return t.indexOf(current) !== -1 && t !== current && already.indexOf(t) === -1;
+      }).slice(0, 8) : [];
+      menu.innerHTML = matches.map(function (t) {
+        return '<button type="button" class="link-tag-pick" data-tag="' + esc(t) + '">' + esc(t) + '</button>';
+      }).join("");
+      menu.style.display = matches.length ? "" : "none";
+    };
     box.onclick = async function (ev) {
-      var btn = ev.target.closest ? ev.target.closest('.link-save') : null;
+      var pick = ev.target.closest ? ev.target.closest('.link-tag-pick') : null;
+      if (pick) {
+        var wrap = pick.closest('.link-tags-wrap'), input = wrap.querySelector('.link-tags');
+        var parts = input.value.split(","); parts[parts.length - 1] = " " + pick.getAttribute('data-tag');
+        input.value = parseTagInput(parts.join(",")).join(", ") + ", ";
+        wrap.querySelector('.link-tag-suggest').style.display = "none";
+        input.focus(); return;
+      }
+      var btn = ev.target.closest ? ev.target.closest('.link-save, .link-save-tags') : null;
       if (!btn || btn.disabled) return;
       var row = btn.closest('.link-row');
-      var notes = row.querySelector('.link-notes');
       var status = row.querySelector('.link-save-status');
+      var id = row.getAttribute('data-link-id');
       btn.disabled = true;
       status.className = "link-save-status";
       status.textContent = "Saving\u2026";
       try {
-        var saved = await workerCall("saveLinkNotes", { id: row.getAttribute('data-link-id'), notes: notes.value }, gatePin());
-        if (saved.notes !== notes.value) throw new Error("saved notes did not read back exactly");
-        status.textContent = "Saved \u2713";
+        if (btn.classList.contains('link-save-tags')) {
+          var tags = parseTagInput(row.querySelector('.link-tags').value);
+          var savedTags = await workerCall("saveLinkTags", { id: id, tags: tags }, gatePin());
+          if (JSON.stringify(savedTags.tags) !== JSON.stringify(tags)) throw new Error("saved tags did not read back exactly");
+          var rec = linksData.find(function (l) { return l.id === id; });
+          if (rec) rec.tags = savedTags.tags;
+          row.querySelector('.link-tags').value = savedTags.tags.join(", ");
+          status.textContent = "Tags saved \u2713";
+        } else {
+          var notes = row.querySelector('.link-notes');
+          var saved = await workerCall("saveLinkNotes", { id: id, notes: notes.value }, gatePin());
+          if (saved.notes !== notes.value) throw new Error("saved notes did not read back exactly");
+          status.textContent = "Saved \u2713";
+        }
       } catch (e) {
         status.className = "link-save-status err";
         status.textContent = (e.status === 403)
