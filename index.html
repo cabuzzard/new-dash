@@ -217,6 +217,11 @@
     padding: 8px 10px; background: #141a15; color: #e8ece9;
     border: 1px solid #2a332d; border-radius: 8px; margin-bottom: 8px;
   }
+  /* Write modal Access field: member emails + how the real gate works. */
+  .write-access { border: 1px solid #2a332d; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-size: 13px; color: #b9c4bb; }
+  .write-access summary { cursor: pointer; color: #e8ece9; font-size: 14px; }
+  .write-access textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 14px; padding: 8px 10px; background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px; margin: 8px 0 6px; }
+  .write-access a { color: #7fd1a3; }
   /* Post view: main image on top, the fields below. pv-missing = the picked
      type requires this field and it is not written yet (orange). This orange
      is Post-view-only — it is NOT a status color. */
@@ -829,6 +834,17 @@
         <label for="writeCluster">Cluster</label>
         <select id="writeCluster"></select>
       </div>
+      <details id="writeAccess" class="write-access">
+        <summary>Access — member emails</summary>
+        <label for="writeAccessEmails">Access emails, comma separated</label>
+        <textarea id="writeAccessEmails" rows="2" placeholder="name@example.com, name2@example.com"></textarea>
+        <div class="write-img-btns">
+          <button id="writeAccessSave" type="button">Save access list</button>
+          <span id="writeAccessNote" class="live-note"></span>
+        </div>
+        <p>This saves the list on this post in the dash. It does <b>not</b> change the Cloudflare login yet — Cloudflare is the actual gate.</p>
+        <p><b>To let someone in:</b> Cloudflare dashboard → Zero Trust → Access controls → Policies → Rule groups → <b>Sustainable Aquarium members</b>. Edit, add the email under Include → Emails, save. They log in at <a href="https://members.sustainableaquarium.com/" target="_blank" rel="noopener">members.sustainableaquarium.com</a> with a code emailed to them. Remove an email the same way. Free plan: 50 people total. Guides live in private storage, never public git.</p>
+      </details>
       <div class="write-mode">
         <button id="writeModeWrite" class="active">Write</button>
         <button id="writeModeRepurpose">Repurpose</button>
@@ -3425,6 +3441,38 @@ function setWriteMode(mode) {
     : "Write fills in this existing row to a publish level of completion.";
   updateWriteGenerate();
 }
+
+// Access emails in the post editor (Evan Dec 14 2026). PIN-gated read and
+// write; emails never ride the open getContent read. Saves the dash list
+// only — Cloudflare Access is the actual login gate (see the help text).
+async function loadWriteAccess(row) {
+  var box = document.getElementById('writeAccess');
+  var ta = document.getElementById('writeAccessEmails');
+  var note = document.getElementById('writeAccessNote');
+  ta.value = ""; note.textContent = "";
+  var typeName = (writeTypeId && typeRows[writeTypeId]) ? typeRows[writeTypeId].name : "";
+  var hubName = (row && row.hub && row.hub[0] && hubNames[row.hub[0]]) || "";
+  box.open = (typeName === "pdf product" || hubName === "Sustainable Aquarium");
+  var rowId = writeRowId;
+  try {
+    var res = await workerCallWithPin("getAccessEmails", { rowId: rowId });
+    if (writeRowId !== rowId) return;
+    ta.value = (res.emails || []).join(", ");
+  } catch (e) { if (writeRowId === rowId) note.textContent = "Access list unavailable — " + e.message; }
+}
+async function saveWriteAccess() {
+  if (!writeRowId) return;
+  var ta = document.getElementById('writeAccessEmails');
+  var note = document.getElementById('writeAccessNote');
+  var btn = document.getElementById('writeAccessSave');
+  btn.disabled = true; note.textContent = "Saving…";
+  try {
+    var res = await workerCallWithPin("saveAccessEmails", { rowId: writeRowId, emails: ta.value });
+    ta.value = (res.emails || []).join(", ");
+    note.textContent = "Saved in dash (" + (res.emails || []).length + "). Cloudflare list still controls login.";
+  } catch (e) { note.textContent = e.message; }
+  btn.disabled = false;
+}
 function openWriteModal(rowId) {
   var row = null;
   for (var i = 0; i < allRows.length; i++) if (allRows[i].id === rowId) row = allRows[i];
@@ -3482,6 +3530,7 @@ function openWriteModal(rowId) {
   document.getElementById('writeErr').textContent = "";
   setWriteMode("write");
   setWriteTab("write");
+  loadWriteAccess(row);
   document.getElementById('writeModal').classList.add('open');
   var p = document.getElementById('writePrompt');
   if (p) p.focus();
@@ -5108,6 +5157,7 @@ document.getElementById('writeGenerate').addEventListener('click', generateWrite
 document.getElementById('writeGenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeRegenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeSave').addEventListener('click', saveWrite);
+document.getElementById('writeAccessSave').addEventListener('click', saveWriteAccess);
 document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
 document.getElementById('writeCopyId').addEventListener('click', copyPostId);
 document.getElementById('writeModal').addEventListener('click', function (e) {
