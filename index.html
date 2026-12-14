@@ -28,13 +28,24 @@
     background: transparent; color: #8a978d; border: 1px solid #2a332d; border-radius: 8px;
   }
   .page-tab.active { background: #0f7a3a; color: #fff; border-color: #0f7a3a; }
-  /* Links tab: one link per row, nothing else. */
+  /* Links tab: saved title + URL, editable Notes per link. */
   .link-row {
-    padding: 7px 10px; border-bottom: 1px solid #232a25;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 420px) auto;
+    gap: 10px; align-items: start; padding: 8px 10px; border-bottom: 1px solid #232a25;
   }
-  .link-row a { color: #a8d5b0; text-decoration: none; font-size: 13px; }
+  .link-main { min-width: 0; }
+  .link-row a { color: #a8d5b0; text-decoration: none; font-size: 14px; overflow-wrap: anywhere; }
   .link-row a:hover { text-decoration: underline; }
+  .link-url { color: #8a978d; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .link-notes {
+    font-family: inherit; font-size: 13px; line-height: 1.4; width: 100%; min-height: 36px;
+    resize: vertical; padding: 7px 9px; background: #1a211c; color: #e8ece9;
+    border: 1px solid #2a332d; border-radius: 8px;
+  }
+  .link-save-wrap { display: grid; gap: 3px; justify-items: start; }
+  .link-save-status { color: #8a978d; font-size: 12px; max-width: 150px; }
+  .link-save-status.err { color: #f6ad55; }
+  @media (max-width: 720px) { .link-row { grid-template-columns: 1fr auto; } .link-main { grid-column: 1 / -1; } }
   .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
   .filters input[type="text"], .filters select {
     font-family: inherit; font-size: 14px; padding: 8px 10px;
@@ -4762,19 +4773,50 @@ async function submitToDoAdd() {
 async function loadLinksTab() {
   var box = document.getElementById('linksRows');
   var count = document.getElementById('linksCount');
-  count.textContent = "Loading links…";
+  count.textContent = "Loading links\u2026";
   box.innerHTML = "";
   try {
     var data = await workerCall("getLinks", {});
     var links = data.links || [];
     linksLoaded = true;
     count.textContent = links.length + " links";
-    box.innerHTML = links.map(function (u) {
-      return '<div class="link-row"><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></div>';
+    box.innerHTML = links.map(function (l) {
+      // Tolerate an older worker's URL strings during a deploy, without
+      // pretending those rows can save notes.
+      if (typeof l === "string") l = { id: "", title: "", url: l, notes: "" };
+      var title = String(l.title || "").trim();
+      return '<div class="link-row" data-link-id="' + esc(l.id) + '">' +
+        '<div class="link-main"><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(title || l.url) + '</a>' +
+        (title ? '<div class="link-url" title="' + esc(l.url) + '">' + esc(l.url) + '</div>' : '') + '</div>' +
+        '<textarea class="link-notes" placeholder="Notes" aria-label="Notes for ' + esc(title || l.url) + '"' + (l.id ? '' : ' disabled') + '>' + esc(l.notes || "") + '</textarea>' +
+        '<div class="link-save-wrap"><button class="ghost link-save" type="button"' + (l.id ? '' : ' disabled') + '>Save notes</button>' +
+        '<span class="link-save-status" role="status"></span></div></div>';
     }).join("");
+    box.onclick = async function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('.link-save') : null;
+      if (!btn || btn.disabled) return;
+      var row = btn.closest('.link-row');
+      var notes = row.querySelector('.link-notes');
+      var status = row.querySelector('.link-save-status');
+      btn.disabled = true;
+      status.className = "link-save-status";
+      status.textContent = "Saving\u2026";
+      try {
+        var saved = await workerCall("saveLinkNotes", { id: row.getAttribute('data-link-id'), notes: notes.value }, gatePin());
+        if (saved.notes !== notes.value) throw new Error("saved notes did not read back exactly");
+        status.textContent = "Saved \u2713";
+      } catch (e) {
+        status.className = "link-save-status err";
+        status.textContent = (e.status === 403)
+          ? "Wrong PIN \u2014 reload and enter your PIN at the gate."
+          : "Not saved: " + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    };
   } catch (e) {
     count.textContent = "";
-    box.innerHTML = '<div class="live-note err">Could not load links — ' + esc(e.message) + '</div>';
+    box.innerHTML = '<div class="live-note err">Could not load links \u2014 ' + esc(e.message) + '</div>';
   }
 }
 
