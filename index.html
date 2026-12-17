@@ -386,6 +386,23 @@
 .sdtr-note{width:100%;box-sizing:border-box;background:#141a15;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;padding:8px;font-family:inherit}
 .sdrt-table{width:100%;border-collapse:collapse;margin:0 0 22px}.sdrt-table th,.sdrt-table td{border:1px solid #2a332d;padding:8px;vertical-align:top;text-align:left}.sdrt-table th{font-size:13px;color:#8a978d}.sdrt-table td:first-child{width:17%}.sdrt-src{font-size:11px;color:#8a978d;margin:3px 0 0}
 @media(max-width:760px){.sdrt-table,.sdrt-table tbody,.sdrt-table tr,.sdrt-table td{display:block;width:100%;box-sizing:border-box}.sdrt-table thead{display:none}.sdrt-table tr{margin:0 0 18px}.sdtr-table,.sdtr-table tbody,.sdtr-table tr,.sdtr-table td{display:block;width:100%;box-sizing:border-box}.sdtr-table thead{display:none}.sdtr-table tr{margin:0 0 18px}.sdtr-imgs{grid-template-columns:1fr}}
+/* Posting Template (Hubs sub-pane): one hub's weekly schedule. */
+.pst-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0 18px}
+.pst-day{border:1px solid #2a332d;border-radius:8px;padding:8px 6px;text-align:center;font-size:11px;background:#1a211c}
+.pst-day b{display:block;font-size:12px;margin-bottom:2px}
+.pst-day.post{background:#0f7a3a;border-color:#0f7a3a;color:#fff}
+.pst-day.quiet{color:#8a978d}
+.pst-day.flex{border-style:dashed;background:transparent;color:#8a978d}
+.pst-month{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 18px}
+.pst-wk{border:1px solid #2a332d;border-radius:8px;padding:8px;background:#1a211c;font-size:12px}
+.pst-wk span{color:#8a978d}
+.pst-pipe{display:flex;align-items:stretch;gap:4px;font-size:11px;text-align:center;margin:10px 0 6px}
+.pst-step{flex:1;background:#1a211c;border:1px solid #2a332d;border-radius:8px;padding:8px 4px}
+.pst-step span{color:#8a978d}
+.pst-step.done{background:#0f7a3a;border-color:#0f7a3a;color:#fff}
+.pst-step.done span{color:#cfe6d2}
+.pst-arrow{align-self:center;color:#8a978d}
+@media(max-width:760px){.pst-week{grid-template-columns:repeat(2,1fr)}.pst-month{grid-template-columns:1fr}.pst-pipe{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -616,6 +633,7 @@
       <button id="hubSubBtnBuild" class="page-tab active" type="button">Hub Build</button>
       <button id="hubSubBtnKw" class="page-tab" type="button">Keyword Checker</button>
       <button id="hubSubBtnDesigner" class="page-tab" type="button">Site Designer</button>
+      <button id="hubSubBtnSchedule" class="page-tab" type="button">Posting Template</button>
     </p>
     <div id="hubSubBuild">
     <h2 style="margin:16px 0 6px">hub build</h2>
@@ -630,6 +648,41 @@
     <p style="margin:0 0 6px"><button id="kwEmptyToggle" class="ghost" type="button" aria-pressed="false">Hide empty</button> <span id="kwNote" class="live-note" style="margin:0"></span></p>
     <div id="kwTopControls"></div>
     <div id="kwWrap" style="overflow-x:auto"><p class="live-note">Loading hubs…</p></div>
+    </div>
+    <div id="hubSubSchedule" style="display:none">
+    <h2 style="margin:16px 0 6px">One Hub — Weekly Posting Template</h2>
+    <p class="lede" style="margin-bottom:6px">3 anchor posts a week · same days every week · about 12–13 posts a month</p>
+    <div class="pst-week">
+      <div class="pst-day post"><b>MON</b>Cluster A<br>Teach post</div>
+      <div class="pst-day quiet"><b>TUE</b>Produce<br>next week</div>
+      <div class="pst-day post"><b>WED</b>Cluster B<br>Reel / story</div>
+      <div class="pst-day quiet"><b>THU</b>Produce<br>next week</div>
+      <div class="pst-day post"><b>FRI</b>Cluster C<br>Offer-adjacent</div>
+      <div class="pst-day flex"><b>SAT</b>Flex / repost<br>winner</div>
+      <div class="pst-day flex"><b>SUN</b>Review<br>15 min</div>
+    </div>
+    <h3 style="margin:18px 0 4px">The month — clusters rotate, one topical + one offer push</h3>
+    <div class="pst-month">
+      <div class="pst-wk"><b>Week 1</b><br>A lead · B · C<br><span>Set the theme</span></div>
+      <div class="pst-wk"><b>Week 2</b><br>B lead · C · A<br><span>Go deeper</span></div>
+      <div class="pst-wk"><b>Week 3</b><br>C lead · A · B<br><span>Trending slot</span></div>
+      <div class="pst-wk"><b>Week 4</b><br>Topical / SEO post<br>+ offer push<br><span>Convert</span></div>
+    </div>
+    <h3 style="margin:18px 0 4px">The pressure — the queue never runs dry</h3>
+    <div class="pst-pipe">
+      <div class="pst-step">IDEA<br><span>raw</span></div>
+      <div class="pst-arrow">→</div>
+      <div class="pst-step">SHELL<br><span>titled, slotted</span></div>
+      <div class="pst-arrow">→</div>
+      <div class="pst-step">IN PRODUCTION<br><span>caption + image</span></div>
+      <div class="pst-arrow">→</div>
+      <div class="pst-step">APPROVED<br><span>your yes</span></div>
+      <div class="pst-arrow">→</div>
+      <div class="pst-step done">POSTED<br><span>live</span></div>
+    </div>
+    <p style="margin:6px 0 14px">Rule: never fewer than <b>6 shells ahead</b> (2 weeks). Below 6, filling the queue is the job — before any new ideas.</p>
+    <p class="live-note" style="margin:8px 0 0">Why 3 a week: Hootsuite puts Instagram at 3–5 posts/week; Buffer found consistent posters get ~5x more engagement per post than inconsistent ones, and silent weeks set an account back. The exact days matter less than never having an empty week.</p>
+    <p class="live-note" style="margin:8px 0 0">A slot or a date alone never publishes anything — every post still needs Evan's approval. This template is for ONE hub: all 12 hubs at full rate would be 36 posts/week, so in practice hubs tier — a few at the full 3/week, the rest on a floor.</p>
     </div>
   </div>
 
@@ -3924,10 +3977,12 @@ function showHubSub(name) {
   hubSubCurrent = name;
   document.getElementById('hubSubBuild').style.display = name === "build" ? "" : "none";
   document.getElementById('hubSubKw').style.display = name === "kw" ? "" : "none";
+  document.getElementById('hubSubSchedule').style.display = name === "schedule" ? "" : "none";
   document.getElementById('designerTab').style.display = name === "designer" ? "" : "none";
   document.getElementById('hubSubBtnBuild').classList.toggle('active', name === "build");
   document.getElementById('hubSubBtnKw').classList.toggle('active', name === "kw");
   document.getElementById('hubSubBtnDesigner').classList.toggle('active', name === "designer");
+  document.getElementById('hubSubBtnSchedule').classList.toggle('active', name === "schedule");
   if (name === "designer") loadSiteDesigner();
   if (name === "kw") { placeBulkBar("kw"); kwInit(); }
 }
@@ -8446,6 +8501,7 @@ document.getElementById('lgAddName').addEventListener('keydown', function (e) { 
 document.getElementById('hubSubBtnBuild').addEventListener('click', function () { showHubSub("build"); });
 document.getElementById('hubSubBtnKw').addEventListener('click', function () { showHubSub("kw"); });
 document.getElementById('hubSubBtnDesigner').addEventListener('click', function () { showHubSub("designer"); });
+document.getElementById('hubSubBtnSchedule').addEventListener('click', function () { showHubSub("schedule"); });
 document.getElementById('checklistRefresh').addEventListener('click', async function () { checklistLogins = null; hubBuildData = null; await loadAll(); loadChecklist(); });
 document.getElementById('todoRefresh').addEventListener('click', async function () {
   await loadAll();
