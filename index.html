@@ -30,9 +30,19 @@
   .page-tab.active { background: #0f7a3a; color: #fff; border-color: #0f7a3a; }
   /* Links tab: saved title + URL, editable Notes per link. */
   .link-row {
-    display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 420px) auto;
+    display: grid; grid-template-columns: auto minmax(220px, 1fr) minmax(220px, 420px) auto;
     gap: 10px; align-items: start; padding: 8px 10px; border-bottom: 1px solid #232a25;
   }
+  /* Transcript flag column (the Saved Posts "Mine" checkbox). */
+  .link-flag { display: grid; gap: 2px; justify-items: center; width: 64px; }
+  .link-flag-btn {
+    font-size: 16px; line-height: 1; padding: 6px 9px; border-radius: 8px; cursor: pointer;
+    background: transparent; border: 1px solid #2a332d; color: #8a978d; filter: grayscale(1); opacity: .55;
+  }
+  .link-flag-btn.on { background: #0f7a3a; border-color: #0f7a3a; color: #fff; filter: none; opacity: 1; }
+  .link-flag-state { font-size: 10.5px; color: #8a978d; text-align: center; line-height: 1.25; }
+  .link-flag-state.queued { color: #d6b25e; }
+  .link-flag-state.done { color: #2fae5f; }
   .link-main { min-width: 0; }
   .link-row a { color: #a8d5b0; text-decoration: none; font-size: 14px; overflow-wrap: anywhere; }
   .link-row a:hover { text-decoration: underline; }
@@ -54,7 +64,7 @@
   .link-tag-suggest button { display: block; width: 100%; text-align: left; background: transparent;
     color: #e8ece9; border-radius: 0; padding: 7px 9px; }
   .link-tag-suggest button:hover { background: #2a3a2e; }
-  @media (max-width: 720px) { .link-row { grid-template-columns: 1fr auto; } .link-main { grid-column: 1 / -1; } }
+  @media (max-width: 720px) { .link-row { grid-template-columns: auto 1fr auto; } .link-main { grid-column: 1 / -1; } .link-flag { grid-row: 2; } }
   .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
   .filters input[type="text"], .filters select {
     font-family: inherit; font-size: 14px; padding: 8px 10px;
@@ -430,6 +440,7 @@
     <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
     <button id="tabBtnHubs" class="page-tab" type="button">Hubs</button>
     <button id="tabBtnLogins" class="page-tab" type="button">Logins</button>
+    <button id="tabBtnResearch" class="page-tab" type="button">Research Flow</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -517,11 +528,14 @@
   <div id="linksTab" style="display:none">
     <h1>links</h1>
     <p class="lede">Every saved link, newest first — the same list the old dash Links tab showed. New saves land here on their own.</p>
+    <p class="live-note" style="margin:0 0 4px">🚩 <b>Transcript flag:</b> flag a link and it is queued for the transcript pipeline (caption + voice transcript + on-screen text, written into the link's Notion page). <b>Run transcript</b> checks the flagged queue and records the run request; the pipeline itself runs flagged links on its next gated run — up to 5 at a time — and never touches unflagged links. Flagging and running both need your PIN.</p>
     <div class="filters">
       <span id="linksCount" class="live-note" style="margin:0"></span>
       <select id="linksTagFilter" aria-label="Filter links by tags">
         <option value="all">All links</option><option value="untagged">Untagged</option><option value="tagged">Tagged</option>
       </select>
+      <button id="linksRunTranscripts" type="button">▶ Run transcript</button>
+      <span id="linksRunStatus" class="live-note" style="margin:0" role="status"></span>
       <button id="linksRefresh" class="ghost" type="button">↺ Refresh</button>
     </div>
     <div id="linksRows"></div>
@@ -586,6 +600,61 @@
       #loginsTab .lg-add select, #loginsTab .lg-add input { font-family:inherit; font-size:14px; padding:8px 10px; background:#1a211c; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; }
       #loginsTab .lg-add #lgAddName { flex:1 1 240px; }
       #loginsTab .lg-add #lgAddUrl { flex:1 1 200px; }
+    </style>
+  </div>
+
+  <div id="researchTab" style="display:none">
+    <h1>research flow</h1>
+    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card.</p>
+    <div class="filters">
+      <button id="rfViewGrid" class="ghost" type="button">▦ Table</button>
+      <button id="rfViewCards" class="ghost" type="button">🂡 Cards</button>
+      <button id="rfAddCol" type="button">＋ Add column</button>
+      <button id="rfAddRow" type="button">＋ Add row</button>
+      <button id="rfRefresh" class="ghost" type="button">↺ Refresh</button>
+      <span id="rfStatus" class="live-note" style="margin:0" role="status"></span>
+    </div>
+    <div id="rfGridWrap" style="overflow-x:auto"></div>
+    <div id="rfCards" style="display:none">
+      <div class="rf-rowbar">
+        <button id="rfRowPrev" class="ghost" type="button">‹ Row</button>
+        <span id="rfRowLabel" class="live-note" style="margin:0"></span>
+        <button id="rfRowNext" class="ghost" type="button">Row ›</button>
+      </div>
+      <div id="rfCard" class="rf-card">
+        <div id="rfCardHead" class="rf-card-head"></div>
+        <textarea id="rfCardText" class="rf-card-text" rows="10" placeholder="Type here…"></textarea>
+        <div class="rf-cardbar">
+          <button id="rfCardPrev" class="ghost" type="button">‹</button>
+          <span id="rfCardPos" class="live-note" style="margin:0"></span>
+          <span id="rfDots" class="rf-dots"></span>
+          <button id="rfCardNext" class="ghost" type="button">›</button>
+        </div>
+      </div>
+      <p class="live-note" style="margin:8px 0 0">Swipe the card or use ‹ › to flip through this row's columns. ＋ Add column adds a card at the end of every row's deck; ＋ Add row starts a new row.</p>
+    </div>
+    <style>
+      #researchTab table.rf-table { border-collapse:collapse; width:100%; font-size:13.5px; }
+      #researchTab table.rf-table th, #researchTab table.rf-table td { border:1px solid #2a332d; padding:4px; vertical-align:top; }
+      #researchTab .rf-gutter { width:34px; text-align:center; color:#8a978d; font-size:11.5px; padding-top:10px !important; background:#171e18; white-space:nowrap; }
+      #researchTab .rf-cell { width:100%; box-sizing:border-box; font-family:inherit; font-size:14px; line-height:1.45; padding:7px 8px; background:#1a211c; color:#e8ece9; border:1px solid transparent; border-radius:6px; resize:vertical; min-height:38px; }
+      #researchTab .rf-cell:focus { outline:none; border-color:#2fae5f; }
+      #researchTab tr.rf-titles td { background:#222b23; }
+      #researchTab tr.rf-titles .rf-cell { font-weight:700; font-size:14.5px; background:#232d24; }
+      #researchTab .rf-addcol-th { width:44px; text-align:center; background:#171e18; }
+      #researchTab .rf-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
+      #researchTab .rf-rowbar .live-note { flex:1; text-align:center; }
+      #researchTab .rf-card { border:1px solid #2a332d; border-radius:12px; background:#1a211c; padding:14px; max-width:640px; margin:0 auto; touch-action:pan-y; }
+      #researchTab .rf-card-head { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#8a978d; margin:0 0 8px; min-height:18px; }
+      #researchTab .rf-card-text { width:100%; box-sizing:border-box; font-family:inherit; font-size:17px; line-height:1.5; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; resize:vertical; }
+      #researchTab .rf-card-text:focus { outline:none; border-color:#2fae5f; }
+      #researchTab .rf-cardbar { display:flex; align-items:center; gap:10px; margin-top:10px; }
+      #researchTab .rf-cardbar .live-note { white-space:nowrap; }
+      #researchTab .rf-dots { flex:1; text-align:center; color:#43524a; font-size:12px; letter-spacing:3px; overflow:hidden; white-space:nowrap; }
+      #researchTab .rf-dots .on { color:#2fae5f; }
+      #researchTab .rf-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
+      #researchTab .rf-rowbar button { min-height:40px; }
+      #researchTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
     </style>
   </div>
 
@@ -3968,6 +4037,237 @@ async function saveWrite() {
   }
 }
 
+// --- research flow tab --------------------------------------------------------
+// One extensible table (worker KV via getResearchFlow / saveResearchFlow).
+// Evan's model: ROW 1 IS THE TITLES ROW — its cells hold the column titles,
+// edited like any other row. One data model (rfTable) feeds two views:
+//   - Table: the grid; row 1 is styled as the header row but is plain
+//     editable cells; ＋ column at the right end, ＋ row at the bottom.
+//   - Cards (the phone portal): one row at a time as a deck of cards, one
+//     card per column; the card header is that column's title from row 1.
+// AUTO-SAVE: every edit (either view) schedules a debounced save through
+// the PIN session (gatePin — the PIN Evan entered once at the page gate);
+// there is no save button. A failed save never drops the edit: rfDirty
+// stays set, the status line says so, and the next edit (or a tab return)
+// retries. View switches re-render from the same in-memory table, so
+// nothing is lost flipping between Table and Cards.
+var rfTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}]}
+var rfLoaded = false;
+var rfView = null;       // "grid" | "cards" — default picked from width
+var rfRow = 0;           // card view: current row index
+var rfCard = 0;          // card view: current column index
+var rfTimer = null;      // pending auto-save debounce
+var rfDirty = false;     // in-memory table holds edits not yet confirmed saved
+var rfSaving = false;    // a saveResearchFlow call is in flight
+var rfSeq = 0;           // id counter for new rows/columns
+
+function rfStatus(msg, isErr) {
+  var el = document.getElementById('rfStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = isErr ? "live-note err" : "live-note";
+  el.style.margin = "0";
+}
+function rfNewId(prefix) {
+  rfSeq += 1;
+  return prefix + "-" + Date.now().toString(36) + "-" + rfSeq;
+}
+function rfTitle(colId, idx) {
+  if (!rfTable || !rfTable.rows.length) return "Column " + (idx + 1);
+  var t = String((rfTable.rows[0].cells || {})[colId] || "").trim();
+  return t || ("Column " + (idx + 1));
+}
+
+async function loadResearchFlow() {
+  if (rfDirty && rfTable) { renderResearchFlow(); return; } // unsaved edits stay put
+  if (rfSaving && rfTable) { renderResearchFlow(); return; } // a save is landing; don't race it
+  rfStatus("Loading…", false);
+  try {
+    var data = await workerCall("getResearchFlow", {});
+    rfTable = data.table;
+    rfLoaded = true;
+    rfDirty = false;
+    if (rfView === null) rfView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "grid";
+    rfRow = Math.min(rfRow, Math.max(0, rfTable.rows.length - 1));
+    rfCard = Math.min(rfCard, Math.max(0, rfTable.columns.length - 1));
+    renderResearchFlow();
+    rfStatus("Loaded — auto-save on as you type", false);
+  } catch (e) {
+    rfStatus("Could not load the table — " + e.message, true);
+  }
+}
+
+function renderResearchFlow() {
+  if (!rfTable) return;
+  document.getElementById('rfGridWrap').style.display = rfView === "grid" ? "" : "none";
+  document.getElementById('rfCards').style.display = rfView === "cards" ? "" : "none";
+  document.getElementById('rfViewGrid').classList.toggle('active', rfView === "grid");
+  document.getElementById('rfViewCards').classList.toggle('active', rfView === "cards");
+  if (rfView === "grid") renderRfGrid(); else renderRfCard();
+}
+
+function renderRfGrid() {
+  var wrap = document.getElementById('rfGridWrap');
+  var cols = rfTable.columns;
+  var html = '<table class="rf-table"><tbody>';
+  rfTable.rows.forEach(function (row, ri) {
+    html += '<tr' + (ri === 0 ? ' class="rf-titles"' : '') + '>';
+    html += '<td class="rf-gutter">' + (ri === 0 ? "Titles" : String(ri + 1)) + '</td>';
+    cols.forEach(function (cid) {
+      html += '<td><textarea class="rf-cell" data-rf-row="' + ri + '" data-rf-col="' + esc(cid) + '" rows="' + (ri === 0 ? 1 : 2) + '" placeholder="' + (ri === 0 ? "Column title" : "") + '">' + esc(row.cells[cid] || "") + '</textarea></td>';
+    });
+    if (ri === 0) html += '<td class="rf-addcol-th"><button type="button" class="ghost" data-rf-addcol="1" title="Add a column at the end">＋</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  html += '<p style="margin:8px 0 0"><button type="button" data-rf-addrow="1">＋ Add row</button></p>';
+  wrap.innerHTML = html;
+  Array.prototype.forEach.call(wrap.querySelectorAll('.rf-cell'), function (ta) {
+    ta.addEventListener('input', function () {
+      var ri = parseInt(ta.getAttribute('data-rf-row'), 10);
+      var cid = ta.getAttribute('data-rf-col');
+      rfSetCell(ri, cid, ta.value);
+    });
+  });
+  var ac = wrap.querySelector('[data-rf-addcol]');
+  if (ac) ac.addEventListener('click', rfAddColumn);
+  var ar = wrap.querySelector('[data-rf-addrow]');
+  if (ar) ar.addEventListener('click', function () { rfAddRow(); });
+}
+
+function renderRfCard() {
+  if (!rfTable.rows.length) return;
+  rfRow = Math.max(0, Math.min(rfRow, rfTable.rows.length - 1));
+  rfCard = Math.max(0, Math.min(rfCard, rfTable.columns.length - 1));
+  var row = rfTable.rows[rfRow];
+  var cid = rfTable.columns[rfCard];
+  document.getElementById('rfRowLabel').textContent =
+    (rfRow === 0 ? "Row 1 — titles" : "Row " + (rfRow + 1)) + " of " + rfTable.rows.length;
+  document.getElementById('rfCardHead').textContent =
+    rfRow === 0 ? ("Column " + (rfCard + 1) + " title") : rfTitle(cid, rfCard);
+  var ta = document.getElementById('rfCardText');
+  if (ta.value !== (row.cells[cid] || "")) ta.value = row.cells[cid] || "";
+  ta.placeholder = rfRow === 0 ? "Type the column title…" : "Type here…";
+  document.getElementById('rfCardPos').textContent = (rfCard + 1) + " / " + rfTable.columns.length;
+  var dots = "";
+  rfTable.columns.forEach(function (c, i) { dots += '<span class="' + (i === rfCard ? "on" : "") + '">●</span>'; });
+  document.getElementById('rfDots').innerHTML = dots;
+  document.getElementById('rfRowPrev').disabled = rfRow <= 0;
+  document.getElementById('rfRowNext').disabled = rfRow >= rfTable.rows.length - 1;
+  document.getElementById('rfCardPrev').disabled = rfCard <= 0;
+  document.getElementById('rfCardNext').disabled = rfCard >= rfTable.columns.length - 1;
+}
+
+function rfSetCell(ri, cid, value) {
+  if (!rfTable || !rfTable.rows[ri]) return;
+  rfTable.rows[ri].cells[cid] = value;
+  rfDirty = true;
+  scheduleResearchSave();
+  // Editing a title in row 1 renames the card headers — refresh the card
+  // header only (never the textarea being typed in).
+  if (ri === 0 && rfView === "cards") {
+    document.getElementById('rfCardHead').textContent =
+      rfRow === 0 ? ("Column " + (rfCard + 1) + " title") : rfTitle(rfTable.columns[rfCard], rfCard);
+  }
+}
+
+function rfAddColumn() {
+  if (!rfTable) return;
+  var cid = rfNewId("col");
+  rfTable.columns.push(cid);
+  rfTable.rows.forEach(function (row) { row.cells[cid] = ""; });
+  rfDirty = true;
+  scheduleResearchSave();
+  if (rfView === "cards") rfCard = rfTable.columns.length - 1; // land on the new card at the end
+  renderResearchFlow();
+  rfStatus("Column added at the end — saving…", false);
+}
+
+function rfAddRow() {
+  if (!rfTable) return;
+  var cells = {};
+  rfTable.columns.forEach(function (cid) { cells[cid] = ""; });
+  rfTable.rows.push({ id: rfNewId("row"), cells: cells });
+  rfDirty = true;
+  scheduleResearchSave();
+  if (rfView === "cards") { rfRow = rfTable.rows.length - 1; rfCard = 0; }
+  renderResearchFlow();
+  rfStatus("Row added — saving…", false);
+  return rfTable.rows.length - 1;
+}
+
+function scheduleResearchSave() {
+  if (rfTimer) clearTimeout(rfTimer);
+  rfTimer = setTimeout(function () { rfTimer = null; saveResearchFlowNow(); }, 900);
+}
+
+async function saveResearchFlowNow() {
+  if (rfSaving || !rfDirty || !rfTable) return;
+  var pin = gatePin();
+  if (!pin) {
+    rfStatus("Not saved — no PIN session. Reload the page and enter your PIN at the gate; your edits are kept here and save on the next change.", true);
+    return;
+  }
+  rfSaving = true;
+  rfStatus("Saving…", false);
+  var snapshot = JSON.stringify(rfTable);
+  try {
+    await workerCall("saveResearchFlow", { table: rfTable }, pin);
+    rfSaving = false;
+    if (JSON.stringify(rfTable) === snapshot) {
+      rfDirty = false;
+      rfStatus("Saved ✓", false);
+    } else {
+      scheduleResearchSave(); // typed during the save — save the newer state
+    }
+  } catch (e) {
+    rfSaving = false;
+    rfStatus((e.status === 403)
+      ? "Not saved — wrong PIN session. Reload the page and enter your PIN at the gate; your edits are kept here."
+      : "Not saved — " + e.message + " Your edits are kept here and save on the next change.", true);
+  }
+}
+
+function flushResearchSave() {
+  if (rfTimer) { clearTimeout(rfTimer); rfTimer = null; }
+  if (rfDirty) saveResearchFlowNow();
+}
+
+document.getElementById('rfViewGrid').addEventListener('click', function () { rfView = "grid"; renderResearchFlow(); });
+document.getElementById('rfViewCards').addEventListener('click', function () { rfView = "cards"; renderResearchFlow(); });
+document.getElementById('rfAddCol').addEventListener('click', rfAddColumn);
+document.getElementById('rfAddRow').addEventListener('click', function () { rfAddRow(); });
+document.getElementById('rfRefresh').addEventListener('click', function () {
+  if (rfDirty && !window.confirm("You have edits that have not saved yet. Refreshing reloads the stored table and drops them. Refresh anyway?")) return;
+  rfDirty = false;
+  loadResearchFlow();
+});
+document.getElementById('rfCardText').addEventListener('input', function () {
+  if (!rfTable) return;
+  rfSetCell(rfRow, rfTable.columns[rfCard], this.value);
+});
+document.getElementById('rfCardPrev').addEventListener('click', function () { if (rfCard > 0) { rfCard -= 1; renderRfCard(); } });
+document.getElementById('rfCardNext').addEventListener('click', function () { if (rfCard < rfTable.columns.length - 1) { rfCard += 1; renderRfCard(); } });
+document.getElementById('rfRowPrev').addEventListener('click', function () { if (rfRow > 0) { rfRow -= 1; renderRfCard(); } });
+document.getElementById('rfRowNext').addEventListener('click', function () { if (rfRow < rfTable.rows.length - 1) { rfRow += 1; renderRfCard(); } });
+(function () {
+  var card = document.getElementById('rfCard'), sx = null, sy = null;
+  card.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  card.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
+    if (dx < 0 && rfCard < rfTable.columns.length - 1) { rfCard += 1; renderRfCard(); }
+    if (dx > 0 && rfCard > 0) { rfCard -= 1; renderRfCard(); }
+  }, { passive: true });
+})();
+if (typeof window !== 'undefined' && window.addEventListener) {
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushResearchSave(); });
+}
+
 // --- page tabs (Content / Links / To Do) --------------------------------------
 var linksLoaded = false;
 var todoTabLoaded = false;
@@ -3994,6 +4294,7 @@ function showDashTab(name) {
   document.getElementById('checklistTab').style.display = name === "checklist" ? "" : "none";
   document.getElementById('hubsTab').style.display = name === "hubs" ? "" : "none";
   document.getElementById('loginsTab').style.display = name === "logins" ? "" : "none";
+  document.getElementById('researchTab').style.display = name === "research" ? "" : "none";
   document.getElementById('designerTab').style.display = name === "hubs" && hubSubCurrent === "designer" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
@@ -4001,9 +4302,11 @@ function showDashTab(name) {
   document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
   document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
   document.getElementById('tabBtnLogins').classList.toggle('active', name === "logins");
+  document.getElementById('tabBtnResearch').classList.toggle('active', name === "research");
   if (name === "content") placeBulkBar("content");
   if (name === "hubs" && hubSubCurrent === "kw") placeBulkBar("kw");
   if (name === "links" && !linksLoaded) loadLinksTab();
+  if (name === "research") { flushResearchSave(); loadResearchFlow(); }
   if (name === "checklist") loadChecklist();
   if (name === "logins") loadLoginsTab();
   if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
@@ -4905,14 +5208,22 @@ function renderLinksTab() {
   var count = document.getElementById('linksCount');
   var filter = document.getElementById('linksTagFilter').value;
   var tagged = linksData.filter(function (l) { return (l.tags || []).length; }).length;
+  var flagged = linksData.filter(function (l) { return l.mine; }).length;
   var links = linksData.filter(function (l) {
     return filter === "all" || (filter === "tagged") === !!(l.tags || []).length;
   });
   count.textContent = linksData.length + " links · " + tagged + " tagged by you · " +
-    (linksData.length - tagged) + " untagged" + (filter !== "all" ? " · showing " + links.length : "");
+    (linksData.length - tagged) + " untagged · " + flagged + " flagged for transcript" +
+    (filter !== "all" ? " · showing " + links.length : "");
   box.innerHTML = links.map(function (l) {
     var title = String(l.title || "").trim();
+    var flagState = l.mined ? '<div class="link-flag-state done">mined ✓</div>'
+      : (l.status === "Done" ? '<div class="link-flag-state done">transcribed ✓</div>'
+      : (l.mine ? '<div class="link-flag-state queued">queued</div>' : ''));
     return '<div class="link-row" data-link-id="' + esc(l.id) + '">' +
+      '<div class="link-flag"><button class="link-flag-btn' + (l.mine ? ' on' : '') + '" type="button"' +
+      (l.id ? '' : ' disabled') + ' aria-pressed="' + (l.mine ? 'true' : 'false') + '"' +
+      ' title="Flag for transcript" aria-label="Flag for transcript: ' + esc(title || l.url) + '">🚩</button>' + flagState + '</div>' +
       '<div class="link-main"><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(title || l.url) + '</a>' +
       (title ? '<div class="link-url" title="' + esc(l.url) + '">' + esc(l.url) + '</div>' : '') +
       (l.savedNote ? '<div class="link-saved-note">Saved note: ' + esc(l.savedNote) + '</div>' : '') +
@@ -4933,7 +5244,7 @@ async function loadLinksTab() {
   try {
     var data = await workerCall("getLinks", {});
     linksData = (data.links || []).map(function (l) {
-      return typeof l === "string" ? { id: "", title: "", url: l, notes: "", savedNote: "", tags: [] } : l;
+      return typeof l === "string" ? { id: "", title: "", url: l, notes: "", savedNote: "", tags: [], mine: false, mined: false, status: "" } : l;
     });
     linksLoaded = true;
     renderLinksTab();
@@ -4961,6 +5272,34 @@ async function loadLinksTab() {
         input.value = parseTagInput(parts.join(",")).join(", ") + ", ";
         wrap.querySelector('.link-tag-suggest').style.display = "none";
         input.focus(); return;
+      }
+      var flagBtn = ev.target.closest ? ev.target.closest('.link-flag-btn') : null;
+      if (flagBtn && !flagBtn.disabled) {
+        var frow = flagBtn.closest('.link-row');
+        var fid = frow.getAttribute('data-link-id');
+        var fstatus = frow.querySelector('.link-save-status');
+        var want = !flagBtn.classList.contains('on');
+        flagBtn.disabled = true;
+        fstatus.className = "link-save-status";
+        fstatus.textContent = "Saving flag\u2026";
+        try {
+          var fsaved = await workerCall("saveLinkFlag", { id: fid, flag: want }, gatePin());
+          if (fsaved.mine !== want) throw new Error("saved flag did not read back exactly");
+          var frec = linksData.find(function (l) { return l.id === fid; });
+          if (frec) frec.mine = fsaved.mine;
+          renderLinksTab();
+          var newRow = box.querySelector('.link-row[data-link-id="' + fid + '"]');
+          if (newRow) newRow.querySelector('.link-save-status').textContent =
+            fsaved.mine ? "Flagged for transcript ✓" : "Flag removed ✓";
+        } catch (e) {
+          fstatus.className = "link-save-status err";
+          fstatus.textContent = (e.status === 403)
+            ? "Wrong PIN \u2014 reload and enter your PIN at the gate."
+            : "Flag not saved: " + e.message;
+        } finally {
+          flagBtn.disabled = false;
+        }
+        return;
       }
       var btn = ev.target.closest ? ev.target.closest('.link-save, .link-save-tags') : null;
       if (!btn || btn.disabled) return;
@@ -8495,6 +8834,7 @@ document.getElementById('tabBtnToDo').addEventListener('click', function () { sh
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
 document.getElementById('tabBtnHubs').addEventListener('click', function () { showDashTab("hubs"); });
 document.getElementById('tabBtnLogins').addEventListener('click', function () { showDashTab("logins"); });
+document.getElementById('tabBtnResearch').addEventListener('click', function () { showDashTab("research"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
 document.getElementById('lgAddName').addEventListener('keydown', function (e) { if (e.key === 'Enter') lgAdd(); });
@@ -8514,6 +8854,29 @@ document.getElementById('todoAddBtn').addEventListener('click', submitToDoAdd);
 document.getElementById('todoAddHub').addEventListener('change', refreshToDoAddForm);
 document.getElementById('todoAddTopic').addEventListener('change', refreshToDoAddForm);
 document.getElementById('linksRefresh').addEventListener('click', function () { linksLoaded = false; loadLinksTab(); });
+document.getElementById('linksRunTranscripts').addEventListener('click', async function () {
+  var btn = this, status = document.getElementById('linksRunStatus');
+  btn.disabled = true;
+  status.className = "live-note";
+  status.textContent = "Checking the flagged queue\u2026";
+  try {
+    var r = await workerCall("runLinkTranscripts", {}, gatePin());
+    if (!r.queued) {
+      status.textContent = "No links are flagged for transcript. Flag a link first.";
+    } else {
+      status.textContent = r.queued + " flagged link" + (r.queued === 1 ? "" : "s") +
+        " queued \u2014 run request recorded. The transcript pipeline runs them on its next gated run (up to " +
+        (r.perRunCap || 5) + " at a time); unflagged links are never touched.";
+    }
+  } catch (e) {
+    status.className = "live-note err";
+    status.textContent = (e.status === 403)
+      ? "Wrong PIN \u2014 reload and enter your PIN at the gate."
+      : "Run request failed: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
 document.getElementById('notesClose').addEventListener('click', closeNotes);
 document.getElementById('notesSave').addEventListener('click', function () {
   if (notesTimer) { clearTimeout(notesTimer); notesTimer = null; }
