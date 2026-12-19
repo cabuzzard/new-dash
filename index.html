@@ -730,6 +730,10 @@
       #researchTab .rf-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
       #researchTab .rf-draghandle:active { cursor:grabbing; }
       #researchTab td.rf-drop-target, #researchTab .rf-addcol-th.rf-drop-target { box-shadow:inset 0 0 0 2px #2fae5f; }
+      #researchTab table.rf-table.rf-fixed { table-layout:fixed; }
+      #researchTab tr.rf-titles td[data-rf-coltd] { position:relative; }
+      #researchTab .rf-resizer { position:absolute; top:0; right:-6px; width:12px; height:100%; cursor:col-resize; z-index:3; touch-action:none; }
+      #researchTab .rf-resizer:hover, #researchTab .rf-resizer.rf-resizing { background:rgba(47,174,95,.35); border-radius:3px; }
       #researchTab .rf-chart { background:#141a15; border:1px solid #2a332d; border-radius:14px; padding:16px 16px 6px; margin:0 0 26px; }
       #researchTab .rf-chart-title { font-size:21px; line-height:1.2; letter-spacing:-0.01em; margin:0 0 4px; color:#e8ece9; }
       #researchTab .rf-chart .rf-flow { margin-bottom:10px; }
@@ -4205,7 +4209,7 @@ async function saveWrite() {
 // stays set, the status line says so, and the next edit (or a tab return)
 // retries. View switches re-render from the same in-memory table, so
 // nothing is lost flipping between Table and Cards.
-var rfTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}]}
+var rfTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}], widths?: {colId: px}}
 var rfLoaded = false;
 var rfView = null;       // "grid" | "cards" — default picked from width
 var rfRow = 0;           // card view: current row index
@@ -4263,13 +4267,21 @@ function renderResearchFlow() {
 function renderRfGrid() {
   var wrap = document.getElementById('rfGridWrap');
   var cols = rfTable.columns;
-  var html = '<table class="rf-table"><tbody>';
+  // Column widths: rfTable.widths ({colId: px}) rides inside the saved
+  // table. Once any width is set, the table switches to fixed layout with
+  // exact pixel columns; before that it renders exactly as it always has.
+  var widths = rfTable.widths || null;
+  var anyW = !!(widths && cols.some(function (c) { return widths[c]; }));
+  var html = '<table class="rf-table' + (anyW ? ' rf-fixed' : '') + '"' + (anyW ? ' style="width:' + rfTableWidthPx() + 'px"' : '') + '>';
+  html += '<colgroup><col' + (anyW ? ' style="width:42px"' : '') + '>';
+  cols.forEach(function (cid) { html += '<col' + (anyW ? ' style="width:' + rfColW(cid) + 'px"' : '') + '>'; });
+  html += '<col' + (anyW ? ' style="width:52px"' : '') + '></colgroup><tbody>';
   rfTable.rows.forEach(function (row, ri) {
     html += '<tr' + (ri === 0 ? ' class="rf-titles"' : '') + '>';
     html += '<td class="rf-gutter">' + (ri === 0 ? "Titles" : String(ri + 1)) + '</td>';
     cols.forEach(function (cid) {
       if (ri === 0) {
-        html += '<td data-rf-coltd="' + esc(cid) + '"><span class="rf-draghandle" draggable="true" data-rf-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><textarea class="rf-cell" data-rf-row="0" data-rf-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea></td>';
+        html += '<td data-rf-coltd="' + esc(cid) + '"><span class="rf-draghandle" draggable="true" data-rf-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><textarea class="rf-cell" data-rf-row="0" data-rf-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea><span class="rf-resizer" data-rf-resize="' + esc(cid) + '" title="Drag to change this column width — double-click resets it"></span></td>';
       } else {
         html += '<td><textarea class="rf-cell" data-rf-row="' + ri + '" data-rf-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea></td>';
       }
@@ -4335,6 +4347,19 @@ function renderRfGrid() {
       rfMoveColumn(from, null, true);
     });
   }
+  // Column width resize: the .rf-resizer strip sits on the RIGHT EDGE of
+  // each titles-row cell and uses pointer events — a separate gesture from
+  // the ⠿ handle's HTML5 drag (reorder), so the two never fight. Dragging
+  // resizes live; the width auto-saves with the table on release.
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rf-resize]'), function (rz) {
+    rz.addEventListener('pointerdown', function (e) { rfStartColResize(e, rz, wrap); });
+    rz.addEventListener('click', function (e) { e.stopPropagation(); });
+    rz.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      rfResetColWidth(rz.getAttribute('data-rf-resize'));
+    });
+  });
 }
 
 var rfDragCol = null;    // column id being dragged by its titles-row handle
@@ -4365,6 +4390,86 @@ function rfMoveColumn(fromCid, toCid, toEnd) {
   scheduleResearchSave();
   renderResearchFlow();
   rfStatus("Column moved — saving…", false);
+}
+
+var RF_COL_MIN_W = 90;       // a column can narrow to this, never vanish
+var RF_COL_DEFAULT_W = 240;  // width for a column with no saved width
+
+function rfColW(cid) {
+  var w = (rfTable && rfTable.widths) ? rfTable.widths[cid] : 0;
+  return (typeof w === "number" && w > 0) ? w : RF_COL_DEFAULT_W;
+}
+
+// Total table width in fixed layout: gutter (42) + data columns + the ＋
+// column (52). The wrap scrolls sideways when this exceeds the pane.
+function rfTableWidthPx() {
+  var total = 42 + 52;
+  rfTable.columns.forEach(function (cid) { total += rfColW(cid); });
+  return total;
+}
+
+// Seed every column's width from what is on screen right now, so the first
+// resize switches the table to fixed layout without any column jumping:
+// unmeasured columns keep the width they already render at.
+function rfSeedWidthsFromDom(wrap) {
+  if (!rfTable.widths) rfTable.widths = {};
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rf-coltd]'), function (td) {
+    var cid = td.getAttribute('data-rf-coltd');
+    if (!rfTable.widths[cid]) rfTable.widths[cid] = td.offsetWidth || RF_COL_DEFAULT_W;
+  });
+}
+
+// Push the in-memory widths into the live table (drag feedback — no
+// re-render, so the drag stays smooth and no textarea loses focus).
+function rfApplyWidthsLive(wrap) {
+  var table = wrap.querySelector('.rf-table');
+  if (!table) return;
+  table.classList.add('rf-fixed');
+  table.style.width = rfTableWidthPx() + 'px';
+  var colEls = table.querySelectorAll('colgroup col');
+  if (colEls[0]) colEls[0].style.width = '42px';
+  if (colEls[rfTable.columns.length + 1]) colEls[rfTable.columns.length + 1].style.width = '52px';
+  rfTable.columns.forEach(function (cid, i) {
+    if (colEls[i + 1]) colEls[i + 1].style.width = rfColW(cid) + 'px';
+  });
+}
+
+function rfStartColResize(e, rz, wrap) {
+  if (!rfTable) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var cid = rz.getAttribute('data-rf-resize');
+  rfSeedWidthsFromDom(wrap);
+  var startX = e.clientX;
+  var startW = rfColW(cid);
+  rz.classList.add('rf-resizing');
+  var move = function (ev) {
+    rfTable.widths[cid] = Math.max(RF_COL_MIN_W, Math.round(startW + (ev.clientX - startX)));
+    rfApplyWidthsLive(wrap);
+  };
+  var up = function () {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    rz.classList.remove('rf-resizing');
+    rfDirty = true;
+    scheduleResearchSave();
+    rfStatus("Column width set — saving…", false);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
+// Double-click on the edge strip: back to the default width. If it was the
+// last saved width, the widths map goes away and the table returns to its
+// original free layout.
+function rfResetColWidth(cid) {
+  if (!rfTable || !rfTable.widths || !rfTable.widths[cid]) return;
+  delete rfTable.widths[cid];
+  if (!Object.keys(rfTable.widths).length) delete rfTable.widths;
+  rfDirty = true;
+  scheduleResearchSave();
+  renderResearchFlow();
+  rfStatus("Column width reset to default — saving…", false);
 }
 
 function renderRfCard() {
