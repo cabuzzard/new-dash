@@ -606,7 +606,7 @@
 
   <div id="researchTab" style="display:none">
     <h1>research flow</h1>
-    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
+    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one card per row — the row's first entry is the card's heading and the rest of the row sits on the same card, ready to type in. Sort the deck from the strip at the top: stack sort criteria up as chips, first chip sorts first. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
     <p style="margin:0 0 12px"><a href="#" id="rfWritingLink" style="color:#7fb98a;font-size:15px">Writing Ideas — all ideas, hooks &amp; styles →</a></p>
     <section class="rf-chart">
       <h2 class="rf-chart-title">The Writing Flow — process &amp; skills map</h2>
@@ -688,14 +688,20 @@
     </div>
     <div id="rfGridWrap" style="overflow-x:auto"></div>
     <div id="rfCards" style="display:none">
+      <div id="rfSortBar" class="rf-sortbar">
+        <span class="rf-sort-label">Sort</span>
+        <span id="rfSortChips" class="rf-sort-chips"></span>
+        <button id="rfSortAdd" class="ghost" type="button">＋ Sort</button>
+      </div>
+      <div id="rfSortPicker" class="rf-sort-picker" style="display:none"></div>
       <div class="rf-rowbar">
-        <button id="rfRowPrev" class="ghost" type="button">‹ Row</button>
+        <button id="rfRowPrev" class="ghost" type="button">‹ Card</button>
         <span id="rfRowLabel" class="live-note" style="margin:0"></span>
-        <button id="rfRowNext" class="ghost" type="button">Row ›</button>
+        <button id="rfRowNext" class="ghost" type="button">Card ›</button>
       </div>
       <div id="rfCard" class="rf-card">
-        <div id="rfCardHead" class="rf-card-head"></div>
-        <textarea id="rfCardText" class="rf-card-text" rows="10" placeholder="Type here…"></textarea>
+        <textarea id="rfCardHead" class="rf-card-title" rows="2" placeholder="Untitled row — tap to type the heading…"></textarea>
+        <div id="rfCardBody" class="rf-card-body"></div>
         <div class="rf-cardbar">
           <button id="rfCardPrev" class="ghost" type="button">‹</button>
           <span id="rfCardPos" class="live-note" style="margin:0"></span>
@@ -703,7 +709,7 @@
           <button id="rfCardNext" class="ghost" type="button">›</button>
         </div>
       </div>
-      <p class="live-note" style="margin:8px 0 0">Swipe the card or use ‹ › to flip through this row's columns. ＋ Add column adds a card at the end of every row's deck; ＋ Add row starts a new row.</p>
+      <p class="live-note" style="margin:8px 0 0">One card per row: the row's first entry is the heading, the rest of the row is on the card — type in any block. The sort strip at the top always shows how the deck is ordered: ＋ Sort adds a criterion, tap a chip to flip its direction, × removes it. Swipe the card or use ‹ › to flip. ＋ Add row starts a new card.</p>
     </div>
     <style>
       #researchTab table.rf-table { border-collapse:collapse; width:100%; font-size:13.5px; }
@@ -717,15 +723,31 @@
       #researchTab .rf-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
       #researchTab .rf-rowbar .live-note { flex:1; text-align:center; }
       #researchTab .rf-card { border:1px solid #2a332d; border-radius:12px; background:#1a211c; padding:14px; max-width:640px; margin:0 auto; touch-action:pan-y; }
-      #researchTab .rf-card-head { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#8a978d; margin:0 0 8px; min-height:18px; }
-      #researchTab .rf-card-text { width:100%; box-sizing:border-box; font-family:inherit; font-size:17px; line-height:1.5; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; resize:vertical; }
-      #researchTab .rf-card-text:focus { outline:none; border-color:#2fae5f; }
       #researchTab .rf-cardbar { display:flex; align-items:center; gap:10px; margin-top:10px; }
       #researchTab .rf-cardbar .live-note { white-space:nowrap; }
       #researchTab .rf-dots { flex:1; text-align:center; color:#43524a; font-size:12px; letter-spacing:3px; overflow:hidden; white-space:nowrap; }
       #researchTab .rf-dots .on { color:#2fae5f; }
       #researchTab .rf-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
       #researchTab .rf-rowbar button { min-height:40px; }
+      #researchTab .rf-sortbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+      #researchTab .rf-sort-label { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; margin-right:2px; }
+      #researchTab .rf-sort-none { font-size:13px; color:#8a978d; font-style:italic; }
+      #researchTab .rf-chip { display:inline-flex; align-items:stretch; border:1px solid #2fae5f; border-radius:999px; overflow:hidden; background:#1d2b20; }
+      #researchTab .rf-chip-main { background:transparent; border:0; color:#e8ece9; font-family:inherit; font-size:13.5px; padding:7px 4px 7px 11px; cursor:pointer; min-height:36px; }
+      #researchTab .rf-chip-dir { color:#7fb98a; font-weight:700; }
+      #researchTab .rf-chip-x { background:transparent; border:0; border-left:1px solid #2a332d; color:#7fb98a; font-size:16px; line-height:1; padding:0 10px; cursor:pointer; min-height:36px; }
+      #researchTab #rfSortAdd { min-height:36px; border-radius:999px; padding:5px 12px; }
+      #researchTab .rf-sort-picker { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:9px 10px; border:1px dashed #43524a; border-radius:10px; background:#141a15; }
+      #researchTab .rf-sort-picker button { min-height:38px; }
+      #researchTab .rf-card-title { display:block; width:100%; box-sizing:border-box; font-family:inherit; font-size:20px; font-weight:700; line-height:1.3; padding:5px 7px; margin:0 0 10px; background:transparent; color:#e8ece9; border:1px solid transparent; border-radius:8px; resize:vertical; min-height:40px; }
+      #researchTab .rf-card-title:focus { outline:none; border-color:#2fae5f; background:#141a15; }
+      #researchTab .rf-card-title::placeholder { color:#5c6a5f; font-weight:400; font-size:16px; }
+      #researchTab .rf-card-body { max-height:54vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+      #researchTab .rf-block { margin:0 0 11px; }
+      #researchTab .rf-block:last-child { margin-bottom:2px; }
+      #researchTab .rf-block-label { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:#8a978d; margin:0 0 4px; }
+      #researchTab .rf-block-text { width:100%; box-sizing:border-box; font-family:inherit; font-size:15.5px; line-height:1.5; padding:8px 10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; resize:vertical; }
+      #researchTab .rf-block-text:focus { outline:none; border-color:#2fae5f; }
       #researchTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
       #researchTab .rf-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
       #researchTab .rf-draghandle:active { cursor:grabbing; }
@@ -4201,8 +4223,17 @@ async function saveWrite() {
 // edited like any other row. One data model (rfTable) feeds two views:
 //   - Table: the grid; row 1 is styled as the header row but is plain
 //     editable cells; ＋ column at the right end, ＋ row at the bottom.
-//   - Cards (the phone portal): one row at a time as a deck of cards, one
-//     card per column; the card header is that column's title from row 1.
+//   - Cards (the phone portal): ONE CARD PER ROW. The row's first entry
+//     (first column's cell, or the first non-empty cell) is the card's
+//     heading; every other column shows on the same card as a labelled,
+//     editable block. A sort strip sits at the top of the deck: sort
+//     criteria stack as chips (first chip = primary sort, next breaks
+//     ties), each chip flips direction on tap and removes on ×, and
+//     ＋ Sort appends another criterion from the unused columns. The
+//     strip lives in normal flow above the deck — it never overlays a
+//     card. The deck order (rfDeck) is recomputed from the live table
+//     on every render; nothing about the order is stored. The titles
+//     row stays the first card — it is the table's heading.
 // AUTO-SAVE: every edit (either view) schedules a debounced save through
 // the PIN session (gatePin — the PIN Evan entered once at the page gate);
 // there is no save button. A failed save never drops the edit: rfDirty
@@ -4212,8 +4243,10 @@ async function saveWrite() {
 var rfTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}], widths?: {colId: px}}
 var rfLoaded = false;
 var rfView = null;       // "grid" | "cards" — default picked from width
-var rfRow = 0;           // card view: current row index
-var rfCard = 0;          // card view: current column index
+var rfRow = 0;           // card view: current position in the deck (rfDeck)
+var rfSort = [];         // card view: [{cid, dir}] — dir 1 = A→Z, -1 = Z→A; [] = table row order. View state only, never saved.
+var rfDeck = [];         // card view: row indices in display order, recomputed from rfTable on every card render
+var rfSortPickOpen = false; // card view: the inline sort-column picker is expanded
 var rfTimer = null;      // pending auto-save debounce
 var rfDirty = false;     // in-memory table holds edits not yet confirmed saved
 var rfSaving = false;    // a saveResearchFlow call is in flight
@@ -4247,7 +4280,6 @@ async function loadResearchFlow() {
     rfDirty = false;
     if (rfView === null) rfView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "grid";
     rfRow = Math.min(rfRow, Math.max(0, rfTable.rows.length - 1));
-    rfCard = Math.min(rfCard, Math.max(0, rfTable.columns.length - 1));
     renderResearchFlow();
     rfStatus("Loaded — auto-save on as you type", false);
   } catch (e) {
@@ -4377,7 +4409,6 @@ function rfMoveColumn(fromCid, toCid, toEnd) {
   var cols = rfTable.columns;
   var from = cols.indexOf(fromCid);
   if (from < 0) return;
-  var keepCardCid = cols[rfCard];
   cols.splice(from, 1);
   if (toEnd) {
     cols.push(fromCid);
@@ -4385,7 +4416,6 @@ function rfMoveColumn(fromCid, toCid, toEnd) {
     var at = cols.indexOf(toCid);
     if (at < 0) cols.push(fromCid); else cols.splice(at, 0, fromCid);
   }
-  rfCard = Math.max(0, cols.indexOf(keepCardCid));
   rfDirty = true;
   scheduleResearchSave();
   renderResearchFlow();
@@ -4472,27 +4502,159 @@ function rfResetColWidth(cid) {
   rfStatus("Column width reset to default — saving…", false);
 }
 
+// Recompute the deck from the live table: the titles row (row 0) is
+// always the first card — it is the table's heading — and the remaining
+// rows follow the rfSort chip stack (first chip primary, later chips
+// break ties, empty cells always sink last, original row order breaks
+// any remaining tie). With no chips, the deck is plain table order.
+function rfComputeDeck() {
+  var n = rfTable ? rfTable.rows.length : 0;
+  var idx = [];
+  for (var i = 1; i < n; i++) idx.push(i);
+  if (rfSort.length) {
+    idx.sort(function (a, b) {
+      for (var k = 0; k < rfSort.length; k++) {
+        var s = rfSort[k];
+        var va = String((rfTable.rows[a].cells || {})[s.cid] || "");
+        var vb = String((rfTable.rows[b].cells || {})[s.cid] || "");
+        var ea = va.trim() === "", eb = vb.trim() === "";
+        if (ea !== eb) return ea ? 1 : -1; // blanks last, either direction
+        if (ea && eb) continue;
+        var cmp = va.localeCompare(vb, undefined, { sensitivity: "base", numeric: true });
+        if (cmp !== 0) return cmp * s.dir;
+      }
+      return a - b;
+    });
+  }
+  rfDeck = n ? [0].concat(idx) : [];
+}
+
+// The card's heading column: the first column's cell, or — when that is
+// empty — the first non-empty cell in column order. Falls back to the
+// first column so the heading field always edits a real cell.
+function rfHeadingCid(row) {
+  var cols = rfTable.columns;
+  for (var i = 0; i < cols.length; i++) {
+    if (String((row.cells || {})[cols[i]] || "").trim() !== "") return cols[i];
+  }
+  return cols.length ? cols[0] : null;
+}
+
+function renderRfSortBar() {
+  var chipsEl = document.getElementById('rfSortChips');
+  if (!chipsEl || !rfTable) return;
+  // A criterion whose column no longer exists drops out of the stack.
+  rfSort = rfSort.filter(function (s) { return rfTable.columns.indexOf(s.cid) >= 0; });
+  if (!rfSort.length) {
+    chipsEl.innerHTML = '<span class="rf-sort-none">Row order — the table\u2019s own order</span>';
+  } else {
+    chipsEl.innerHTML = rfSort.map(function (s, i) {
+      var ci = rfTable.columns.indexOf(s.cid);
+      return '<span class="rf-chip">'
+        + '<button type="button" class="rf-chip-main" data-rf-sort-toggle="' + i + '" title="Tap to flip this criterion\u2019s direction">'
+        + (i + 1) + '. ' + esc(rfTitle(s.cid, ci)) + ' <span class="rf-chip-dir">' + (s.dir === 1 ? "A\u2192Z" : "Z\u2192A") + '</span></button>'
+        + '<button type="button" class="rf-chip-x" data-rf-sort-remove="' + i + '" title="Remove this sort criterion" aria-label="Remove sort criterion">\u00d7</button>'
+        + '</span>';
+    }).join("");
+    Array.prototype.forEach.call(chipsEl.querySelectorAll('[data-rf-sort-toggle]'), function (b) {
+      b.addEventListener('click', function () {
+        var i = parseInt(b.getAttribute('data-rf-sort-toggle'), 10);
+        if (rfSort[i]) { rfSort[i].dir = -rfSort[i].dir; rfApplySort(); }
+      });
+    });
+    Array.prototype.forEach.call(chipsEl.querySelectorAll('[data-rf-sort-remove]'), function (b) {
+      b.addEventListener('click', function () {
+        var i = parseInt(b.getAttribute('data-rf-sort-remove'), 10);
+        rfSort.splice(i, 1);
+        rfApplySort();
+      });
+    });
+  }
+  var addBtn = document.getElementById('rfSortAdd');
+  if (addBtn) addBtn.style.display = rfSort.length >= rfTable.columns.length ? "none" : "";
+  renderRfSortPicker();
+}
+
+// The picker expands INLINE inside the sort strip (never over the deck):
+// one button per column not already in the stack. Picking appends that
+// column as the next criterion (A→Z) and closes the picker.
+function renderRfSortPicker() {
+  var p = document.getElementById('rfSortPicker');
+  if (!p || !rfTable) return;
+  if (!rfSortPickOpen) { p.style.display = "none"; p.innerHTML = ""; return; }
+  var used = {};
+  rfSort.forEach(function (s) { used[s.cid] = true; });
+  var rest = rfTable.columns.filter(function (cid) { return !used[cid]; });
+  if (!rest.length) { p.style.display = "none"; p.innerHTML = ""; rfSortPickOpen = false; return; }
+  p.innerHTML = '<span class="rf-sort-label">Sort by</span>' + rest.map(function (cid) {
+    var ci = rfTable.columns.indexOf(cid);
+    return '<button type="button" class="ghost" data-rf-sort-pick="' + esc(cid) + '">' + esc(rfTitle(cid, ci)) + '</button>';
+  }).join("");
+  p.style.display = "";
+  Array.prototype.forEach.call(p.querySelectorAll('[data-rf-sort-pick]'), function (b) {
+    b.addEventListener('click', function () {
+      rfSort.push({ cid: b.getAttribute('data-rf-sort-pick'), dir: 1 });
+      rfSortPickOpen = false;
+      rfApplySort();
+    });
+  });
+}
+
+// Any change to the criteria: re-sort from the live data and re-deal the
+// deck from the top of the new order.
+function rfApplySort() {
+  rfRow = 0;
+  renderRfSortBar();
+  if (rfView === "cards") renderRfCard();
+  rfStatus(rfSort.length ? "Deck sorted — first chip first" : "Deck in row order", false);
+}
+
 function renderRfCard() {
-  if (!rfTable.rows.length) return;
-  rfRow = Math.max(0, Math.min(rfRow, rfTable.rows.length - 1));
-  rfCard = Math.max(0, Math.min(rfCard, rfTable.columns.length - 1));
-  var row = rfTable.rows[rfRow];
-  var cid = rfTable.columns[rfCard];
+  if (!rfTable || !rfTable.rows.length) return;
+  renderRfSortBar();
+  rfComputeDeck();
+  rfRow = Math.max(0, Math.min(rfRow, rfDeck.length - 1));
+  var ri = rfDeck[rfRow];
+  var row = rfTable.rows[ri];
+  var headCid = rfHeadingCid(row);
   document.getElementById('rfRowLabel').textContent =
-    (rfRow === 0 ? "Row 1 — titles" : "Row " + (rfRow + 1)) + " of " + rfTable.rows.length;
-  document.getElementById('rfCardHead').textContent =
-    rfRow === 0 ? ("Column " + (rfCard + 1) + " title") : rfTitle(cid, rfCard);
-  var ta = document.getElementById('rfCardText');
-  if (ta.value !== (row.cells[cid] || "")) ta.value = row.cells[cid] || "";
-  ta.placeholder = rfRow === 0 ? "Type the column title…" : "Type here…";
-  document.getElementById('rfCardPos').textContent = (rfCard + 1) + " / " + rfTable.columns.length;
+    (ri === 0 ? "Titles row" : "Row " + (ri + 1)) + " · Card " + (rfRow + 1) + " of " + rfDeck.length;
+  var head = document.getElementById('rfCardHead');
+  var headVal = headCid ? (row.cells[headCid] || "") : "";
+  if (head.value !== headVal) head.value = headVal;
+  head.placeholder = ri === 0 ? "Type the first column\u2019s title\u2026" : "Untitled row — tap to type the heading\u2026";
+  head.setAttribute('data-rf-head-row', String(ri));
+  head.setAttribute('data-rf-head-col', headCid || "");
+  var body = document.getElementById('rfCardBody');
+  var html = "";
+  rfTable.columns.forEach(function (cid, ci) {
+    if (cid === headCid) return; // the heading's own column lives in the title field
+    var label = ri === 0 ? ("Column " + (ci + 1) + " title") : rfTitle(cid, ci);
+    html += '<div class="rf-block"><label class="rf-block-label" data-rf-block-label="' + esc(cid) + '" for="rfBlock-' + ri + '-' + esc(cid) + '">' + esc(label) + '</label>'
+      + '<textarea class="rf-block-text" id="rfBlock-' + ri + '-' + esc(cid) + '" data-rf-block-row="' + ri + '" data-rf-block-col="' + esc(cid) + '" rows="3" placeholder="Type here\u2026">' + esc(row.cells[cid] || "") + '</textarea></div>';
+  });
+  body.innerHTML = html;
+  body.scrollTop = 0;
+  Array.prototype.forEach.call(body.querySelectorAll('.rf-block-text'), function (ta) {
+    ta.addEventListener('input', function () {
+      rfSetCell(parseInt(ta.getAttribute('data-rf-block-row'), 10), ta.getAttribute('data-rf-block-col'), ta.value);
+    });
+  });
+  document.getElementById('rfCardPos').textContent = (rfRow + 1) + " / " + rfDeck.length;
   var dots = "";
-  rfTable.columns.forEach(function (c, i) { dots += '<span class="' + (i === rfCard ? "on" : "") + '">●</span>'; });
+  rfDeck.forEach(function (r, i) { dots += '<span class="' + (i === rfRow ? "on" : "") + '">●</span>'; });
   document.getElementById('rfDots').innerHTML = dots;
-  document.getElementById('rfRowPrev').disabled = rfRow <= 0;
-  document.getElementById('rfRowNext').disabled = rfRow >= rfTable.rows.length - 1;
-  document.getElementById('rfCardPrev').disabled = rfCard <= 0;
-  document.getElementById('rfCardNext').disabled = rfCard >= rfTable.columns.length - 1;
+  var atStart = rfRow <= 0, atEnd = rfRow >= rfDeck.length - 1;
+  document.getElementById('rfRowPrev').disabled = atStart;
+  document.getElementById('rfRowNext').disabled = atEnd;
+  document.getElementById('rfCardPrev').disabled = atStart;
+  document.getElementById('rfCardNext').disabled = atEnd;
+}
+
+function rfDeckMove(delta) {
+  if (!rfTable || !rfDeck.length) return;
+  var next = Math.max(0, Math.min(rfRow + delta, rfDeck.length - 1));
+  if (next !== rfRow) { rfRow = next; renderRfCard(); }
 }
 
 function rfSetCell(ri, cid, value) {
@@ -4500,11 +4662,23 @@ function rfSetCell(ri, cid, value) {
   rfTable.rows[ri].cells[cid] = value;
   rfDirty = true;
   scheduleResearchSave();
-  // Editing a title in row 1 renames the card headers — refresh the card
-  // header only (never the textarea being typed in).
-  if (ri === 0 && rfView === "cards") {
-    document.getElementById('rfCardHead').textContent =
-      rfRow === 0 ? ("Column " + (rfCard + 1) + " title") : rfTitle(rfTable.columns[rfCard], rfCard);
+  if (rfView !== "cards" || !rfDeck.length) return;
+  var curRi = rfDeck[rfRow];
+  var head = document.getElementById('rfCardHead');
+  // If the current card's heading cell changed somewhere other than the
+  // heading field itself, keep the heading in step (never touch the
+  // field being typed in).
+  if (head && ri === curRi && head.getAttribute('data-rf-head-col') === cid && document.activeElement !== head) {
+    head.value = value;
+  }
+  // Editing a title in row 1 renames the block labels — refresh the
+  // label elements only (never the textarea being typed in).
+  if (ri === 0) {
+    Array.prototype.forEach.call(document.querySelectorAll('#rfCardBody [data-rf-block-label]'), function (lab) {
+      var c = lab.getAttribute('data-rf-block-label');
+      var ci = rfTable.columns.indexOf(c);
+      lab.textContent = curRi === 0 ? ("Column " + (ci + 1) + " title") : rfTitle(c, ci);
+    });
   }
 }
 
@@ -4515,7 +4689,6 @@ function rfAddColumn() {
   rfTable.rows.forEach(function (row) { row.cells[cid] = ""; });
   rfDirty = true;
   scheduleResearchSave();
-  if (rfView === "cards") rfCard = rfTable.columns.length - 1; // land on the new card at the end
   renderResearchFlow();
   rfStatus("Column added at the end — saving…", false);
 }
@@ -4527,7 +4700,7 @@ function rfAddRow() {
   rfTable.rows.push({ id: rfNewId("row"), cells: cells });
   rfDirty = true;
   scheduleResearchSave();
-  if (rfView === "cards") { rfRow = rfTable.rows.length - 1; rfCard = 0; }
+  if (rfView === "cards") { rfComputeDeck(); rfRow = Math.max(0, rfDeck.indexOf(rfTable.rows.length - 1)); } // land on the new row's card, wherever the sort puts it
   renderResearchFlow();
   rfStatus("Row added — saving…", false);
   return rfTable.rows.length - 1;
@@ -4579,14 +4752,20 @@ document.getElementById('rfRefresh').addEventListener('click', function () {
   rfDirty = false;
   loadResearchFlow();
 });
-document.getElementById('rfCardText').addEventListener('input', function () {
+document.getElementById('rfCardHead').addEventListener('input', function () {
   if (!rfTable) return;
-  rfSetCell(rfRow, rfTable.columns[rfCard], this.value);
+  var cid = this.getAttribute('data-rf-head-col');
+  var ri = parseInt(this.getAttribute('data-rf-head-row'), 10);
+  if (cid && !isNaN(ri)) rfSetCell(ri, cid, this.value);
 });
-document.getElementById('rfCardPrev').addEventListener('click', function () { if (rfCard > 0) { rfCard -= 1; renderRfCard(); } });
-document.getElementById('rfCardNext').addEventListener('click', function () { if (rfCard < rfTable.columns.length - 1) { rfCard += 1; renderRfCard(); } });
-document.getElementById('rfRowPrev').addEventListener('click', function () { if (rfRow > 0) { rfRow -= 1; renderRfCard(); } });
-document.getElementById('rfRowNext').addEventListener('click', function () { if (rfRow < rfTable.rows.length - 1) { rfRow += 1; renderRfCard(); } });
+document.getElementById('rfSortAdd').addEventListener('click', function () {
+  rfSortPickOpen = !rfSortPickOpen;
+  renderRfSortPicker();
+});
+document.getElementById('rfCardPrev').addEventListener('click', function () { rfDeckMove(-1); });
+document.getElementById('rfCardNext').addEventListener('click', function () { rfDeckMove(1); });
+document.getElementById('rfRowPrev').addEventListener('click', function () { rfDeckMove(-1); });
+document.getElementById('rfRowNext').addEventListener('click', function () { rfDeckMove(1); });
 (function () {
   var card = document.getElementById('rfCard'), sx = null, sy = null;
   card.addEventListener('touchstart', function (e) {
@@ -4597,8 +4776,8 @@ document.getElementById('rfRowNext').addEventListener('click', function () { if 
     var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     sx = null;
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
-    if (dx < 0 && rfCard < rfTable.columns.length - 1) { rfCard += 1; renderRfCard(); }
-    if (dx > 0 && rfCard > 0) { rfCard -= 1; renderRfCard(); }
+    if (dx < 0) rfDeckMove(1);
+    if (dx > 0) rfDeckMove(-1);
   }, { passive: true });
 })();
 if (typeof window !== 'undefined' && window.addEventListener) {
