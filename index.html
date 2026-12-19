@@ -608,6 +608,76 @@
     <h1>research flow</h1>
     <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
     <p style="margin:0 0 12px"><a href="#" id="rfWritingLink" style="color:#7fb98a;font-size:15px">Writing Ideas — all ideas, hooks &amp; styles →</a></p>
+    <section class="rf-chart">
+      <h2 class="rf-chart-title">The Writing Flow — process &amp; skills map</h2>
+      <p class="rf-flow-cap">Plan and write posts in bulk: repurpose existing content, or process new ideas. Every skill sits where it applies; the gates decide what is ready for public.</p>
+      <div class="rf-flow">
+      <div class="rf-stage">
+        <p class="rf-stage-name">1 · Idea</p>
+        <p class="rf-stage-sub">Research the topic first — current coverage, roughly the last 30 days. Evan's dictated points stay primary.</p>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Research tools</p>
+          <p class="rf-kit-items">/last30days · Scrapling · Agent Reach · Headroom · REA · Graphify · Career Ops</p>
+        </div>
+      </div>
+      <div class="rf-arrow">→</div>
+      <div class="rf-stage">
+        <p class="rf-stage-name">2 · Skills &amp; options</p>
+        <p class="rf-stage-sub">Pick what the idea runs through.</p>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Ideas bank</p>
+          <p class="rf-kit-items">Writing Ideas table — hooks, styles, post ideas; the 5 hook families</p>
+        </div>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Design kit</p>
+          <p class="rf-kit-items">Hallmark · Impeccable · /taste · Diagram Design · UI UX Pro Max · Archify</p>
+        </div>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Build kit</p>
+          <p class="rf-kit-items">Ponytail · Superpowers · GStack · BMAD Method · GSD · Matt Pocock Skills</p>
+        </div>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Office kit</p>
+          <p class="rf-kit-items">ECC · Karpathy Skills · Caveman · Claude-Mem</p>
+        </div>
+      </div>
+      <div class="rf-arrow">→</div>
+      <div class="rf-stage">
+        <p class="rf-stage-name">3 · Writing</p>
+        <p class="rf-stage-sub">Researched post writing — never drafted from the model's head; written from the research.</p>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Production</p>
+          <p class="rf-kit-items">Skills by Anthropic · PPT Master · HyperFrames · OpenMontage</p>
+        </div>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Humanizers</p>
+          <p class="rf-kit-items">blader/humanizer (fixer) · Stop Slop rubric (the standard) · HafidIdrissi (voice match) · Quirón (measures it) · Aboudjem (keeps facts intact)</p>
+        </div>
+      </div>
+      <div class="rf-arrow">→</div>
+      <div class="rf-gates">
+        <p class="rf-gates-name">Readiness gates — all four, or it doesn't ship</p>
+        <p class="rf-gate"><b>Researched</b> — research attached, ~last 30 days, dictated points primary.</p>
+        <p class="rf-gate"><b>Supported</b> — every factual claim traces to the research; an untraced claim fails the post, by line.</p>
+        <p class="rf-gate"><b>Human</b> — slop scan clean (Lazynext checker · kimhons scorer) and humanized.</p>
+        <p class="rf-gate"><b>Complete</b> — every field filled, per the Published rule.</p>
+        <p class="rf-verdict"><b>Verdict, one line per post:</b> Ready: researched ✓ · supported ✓ · human ✓ · complete ✓. Anything failing never reaches the approval pile. Approval is per batch.</p>
+      </div>
+      <div class="rf-arrow">→</div>
+      <div class="rf-stage">
+        <p class="rf-stage-name">4 · Repurpose / Distribute</p>
+        <p class="rf-stage-sub">One approved piece, many cuts.</p>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Repurpose</p>
+          <p class="rf-kit-items">Re-cut through other hook families · HyperFrames / OpenMontage video</p>
+        </div>
+        <div class="rf-kit">
+          <p class="rf-kit-label">Distribute</p>
+          <p class="rf-kit-items">Marketing Skills · Meta posting — only after Evan's approval</p>
+        </div>
+      </div>
+      </div>
+    </section>
     <div class="filters">
       <button id="rfViewGrid" class="ghost" type="button">▦ Table</button>
       <button id="rfViewCards" class="ghost" type="button">🂡 Cards</button>
@@ -660,6 +730,27 @@
       #researchTab .rf-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
       #researchTab .rf-draghandle:active { cursor:grabbing; }
       #researchTab td.rf-drop-target, #researchTab .rf-addcol-th.rf-drop-target { box-shadow:inset 0 0 0 2px #2fae5f; }
+      #researchTab .rf-chart { background:#141a15; border:1px solid #2a332d; border-radius:14px; padding:16px 16px 6px; margin:0 0 26px; }
+      #researchTab .rf-chart-title { font-size:21px; line-height:1.2; letter-spacing:-0.01em; margin:0 0 4px; color:#e8ece9; }
+      #researchTab .rf-chart .rf-flow { margin-bottom:10px; }
+      #researchTab .rf-flow-cap { font-size:13px; color:#8a978d; margin:0 0 8px; }
+      #researchTab .rf-flow { display:flex; align-items:stretch; gap:6px; margin:0 0 16px; }
+      #researchTab .rf-stage { flex:1 1 0; min-width:0; background:#1a211c; border:1px solid #2a332d; border-radius:12px; padding:10px 12px; }
+      #researchTab .rf-stage-name { font-size:15px; font-weight:700; color:#e8ece9; margin:0 0 2px; }
+      #researchTab .rf-stage-sub { font-size:12px; color:#8a978d; margin:0 0 8px; line-height:1.4; }
+      #researchTab .rf-kit { margin:0 0 7px; }
+      #researchTab .rf-kit:last-child { margin-bottom:0; }
+      #researchTab .rf-kit-label { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#7fb98a; margin:0 0 2px; }
+      #researchTab .rf-kit-items { font-size:12.5px; line-height:1.5; color:#cfd8d1; margin:0; }
+      #researchTab .rf-arrow { align-self:center; color:#2fae5f; font-size:18px; flex:0 0 auto; }
+      #researchTab .rf-gates { flex:1.3 1 0; min-width:0; background:#211d15; border:1px dashed #d9a441; border-radius:12px; padding:10px 12px; }
+      #researchTab .rf-gates-name { font-size:15px; font-weight:700; color:#e8c87a; margin:0 0 6px; }
+      #researchTab .rf-gate { font-size:12.5px; line-height:1.45; color:#cfd8d1; margin:0 0 5px; }
+      #researchTab .rf-gate b { color:#e8ece9; }
+      #researchTab .rf-verdict { margin:8px 0 0; padding:7px 9px; background:#141a15; border:1px solid #2a332d; border-radius:8px; font-size:12.5px; line-height:1.5; color:#b9c4bb; }
+      #researchTab .rf-verdict b { color:#7fb98a; }
+      @media (max-width: 1100px) { #researchTab .rf-flow { flex-wrap:wrap; } #researchTab .rf-stage, #researchTab .rf-gates { flex:1 1 42%; } #researchTab .rf-arrow { display:none; } }
+      @media (max-width: 760px) { #researchTab .rf-flow { flex-direction:column; flex-wrap:nowrap; } #researchTab .rf-stage, #researchTab .rf-gates { flex:none; } #researchTab .rf-arrow { display:block; transform:rotate(90deg); margin:-2px auto; } }
     </style>
   </div>
 
