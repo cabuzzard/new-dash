@@ -449,9 +449,32 @@
   <div style="width:min(92vw,360px);text-align:center;">
     <div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#7fb98a;margin-bottom:12px;">new-dash</div>
     <h2 style="font-size:22px;margin-bottom:16px;">Enter PIN</h2>
-    <input id="pinInput" type="password" autocomplete="off" placeholder="PIN" style="width:100%;font-family:inherit;font-size:18px;text-align:center;padding:10px;background:#1a211c;color:#e8ece9;border:1px solid #2a332d;border-radius:8px;">
-    <button id="pinUnlock" style="margin-top:12px;width:100%;padding:10px 18px;background:#0f7a3a;color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:15px;cursor:pointer;">Unlock</button>
-    <div id="pinMsg" style="font-size:14px;color:#f6ad55;margin-top:12px;min-height:20px;"></div>
+    <style>
+      #pinDots { display:flex; justify-content:center; gap:10px; margin:4px 0 22px; min-height:14px; }
+      .pin-dot { width:13px; height:13px; border-radius:50%; border:2px solid #7fb98a; box-sizing:border-box; }
+      .pin-dot.on { background:#7fb98a; }
+      #pinPad { display:grid; grid-template-columns:repeat(3, 76px); gap:12px; justify-content:center; }
+      #pinPad button { height:64px; border-radius:50%; border:1px solid #2a332d; background:#1a211c; color:#e8ece9; font-family:inherit; font-size:24px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+      #pinPad button:active { background:#0f7a3a; border-color:#0f7a3a; color:#fff; }
+      #pinPad button.pin-act { font-size:19px; color:#7fb98a; }
+      #pinPad button.pin-go { background:#0f7a3a; border-color:#0f7a3a; color:#fff; }
+    </style>
+    <div id="pinDots" aria-hidden="true"></div>
+    <div id="pinPad">
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" data-key="back" class="pin-act" aria-label="Delete last digit">⌫</button>
+      <button type="button" data-key="0">0</button>
+      <button type="button" data-key="go" class="pin-go" aria-label="Unlock">✓</button>
+    </div>
+    <div id="pinMsg" style="font-size:14px;color:#f6ad55;margin-top:14px;min-height:20px;"></div>
   </div>
 </div>
 <main id="mainContent" style="display:none">
@@ -1544,8 +1567,11 @@ async function tryUnlock(pin) {
   try {
     var res = await workerCall("checkPin", {}, pin);
     if (res.sessionToken) storeSession(res.sessionToken, res.sessionExpires);
+    pinBuffer = "";
     openDash();
   } catch (e) {
+    pinBuffer = "";
+    pinRender();
     msg.textContent = (e.status === 403) ? "Wrong PIN — try again." : "Could not check PIN — " + e.message;
   }
 }
@@ -1571,6 +1597,31 @@ async function lockDash() {
   try { await workerCall("endSession", {}); } catch (e) {}
   clearSession();
   location.reload();
+}
+
+// --- Keypad (Evan, Dec 19 2026): the PIN is entered on a numeric ------
+// keypad screen — big tappable pad buttons, dots for the digits typed —
+// never a text field that summons the device keyboard. ✓ submits to
+// tryUnlock; ⌫ deletes one digit. A physical keyboard also works while
+// the gate is up (digits / Backspace / Enter), for desktop use.
+var pinBuffer = "";
+
+function pinRender() {
+  var dots = document.getElementById('pinDots');
+  if (!dots) return;
+  var n = Math.max(4, pinBuffer.length);
+  var html = "";
+  for (var i = 0; i < n; i++) html += '<span class="pin-dot' + (i < pinBuffer.length ? ' on' : '') + '"></span>';
+  dots.innerHTML = html;
+}
+
+function pinKey(k) {
+  if (k === 'go') { if (pinBuffer) tryUnlock(pinBuffer); return; }
+  var msg = document.getElementById('pinMsg');
+  if (msg) msg.textContent = "";
+  if (k === 'back') pinBuffer = pinBuffer.slice(0, -1);
+  else if (/^[0-9]$/.test(k) && pinBuffer.length < 12) pinBuffer += k;
+  pinRender();
 }
 
 // 50 posts per CTA (Evan, Dec 10): the run heading carries x/50 when the
@@ -10049,12 +10100,18 @@ document.getElementById('bulkClearSel').addEventListener('click', function () {
   document.getElementById('bulkStatus').textContent = "";
   render(); // syncBulkBar also unchecks the checker boxes
 });
-document.getElementById('pinUnlock').addEventListener('click', function () {
-  tryUnlock(document.getElementById('pinInput').value);
+document.getElementById('pinPad').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-key]');
+  if (b) pinKey(b.getAttribute('data-key'));
 });
-document.getElementById('pinInput').addEventListener('keydown', function (e) {
-  if (e.key === 'Enter') tryUnlock(this.value);
+document.addEventListener('keydown', function (e) {
+  var gate = document.getElementById('pinGate');
+  if (!gate || gate.style.display === 'none') return;
+  if (/^[0-9]$/.test(e.key)) pinKey(e.key);
+  else if (e.key === 'Backspace') pinKey('back');
+  else if (e.key === 'Enter') pinKey('go');
 });
+pinRender();
 bootSession();
 </script>
 <script>
