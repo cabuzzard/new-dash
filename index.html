@@ -131,6 +131,7 @@
   table.out th.dragging { opacity: .4; }
   table.out th.drop-target { outline: 2px dashed #2fae5f; outline-offset: -2px; }
   table.out tr.newrow td { background: #22301f; }
+  table.out tbody tr[data-rowid] { cursor: pointer; }
   /* Sort panel: tap-friendly multi-sort (same sortLevels as the headers). */
   .sort-panel {
     display: none; margin: 12px 0; padding: 14px; border: 1px solid #2fae5f;
@@ -548,29 +549,12 @@
     <button id="fltClear" class="ghost">Clear filters</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
-    <button id="colGroupAdd" class="ghost" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
-    <button id="sortBtn" class="ghost" title="Sort levels — tap to add, remove, or flip them">Sort</button>
+    <button id="colGroupAdd" class="ghost" style="display:none" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
+    <button id="sortBtn" class="ghost" title="Sort — tap a column name to sort by it, tap it again to take it out, tap its arrow to flip the direction">Sort</button>
+    <span id="ctTblSortReadout" class="dsort-readout"></span>
     <button id="addNewBtn">+ Add new</button>
-    <button id="ctViewTable" class="ghost" type="button">▦ Table</button>
-    <button id="ctViewCards" class="ghost" type="button">🂡 Cards</button>
   </div>
-  <div id="sortPanel" class="sort-panel">
-    <div id="sortLevels"></div>
-    <div class="lvl">
-      <span class="fname">Groups</span>
-      <button class="ghost" onclick="sortPanelExpand()" title="Expand the groups at the levels checked Expand/Collapse">Expand</button>
-      <button class="ghost" onclick="sortPanelCollapse()" title="Collapse the groups at the levels checked Expand/Collapse">Collapse</button>
-    </div>
-    <div class="lvl">
-      <select id="sortAddField"></select>
-      <button id="sortAddDir" class="ghost" title="Direction for the new level">↑ Asc</button>
-      <button id="sortAddBtn">Add level</button>
-    </div>
-    <div style="display:flex;gap:8px;margin-top:4px;">
-      <button id="sortClearAll" class="ghost" title="Reset to the default sort (Hub, Topic, Niche, then Run)">Reset</button>
-      <button id="sortDone">Done</button>
-    </div>
-  </div>
+  <div id="ctTblSortList" class="dsort-list" style="display:none"></div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
 
   <div id="bulkBarSlotContent">
@@ -615,31 +599,6 @@
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
-  </div>
-  <div id="outCards" style="display:none">
-    <div class="dsort-bar">
-      <span class="dsort-label">Sort</span>
-      <span id="ctSortReadout" class="dsort-readout"></span>
-      <button id="ctSortBtn" class="ghost dsort-btn" type="button">Sort</button>
-    </div>
-    <div id="ctSortList" class="dsort-list" style="display:none"></div>
-    <div class="ct-rowbar">
-      <button id="ctRowPrev" class="ghost" type="button">‹ Card</button>
-      <span id="ctRowLabel" class="live-note" style="margin:0"></span>
-      <button id="ctRowNext" class="ghost" type="button">Card ›</button>
-    </div>
-    <div id="ctCard" class="ct-card" role="button" tabindex="0" title="Tap to open this post">
-      <div id="ctCardTitle" class="ct-card-title"></div>
-      <div id="ctCardType" class="ct-card-type"></div>
-      <div class="ct-card-open">Tap the card to open the post</div>
-    </div>
-    <div class="ct-cardbar">
-      <button id="ctCardPrev" class="ghost" type="button">‹</button>
-      <span id="ctCardPos" class="live-note" style="margin:0"></span>
-      <span id="ctDots" class="ct-dots"></span>
-      <button id="ctCardNext" class="ghost" type="button">›</button>
-    </div>
-    <p class="live-note" style="margin:8px 0 0">One card per post — the face shows just the post's title and its type; tap the card to open the post in the writer. The filters above still apply. The bar at the top always shows how the cards are ordered: tap Sort, then tap a column name to sort by it — tap it again to take it out, tap its arrow to flip the direction. Swipe the card or use ‹ › to flip.</p>
   </div>
   </div><!-- /contentTab -->
 
@@ -1612,7 +1571,8 @@ var COLUMNS = [
   { key: "ctaLink", label: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
-  { key: "deadline", label: "Deadline", kind: "date" }
+  { key: "deadline", label: "Deadline", kind: "date" },
+  { key: "created", label: "Created", kind: "date" }
 ];
 var PROP_NAME = {
   name: "Name", hub: "Hub", run: "Run", audience: "Audience",
@@ -2216,25 +2176,15 @@ function setColGroup(key, group) {
 // group renders as one handle slot where its first member sits in COLUMNS,
 // followed (when expanded) by its member columns in COLUMNS order. A group
 // with no members yet has no anchor member — it renders at the end.
+// Evan's ruling (Dec 19, 2026): the posts table shows exactly four
+// things per row — Title, Date Created, Hub, Type — in that order.
+// COLUMNS stays the full data model (search, the where-filter, the
+// writer and the bulk editor all read it); only the table's display
+// slots are reduced to these four. Group headings still span the
+// table via currentSlots().length, so headings stay headings.
+var CT_TABLE_KEYS = ["name", "created", "hub", "type"];
 function displaySlots() {
-  var slots = [];
-  var emitted = {};
-  COLUMNS.forEach(function (col) {
-    var g = groupOfCol(col.key);
-    if (!g) { slots.push({ type: "col", col: col }); return; }
-    if (emitted[g.id]) return;
-    emitted[g.id] = true;
-    slots.push({ type: "group", group: g });
-    if (!g.collapsed) {
-      COLUMNS.forEach(function (c2) {
-        if (g.cols.indexOf(c2.key) !== -1) slots.push({ type: "col", col: c2, group: g });
-      });
-    }
-  });
-  colGroups.forEach(function (g) {
-    if (!emitted[g.id] && !g.cols.length) slots.push({ type: "group", group: g });
-  });
-  return slots;
+  return CT_TABLE_KEYS.map(function (k) { return { type: "col", col: columnByKey(k) }; });
 }
 
 function currentSlots() { return renderSlots || displaySlots(); }
@@ -2901,6 +2851,16 @@ async function saveCategoryModal() {
   }
 }
 
+// Tapping anywhere on a post row opens the post in the writer — the
+// same openWriteModal the title link opens. Taps on the row's own
+// controls (checkbox, the title link, buttons, inputs) keep their own
+// behavior and never fall through to here.
+function ctRowTap(ev, id) {
+  var t = ev.target;
+  if (t && t.closest && t.closest('a,button,input,select,textarea,label')) return;
+  openWriteModal(id);
+}
+
 function rowHtml(row) {
   var tds = currentSlots().map(function (slot) {
     if (slot.type === "group") return '<td class="grp-cell">' + (slot.group.collapsed ? '···' : '') + '</td>';
@@ -2911,7 +2871,7 @@ function rowHtml(row) {
   if (selected[row.id]) classes.push('sel');
   if (row.id === newRowId) classes.push('newrow');
   var cls = classes.length ? ' class="' + classes.join(' ') + '"' : '';
-  return '<tr data-rowid="' + row.id + '"' + cls + '><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
+  return '<tr data-rowid="' + row.id + '"' + cls + ' onclick="ctRowTap(event,\'' + row.id + '\')"><td><input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + checked + '></td>' + tds + '</tr>';
 }
 
 // One bulk-edit bar, two homes: the same DOM node (same fields, inputs,
@@ -2975,117 +2935,62 @@ function render() {
   if (copyRow) copyRow.style.display = "none";
   syncBulkBar();
   syncTopScrollWidth();
-  if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
-  syncCtView();
+  syncCtTblSortDialog();
 }
 
-// --- content phone post cards -------------------------------------------------
-// The Content table's phone view (Evan, Dec 19 2026): one card per post,
-// the face showing ONLY the post's Title and its Type — no other fields
-// on the face. Tapping the card opens the post's dialogue (openWriteModal,
-// the same writer the table's name link opens); there is no inline
-// expansion on the card. Headings stay headings: the table's group
-// headers and this tab's structure are untouched, and the desktop table
-// renders exactly as before. The deck runs over the same rows the table
-// is showing (the filters above still apply); the shared sort dialog
-// (createSortDialog) orders the deck on top of that — with no sort
-// picked, the cards follow the table's own order. View state only;
-// nothing here writes.
-var ctView = null;       // "table" | "cards" — default picked from width
-var ctPos = 0;           // card view: current position in the deck
-var ctDeck = [];         // card view: the filtered rows, in deck order
-var ctSwipedAt = 0;      // last swipe on the card, so its click doesn't open the post
-var ctSortUI = createSortDialog({
-  readoutId: "ctSortReadout", btnId: "ctSortBtn", listId: "ctSortList",
-  naturalLabel: "Table order — the table’s filters and sort",
+// --- content table sort dialog ------------------------------------------------
+// The posts TABLE is the only view now (Evan, Dec 19 2026: the Cards
+// view is abandoned — the table is the view on phone and desktop
+// alike). Its sort is the shared dialog (createSortDialog) — the same
+// simple dialogue the decks used: a slim bar in the filter row shows
+// the current sort in plain words; Sort opens an in-flow vertical list
+// of the column names — tap a name to add it to the sort, tap it again
+// to take it out, tap its arrow to flip the direction, Clear sort at
+// the bottom. The dialog drives the table's own sortLevels: a field
+// that is already a level keeps its group-heading behavior (headings
+// stay headings), a newly added field sorts within the headings
+// (header off), and clearing the dialog clears the levels. Header
+// clicks still work as before; render() mirrors whatever sortLevels
+// holds back into the dialog, so the two never disagree. View state
+// only — nothing here writes.
+var ctTblSortUI = createSortDialog({
+  readoutId: "ctTblSortReadout", btnId: "sortBtn", listId: "ctTblSortList",
+  naturalLabel: "No sort — rows in database order",
   fields: function () {
     return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
   },
-  onChange: function () { ctPos = 0; renderCtCard(); }
+  onChange: function () {
+    var prev = {};
+    sortLevels.forEach(function (l) { prev[l.key] = l; });
+    sortLevels = ctTblSortUI.criteria.map(function (c) {
+      var old = prev[c.key];
+      return { key: c.key, dir: c.dir, header: old ? (old.header !== false) : false, xc: old ? (old.xc !== false) : false };
+    });
+    render();
+  }
 });
 
-function syncCtView() {
-  if (ctView === null) ctView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "table";
-  var cards = ctView === "cards";
-  document.getElementById('outCards').style.display = cards ? "" : "none";
-  document.getElementById('tableWrap').style.display = cards ? "none" : "";
-  document.getElementById('topScroll').style.display = cards ? "none" : "";
-  document.getElementById('ctViewTable').classList.toggle('active', !cards);
-  document.getElementById('ctViewCards').classList.toggle('active', cards);
-  if (cards) renderCtCard();
-}
-
-function renderCtCard() {
-  if (ctView !== "cards") return;
-  ctSortUI.render();
-  ctDeck = ctSortUI.sorted(filtered, function (row, key) {
-    return displayValue(row, columnByKey(key));
+// Mirror sortLevels into the dialog (header clicks, Reset, the initial
+// default hierarchy): if the key/direction sequence differs from the
+// dialog's stack, the dialog adopts it. Called from render(); when the
+// change came from the dialog itself the sequences already match and
+// this only refreshes the readout/list.
+function syncCtTblSortDialog() {
+  if (typeof ctTblSortUI === "undefined" || !ctTblSortUI) return;
+  var crit = ctTblSortUI.criteria;
+  var same = crit.length === sortLevels.length && crit.every(function (c, i) {
+    return c.key === sortLevels[i].key && c.dir === sortLevels[i].dir;
   });
-  var card = document.getElementById('ctCard');
-  var titleEl = document.getElementById('ctCardTitle');
-  var typeEl = document.getElementById('ctCardType');
-  if (!ctDeck.length) {
-    card.removeAttribute('data-ct-rowid');
-    titleEl.textContent = "No posts match the filters";
-    typeEl.textContent = "";
-    typeEl.className = "ct-card-type none";
-    document.getElementById('ctRowLabel').textContent = "0 posts";
-    document.getElementById('ctCardPos').textContent = "0 / 0";
-    document.getElementById('ctDots').innerHTML = "";
-    document.getElementById('ctRowPrev').disabled = true;
-    document.getElementById('ctRowNext').disabled = true;
-    document.getElementById('ctCardPrev').disabled = true;
-    document.getElementById('ctCardNext').disabled = true;
-    return;
+  if (!same) {
+    crit.length = 0;
+    sortLevels.forEach(function (l) { crit.push({ key: l.key, dir: l.dir }); });
   }
-  ctPos = Math.max(0, Math.min(ctPos, ctDeck.length - 1));
-  var row = ctDeck[ctPos];
-  card.setAttribute('data-ct-rowid', row.id);
-  titleEl.textContent = row.name || "(untitled post)";
-  var type = displayValue(row, columnByKey("type"));
-  typeEl.textContent = type || "No type yet";
-  typeEl.className = "ct-card-type" + (type ? "" : " none");
-  document.getElementById('ctRowLabel').textContent = "Card " + (ctPos + 1) + " of " + ctDeck.length;
-  document.getElementById('ctCardPos').textContent = (ctPos + 1) + " / " + ctDeck.length;
-  var dots = "";
-  if (ctDeck.length <= 80) {
-    ctDeck.forEach(function (r, i) { dots += '<span class="' + (i === ctPos ? "on" : "") + '">●</span>'; });
-  }
-  document.getElementById('ctDots').innerHTML = dots;
-  var atStart = ctPos <= 0, atEnd = ctPos >= ctDeck.length - 1;
-  document.getElementById('ctRowPrev').disabled = atStart;
-  document.getElementById('ctRowNext').disabled = atEnd;
-  document.getElementById('ctCardPrev').disabled = atStart;
-  document.getElementById('ctCardNext').disabled = atEnd;
+  ctTblSortUI.render();
 }
 
-function ctDeckMove(delta) {
-  if (ctView !== "cards" || !ctDeck.length) return;
-  var next = Math.max(0, Math.min(ctPos + delta, ctDeck.length - 1));
-  if (next !== ctPos) { ctPos = next; renderCtCard(); }
-}
-
-document.getElementById('ctViewTable').addEventListener('click', function () { ctView = "table"; syncCtView(); });
-document.getElementById('ctViewCards').addEventListener('click', function () { ctView = "cards"; syncCtView(); });
-document.getElementById('ctCardPrev').addEventListener('click', function () { ctDeckMove(-1); });
-document.getElementById('ctCardNext').addEventListener('click', function () { ctDeckMove(1); });
-document.getElementById('ctRowPrev').addEventListener('click', function () { ctDeckMove(-1); });
-document.getElementById('ctRowNext').addEventListener('click', function () { ctDeckMove(1); });
-document.getElementById('ctCard').addEventListener('click', function () {
-  if (Date.now() - ctSwipedAt < 400) return; // that tap was a swipe finishing
-  var id = this.getAttribute('data-ct-rowid');
-  if (id) openWriteModal(id);
-});
-(function () {
-  var card = document.getElementById('ctCard'), sx = null;
-  card.addEventListener('touchstart', function (e) { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { passive: true });
-  card.addEventListener('touchend', function (e) {
-    if (sx === null) return;
-    var dx = e.changedTouches[0].clientX - sx; sx = null;
-    if (Math.abs(dx) >= 48) ctSwipedAt = Date.now();
-  }, { passive: true });
-})();
-bindDeckSwipe(document.getElementById('ctCard'), ctDeckMove);
+// Seed the mirror now, so the dialog starts from the live sortLevels
+// (the default hierarchy) even before the first render.
+syncCtTblSortDialog();
 
 // --- multi-select -------------------------------------------------------------
 function toggleRow(id, on) {
@@ -7005,20 +6910,9 @@ loadColGroups();
 buildBulkFieldOptions();
 buildWhereFieldOptions();
 buildAddForm();
-renderSortPanel();
 document.getElementById('tableWrap').addEventListener('scroll', onTableScroll);
 document.getElementById('topScroll').addEventListener('scroll', onTopScroll);
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', syncTopScrollWidth);
-document.getElementById('sortBtn').addEventListener('click', function () {
-  if (document.getElementById('sortPanel').style.display === "block") closeSortPanel(); else openSortPanel();
-});
-document.getElementById('sortAddDir').addEventListener('click', function () {
-  sortAddDir = -sortAddDir;
-  renderSortPanel();
-});
-document.getElementById('sortAddBtn').addEventListener('click', sortPanelAdd);
-document.getElementById('sortClearAll').addEventListener('click', sortPanelClearAll);
-document.getElementById('sortDone').addEventListener('click', closeSortPanel);
 document.getElementById('addNewBtn').addEventListener('click', openAddModal);
 document.getElementById('addCancel').addEventListener('click', closeAddModal);
 document.getElementById('addSubmit').addEventListener('click', submitAdd);
