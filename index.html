@@ -441,6 +441,7 @@
     <button id="tabBtnHubs" class="page-tab" type="button">Hubs</button>
     <button id="tabBtnLogins" class="page-tab" type="button">Logins</button>
     <button id="tabBtnResearch" class="page-tab" type="button">Research Flow</button>
+    <button id="tabBtnWriting" class="page-tab" type="button">Writing Ideas</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -605,7 +606,8 @@
 
   <div id="researchTab" style="display:none">
     <h1>research flow</h1>
-    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card.</p>
+    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
+    <p style="margin:0 0 12px"><a href="#" id="rfWritingLink" style="color:#7fb98a;font-size:15px">Writing Ideas — all ideas, hooks &amp; styles →</a></p>
     <div class="filters">
       <button id="rfViewGrid" class="ghost" type="button">▦ Table</button>
       <button id="rfViewCards" class="ghost" type="button">🂡 Cards</button>
@@ -655,6 +657,67 @@
       #researchTab .rf-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
       #researchTab .rf-rowbar button { min-height:40px; }
       #researchTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
+      #researchTab .rf-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
+      #researchTab .rf-draghandle:active { cursor:grabbing; }
+      #researchTab td.rf-drop-target, #researchTab .rf-addcol-th.rf-drop-target { box-shadow:inset 0 0 0 2px #2fae5f; }
+    </style>
+  </div>
+
+  <div id="writingTab" style="display:none">
+    <h1>writing ideas</h1>
+    <p class="lede">Every post idea, writing style, and hook in one table — the full list the Research Flow tab links to. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
+    <div class="filters">
+      <button id="wiViewGrid" class="ghost" type="button">▦ Table</button>
+      <button id="wiViewCards" class="ghost" type="button">🂡 Cards</button>
+      <button id="wiAddCol" type="button">＋ Add column</button>
+      <button id="wiAddRow" type="button">＋ Add row</button>
+      <button id="wiRefresh" class="ghost" type="button">↺ Refresh</button>
+      <span id="wiStatus" class="live-note" style="margin:0" role="status"></span>
+    </div>
+    <div id="wiGridWrap" style="overflow-x:auto"></div>
+    <div id="wiCards" style="display:none">
+      <div class="wi-rowbar">
+        <button id="wiRowPrev" class="ghost" type="button">‹ Row</button>
+        <span id="wiRowLabel" class="live-note" style="margin:0"></span>
+        <button id="wiRowNext" class="ghost" type="button">Row ›</button>
+      </div>
+      <div id="wiCard" class="wi-card">
+        <div id="wiCardHead" class="wi-card-head"></div>
+        <textarea id="wiCardText" class="wi-card-text" rows="10" placeholder="Type here…"></textarea>
+        <div class="wi-cardbar">
+          <button id="wiCardPrev" class="ghost" type="button">‹</button>
+          <span id="wiCardPos" class="live-note" style="margin:0"></span>
+          <span id="wiDots" class="wi-dots"></span>
+          <button id="wiCardNext" class="ghost" type="button">›</button>
+        </div>
+      </div>
+      <p class="live-note" style="margin:8px 0 0">Swipe the card or use ‹ › to flip through this row's columns. ＋ Add column adds a card at the end of every row's deck; ＋ Add row starts a new row.</p>
+    </div>
+    <style>
+      #writingTab table.wi-table { border-collapse:collapse; width:100%; font-size:13.5px; }
+      #writingTab table.wi-table th, #writingTab table.wi-table td { border:1px solid #2a332d; padding:4px; vertical-align:top; }
+      #writingTab .wi-gutter { width:34px; text-align:center; color:#8a978d; font-size:11.5px; padding-top:10px !important; background:#171e18; white-space:nowrap; }
+      #writingTab .wi-cell { width:100%; box-sizing:border-box; font-family:inherit; font-size:14px; line-height:1.45; padding:7px 8px; background:#1a211c; color:#e8ece9; border:1px solid transparent; border-radius:6px; resize:vertical; min-height:38px; }
+      #writingTab .wi-cell:focus { outline:none; border-color:#2fae5f; }
+      #writingTab tr.wi-titles td { background:#222b23; }
+      #writingTab tr.wi-titles .wi-cell { font-weight:700; font-size:14.5px; background:#232d24; }
+      #writingTab .wi-addcol-th { width:44px; text-align:center; background:#171e18; }
+      #writingTab .wi-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
+      #writingTab .wi-rowbar .live-note { flex:1; text-align:center; }
+      #writingTab .wi-card { border:1px solid #2a332d; border-radius:12px; background:#1a211c; padding:14px; max-width:640px; margin:0 auto; touch-action:pan-y; }
+      #writingTab .wi-card-head { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#8a978d; margin:0 0 8px; min-height:18px; }
+      #writingTab .wi-card-text { width:100%; box-sizing:border-box; font-family:inherit; font-size:17px; line-height:1.5; padding:10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; resize:vertical; }
+      #writingTab .wi-card-text:focus { outline:none; border-color:#2fae5f; }
+      #writingTab .wi-cardbar { display:flex; align-items:center; gap:10px; margin-top:10px; }
+      #writingTab .wi-cardbar .live-note { white-space:nowrap; }
+      #writingTab .wi-dots { flex:1; text-align:center; color:#43524a; font-size:12px; letter-spacing:3px; overflow:hidden; white-space:nowrap; }
+      #writingTab .wi-dots .on { color:#2fae5f; }
+      #writingTab .wi-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
+      #writingTab .wi-rowbar button { min-height:40px; }
+      #writingTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
+      #writingTab .wi-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
+      #writingTab .wi-draghandle:active { cursor:grabbing; }
+      #writingTab td.wi-drop-target, #writingTab .wi-addcol-th.wi-drop-target { box-shadow:inset 0 0 0 2px #2fae5f; }
     </style>
   </div>
 
@@ -4114,9 +4177,13 @@ function renderRfGrid() {
     html += '<tr' + (ri === 0 ? ' class="rf-titles"' : '') + '>';
     html += '<td class="rf-gutter">' + (ri === 0 ? "Titles" : String(ri + 1)) + '</td>';
     cols.forEach(function (cid) {
-      html += '<td><textarea class="rf-cell" data-rf-row="' + ri + '" data-rf-col="' + esc(cid) + '" rows="' + (ri === 0 ? 1 : 2) + '" placeholder="' + (ri === 0 ? "Column title" : "") + '">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      if (ri === 0) {
+        html += '<td data-rf-coltd="' + esc(cid) + '"><span class="rf-draghandle" draggable="true" data-rf-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><textarea class="rf-cell" data-rf-row="0" data-rf-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      } else {
+        html += '<td><textarea class="rf-cell" data-rf-row="' + ri + '" data-rf-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      }
     });
-    if (ri === 0) html += '<td class="rf-addcol-th"><button type="button" class="ghost" data-rf-addcol="1" title="Add a column at the end">＋</button></td>';
+    if (ri === 0) html += '<td class="rf-addcol-th" data-rf-endth="1"><button type="button" class="ghost" data-rf-addcol="1" title="Add a column at the end">＋</button></td>';
     html += '</tr>';
   });
   html += '</tbody></table>';
@@ -4133,6 +4200,80 @@ function renderRfGrid() {
   if (ac) ac.addEventListener('click', rfAddColumn);
   var ar = wrap.querySelector('[data-rf-addrow]');
   if (ar) ar.addEventListener('click', function () { rfAddRow(); });
+  // Column drag-reorder: ONLY the ⠿ handle on a titles-row cell starts a
+  // drag (never the cell text, never a whole row), and it moves exactly one
+  // column — title + every row's cell — because the order lives in
+  // rfTable.columns and every view renders from it.
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rf-dragcol]'), function (h) {
+    h.addEventListener('dragstart', function (e) {
+      rfDragCol = h.getAttribute('data-rf-dragcol');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', rfDragCol); } catch (err) {}
+      }
+    });
+    h.addEventListener('dragend', function () { rfDragCol = null; rfClearDropMarks(wrap); });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rf-coltd]'), function (td) {
+    td.addEventListener('dragover', function (e) {
+      if (!rfDragCol) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      rfClearDropMarks(wrap);
+      if (td.getAttribute('data-rf-coltd') !== rfDragCol) td.classList.add('rf-drop-target');
+    });
+    td.addEventListener('drop', function (e) {
+      if (!rfDragCol) return;
+      e.preventDefault();
+      var from = rfDragCol; rfDragCol = null;
+      rfMoveColumn(from, td.getAttribute('data-rf-coltd'), false);
+    });
+  });
+  var endTh = wrap.querySelector('[data-rf-endth]');
+  if (endTh) {
+    endTh.addEventListener('dragover', function (e) {
+      if (!rfDragCol) return;
+      e.preventDefault();
+      rfClearDropMarks(wrap);
+      endTh.classList.add('rf-drop-target');
+    });
+    endTh.addEventListener('drop', function (e) {
+      if (!rfDragCol) return;
+      e.preventDefault();
+      var from = rfDragCol; rfDragCol = null;
+      rfMoveColumn(from, null, true);
+    });
+  }
+}
+
+var rfDragCol = null;    // column id being dragged by its titles-row handle
+
+function rfClearDropMarks(wrap) {
+  Array.prototype.forEach.call(wrap.querySelectorAll('.rf-drop-target'), function (el) { el.classList.remove('rf-drop-target'); });
+}
+
+// Move one column: drop on a title cell inserts BEFORE that column; drop on
+// the ＋ header cell moves it to the end. The reorder auto-saves like any
+// other edit; the card view follows rfTable.columns automatically.
+function rfMoveColumn(fromCid, toCid, toEnd) {
+  if (!rfTable) return;
+  if (fromCid === toCid) { renderResearchFlow(); return; }
+  var cols = rfTable.columns;
+  var from = cols.indexOf(fromCid);
+  if (from < 0) return;
+  var keepCardCid = cols[rfCard];
+  cols.splice(from, 1);
+  if (toEnd) {
+    cols.push(fromCid);
+  } else {
+    var at = cols.indexOf(toCid);
+    if (at < 0) cols.push(fromCid); else cols.splice(at, 0, fromCid);
+  }
+  rfCard = Math.max(0, cols.indexOf(keepCardCid));
+  rfDirty = true;
+  scheduleResearchSave();
+  renderResearchFlow();
+  rfStatus("Column moved — saving…", false);
 }
 
 function renderRfCard() {
@@ -4268,6 +4409,309 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushResearchSave(); });
 }
 
+// --- writing ideas tab --------------------------------------------------------
+// The Writing Ideas database: post ideas, writing styles, and hooks in one
+// extensible table (worker KV via getWritingIdeas / saveWritingIdeas) — the
+// same engine and model as Research Flow above: ROW 1 IS THE TITLES ROW,
+// one in-memory table (wiTable) feeding the Table grid and the phone Cards
+// deck, debounced AUTO-SAVE through the PIN session (gatePin), a failed
+// save never drops an edit, and ⠿-handle column drag-reorder in the grid
+// (the card order follows wiTable.columns). The Research Flow pane links
+// here for the full list of ideas.
+var wiTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}]}
+var wiLoaded = false;
+var wiView = null;       // "grid" | "cards" — default picked from width
+var wiRow = 0;           // card view: current row index
+var wiCard = 0;          // card view: current column index
+var wiTimer = null;      // pending auto-save debounce
+var wiDirty = false;     // in-memory table holds edits not yet confirmed saved
+var wiSaving = false;    // a saveWritingIdeas call is in flight
+var wiSeq = 0;           // id counter for new rows/columns
+var wiDragCol = null;    // column id being dragged by its titles-row handle
+
+function wiStatus(msg, isErr) {
+  var el = document.getElementById('wiStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = isErr ? "live-note err" : "live-note";
+  el.style.margin = "0";
+}
+function wiNewId(prefix) {
+  wiSeq += 1;
+  return prefix + "-" + Date.now().toString(36) + "-" + wiSeq;
+}
+function wiTitle(colId, idx) {
+  if (!wiTable || !wiTable.rows.length) return "Column " + (idx + 1);
+  var t = String((wiTable.rows[0].cells || {})[colId] || "").trim();
+  return t || ("Column " + (idx + 1));
+}
+
+async function loadWritingIdeas() {
+  if (wiDirty && wiTable) { renderWritingIdeas(); return; } // unsaved edits stay put
+  if (wiSaving && wiTable) { renderWritingIdeas(); return; } // a save is landing; don't race it
+  wiStatus("Loading…", false);
+  try {
+    var data = await workerCall("getWritingIdeas", {});
+    wiTable = data.table;
+    wiLoaded = true;
+    wiDirty = false;
+    if (wiView === null) wiView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "grid";
+    wiRow = Math.min(wiRow, Math.max(0, wiTable.rows.length - 1));
+    wiCard = Math.min(wiCard, Math.max(0, wiTable.columns.length - 1));
+    renderWritingIdeas();
+    wiStatus("Loaded — auto-save on as you type", false);
+  } catch (e) {
+    wiStatus("Could not load the table — " + e.message, true);
+  }
+}
+
+function renderWritingIdeas() {
+  if (!wiTable) return;
+  document.getElementById('wiGridWrap').style.display = wiView === "grid" ? "" : "none";
+  document.getElementById('wiCards').style.display = wiView === "cards" ? "" : "none";
+  document.getElementById('wiViewGrid').classList.toggle('active', wiView === "grid");
+  document.getElementById('wiViewCards').classList.toggle('active', wiView === "cards");
+  if (wiView === "grid") renderWiGrid(); else renderWiCard();
+}
+
+function renderWiGrid() {
+  var wrap = document.getElementById('wiGridWrap');
+  var cols = wiTable.columns;
+  var html = '<table class="wi-table"><tbody>';
+  wiTable.rows.forEach(function (row, ri) {
+    html += '<tr' + (ri === 0 ? ' class="wi-titles"' : '') + '>';
+    html += '<td class="wi-gutter">' + (ri === 0 ? "Titles" : String(ri + 1)) + '</td>';
+    cols.forEach(function (cid) {
+      if (ri === 0) {
+        html += '<td data-wi-coltd="' + esc(cid) + '"><span class="wi-draghandle" draggable="true" data-wi-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><textarea class="wi-cell" data-wi-row="0" data-wi-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      } else {
+        html += '<td><textarea class="wi-cell" data-wi-row="' + ri + '" data-wi-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      }
+    });
+    if (ri === 0) html += '<td class="wi-addcol-th" data-wi-endth="1"><button type="button" class="ghost" data-wi-addcol="1" title="Add a column at the end">＋</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  html += '<p style="margin:8px 0 0"><button type="button" data-wi-addrow="1">＋ Add row</button></p>';
+  wrap.innerHTML = html;
+  Array.prototype.forEach.call(wrap.querySelectorAll('.wi-cell'), function (ta) {
+    ta.addEventListener('input', function () {
+      var ri = parseInt(ta.getAttribute('data-wi-row'), 10);
+      var cid = ta.getAttribute('data-wi-col');
+      wiSetCell(ri, cid, ta.value);
+    });
+  });
+  var ac = wrap.querySelector('[data-wi-addcol]');
+  if (ac) ac.addEventListener('click', wiAddColumn);
+  var ar = wrap.querySelector('[data-wi-addrow]');
+  if (ar) ar.addEventListener('click', function () { wiAddRow(); });
+  // Column drag-reorder: ONLY the ⠿ handle on a titles-row cell starts a
+  // drag (never the cell text, never a whole row), and it moves exactly one
+  // column — title + every row's cell — because the order lives in
+  // wiTable.columns and every view renders from it.
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-wi-dragcol]'), function (h) {
+    h.addEventListener('dragstart', function (e) {
+      wiDragCol = h.getAttribute('data-wi-dragcol');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', wiDragCol); } catch (err) {}
+      }
+    });
+    h.addEventListener('dragend', function () { wiDragCol = null; wiClearDropMarks(wrap); });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-wi-coltd]'), function (td) {
+    td.addEventListener('dragover', function (e) {
+      if (!wiDragCol) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      wiClearDropMarks(wrap);
+      if (td.getAttribute('data-wi-coltd') !== wiDragCol) td.classList.add('wi-drop-target');
+    });
+    td.addEventListener('drop', function (e) {
+      if (!wiDragCol) return;
+      e.preventDefault();
+      var from = wiDragCol; wiDragCol = null;
+      wiMoveColumn(from, td.getAttribute('data-wi-coltd'), false);
+    });
+  });
+  var endTh = wrap.querySelector('[data-wi-endth]');
+  if (endTh) {
+    endTh.addEventListener('dragover', function (e) {
+      if (!wiDragCol) return;
+      e.preventDefault();
+      wiClearDropMarks(wrap);
+      endTh.classList.add('wi-drop-target');
+    });
+    endTh.addEventListener('drop', function (e) {
+      if (!wiDragCol) return;
+      e.preventDefault();
+      var from = wiDragCol; wiDragCol = null;
+      wiMoveColumn(from, null, true);
+    });
+  }
+}
+
+function wiClearDropMarks(wrap) {
+  Array.prototype.forEach.call(wrap.querySelectorAll('.wi-drop-target'), function (el) { el.classList.remove('wi-drop-target'); });
+}
+
+// Move one column: drop on a title cell inserts BEFORE that column; drop on
+// the ＋ header cell moves it to the end. The reorder auto-saves like any
+// other edit; the card view follows wiTable.columns automatically.
+function wiMoveColumn(fromCid, toCid, toEnd) {
+  if (!wiTable) return;
+  if (fromCid === toCid) { renderWritingIdeas(); return; }
+  var cols = wiTable.columns;
+  var from = cols.indexOf(fromCid);
+  if (from < 0) return;
+  var keepCardCid = cols[wiCard];
+  cols.splice(from, 1);
+  if (toEnd) {
+    cols.push(fromCid);
+  } else {
+    var at = cols.indexOf(toCid);
+    if (at < 0) cols.push(fromCid); else cols.splice(at, 0, fromCid);
+  }
+  wiCard = Math.max(0, cols.indexOf(keepCardCid));
+  wiDirty = true;
+  scheduleWritingSave();
+  renderWritingIdeas();
+  wiStatus("Column moved — saving…", false);
+}
+
+function renderWiCard() {
+  if (!wiTable.rows.length) return;
+  wiRow = Math.max(0, Math.min(wiRow, wiTable.rows.length - 1));
+  wiCard = Math.max(0, Math.min(wiCard, wiTable.columns.length - 1));
+  var row = wiTable.rows[wiRow];
+  var cid = wiTable.columns[wiCard];
+  document.getElementById('wiRowLabel').textContent =
+    (wiRow === 0 ? "Row 1 — titles" : "Row " + (wiRow + 1)) + " of " + wiTable.rows.length;
+  document.getElementById('wiCardHead').textContent =
+    wiRow === 0 ? ("Column " + (wiCard + 1) + " title") : wiTitle(cid, wiCard);
+  var ta = document.getElementById('wiCardText');
+  if (ta.value !== (row.cells[cid] || "")) ta.value = row.cells[cid] || "";
+  ta.placeholder = wiRow === 0 ? "Type the column title…" : "Type here…";
+  document.getElementById('wiCardPos').textContent = (wiCard + 1) + " / " + wiTable.columns.length;
+  var dots = "";
+  wiTable.columns.forEach(function (c, i) { dots += '<span class="' + (i === wiCard ? "on" : "") + '">●</span>'; });
+  document.getElementById('wiDots').innerHTML = dots;
+  document.getElementById('wiRowPrev').disabled = wiRow <= 0;
+  document.getElementById('wiRowNext').disabled = wiRow >= wiTable.rows.length - 1;
+  document.getElementById('wiCardPrev').disabled = wiCard <= 0;
+  document.getElementById('wiCardNext').disabled = wiCard >= wiTable.columns.length - 1;
+}
+
+function wiSetCell(ri, cid, value) {
+  if (!wiTable || !wiTable.rows[ri]) return;
+  wiTable.rows[ri].cells[cid] = value;
+  wiDirty = true;
+  scheduleWritingSave();
+  // Editing a title in row 1 renames the card headers — refresh the card
+  // header only (never the textarea being typed in).
+  if (ri === 0 && wiView === "cards") {
+    document.getElementById('wiCardHead').textContent =
+      wiRow === 0 ? ("Column " + (wiCard + 1) + " title") : wiTitle(wiTable.columns[wiCard], wiCard);
+  }
+}
+
+function wiAddColumn() {
+  if (!wiTable) return;
+  var cid = wiNewId("col");
+  wiTable.columns.push(cid);
+  wiTable.rows.forEach(function (row) { row.cells[cid] = ""; });
+  wiDirty = true;
+  scheduleWritingSave();
+  if (wiView === "cards") wiCard = wiTable.columns.length - 1; // land on the new card at the end
+  renderWritingIdeas();
+  wiStatus("Column added at the end — saving…", false);
+}
+
+function wiAddRow() {
+  if (!wiTable) return;
+  var cells = {};
+  wiTable.columns.forEach(function (cid) { cells[cid] = ""; });
+  wiTable.rows.push({ id: wiNewId("row"), cells: cells });
+  wiDirty = true;
+  scheduleWritingSave();
+  if (wiView === "cards") { wiRow = wiTable.rows.length - 1; wiCard = 0; }
+  renderWritingIdeas();
+  wiStatus("Row added — saving…", false);
+  return wiTable.rows.length - 1;
+}
+
+function scheduleWritingSave() {
+  if (wiTimer) clearTimeout(wiTimer);
+  wiTimer = setTimeout(function () { wiTimer = null; saveWritingIdeasNow(); }, 900);
+}
+
+async function saveWritingIdeasNow() {
+  if (wiSaving || !wiDirty || !wiTable) return;
+  var pin = gatePin();
+  if (!pin) {
+    wiStatus("Not saved — no PIN session. Reload the page and enter your PIN at the gate; your edits are kept here and save on the next change.", true);
+    return;
+  }
+  wiSaving = true;
+  wiStatus("Saving…", false);
+  var snapshot = JSON.stringify(wiTable);
+  try {
+    await workerCall("saveWritingIdeas", { table: wiTable }, pin);
+    wiSaving = false;
+    if (JSON.stringify(wiTable) === snapshot) {
+      wiDirty = false;
+      wiStatus("Saved ✓", false);
+    } else {
+      scheduleWritingSave(); // typed during the save — save the newer state
+    }
+  } catch (e) {
+    wiSaving = false;
+    wiStatus((e.status === 403)
+      ? "Not saved — wrong PIN session. Reload the page and enter your PIN at the gate; your edits are kept here."
+      : "Not saved — " + e.message + " Your edits are kept here and save on the next change.", true);
+  }
+}
+
+function flushWritingSave() {
+  if (wiTimer) { clearTimeout(wiTimer); wiTimer = null; }
+  if (wiDirty) saveWritingIdeasNow();
+}
+
+document.getElementById('wiViewGrid').addEventListener('click', function () { wiView = "grid"; renderWritingIdeas(); });
+document.getElementById('wiViewCards').addEventListener('click', function () { wiView = "cards"; renderWritingIdeas(); });
+document.getElementById('wiAddCol').addEventListener('click', wiAddColumn);
+document.getElementById('wiAddRow').addEventListener('click', function () { wiAddRow(); });
+document.getElementById('wiRefresh').addEventListener('click', function () {
+  if (wiDirty && !window.confirm("You have edits that have not saved yet. Refreshing reloads the stored table and drops them. Refresh anyway?")) return;
+  wiDirty = false;
+  loadWritingIdeas();
+});
+document.getElementById('wiCardText').addEventListener('input', function () {
+  if (!wiTable) return;
+  wiSetCell(wiRow, wiTable.columns[wiCard], this.value);
+});
+document.getElementById('wiCardPrev').addEventListener('click', function () { if (wiCard > 0) { wiCard -= 1; renderWiCard(); } });
+document.getElementById('wiCardNext').addEventListener('click', function () { if (wiCard < wiTable.columns.length - 1) { wiCard += 1; renderWiCard(); } });
+document.getElementById('wiRowPrev').addEventListener('click', function () { if (wiRow > 0) { wiRow -= 1; renderWiCard(); } });
+document.getElementById('wiRowNext').addEventListener('click', function () { if (wiRow < wiTable.rows.length - 1) { wiRow += 1; renderWiCard(); } });
+(function () {
+  var card = document.getElementById('wiCard'), sx = null, sy = null;
+  card.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  card.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
+    if (dx < 0 && wiCard < wiTable.columns.length - 1) { wiCard += 1; renderWiCard(); }
+    if (dx > 0 && wiCard > 0) { wiCard -= 1; renderWiCard(); }
+  }, { passive: true });
+})();
+if (typeof window !== 'undefined' && window.addEventListener) {
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushWritingSave(); });
+}
+
 // --- page tabs (Content / Links / To Do) --------------------------------------
 var linksLoaded = false;
 var todoTabLoaded = false;
@@ -4295,6 +4739,7 @@ function showDashTab(name) {
   document.getElementById('hubsTab').style.display = name === "hubs" ? "" : "none";
   document.getElementById('loginsTab').style.display = name === "logins" ? "" : "none";
   document.getElementById('researchTab').style.display = name === "research" ? "" : "none";
+  document.getElementById('writingTab').style.display = name === "writing" ? "" : "none";
   document.getElementById('designerTab').style.display = name === "hubs" && hubSubCurrent === "designer" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
@@ -4303,10 +4748,12 @@ function showDashTab(name) {
   document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
   document.getElementById('tabBtnLogins').classList.toggle('active', name === "logins");
   document.getElementById('tabBtnResearch').classList.toggle('active', name === "research");
+  document.getElementById('tabBtnWriting').classList.toggle('active', name === "writing");
   if (name === "content") placeBulkBar("content");
   if (name === "hubs" && hubSubCurrent === "kw") placeBulkBar("kw");
   if (name === "links" && !linksLoaded) loadLinksTab();
   if (name === "research") { flushResearchSave(); loadResearchFlow(); }
+  if (name === "writing") { flushWritingSave(); loadWritingIdeas(); }
   if (name === "checklist") loadChecklist();
   if (name === "logins") loadLoginsTab();
   if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
@@ -8835,6 +9282,8 @@ document.getElementById('tabBtnChecklist').addEventListener('click', function ()
 document.getElementById('tabBtnHubs').addEventListener('click', function () { showDashTab("hubs"); });
 document.getElementById('tabBtnLogins').addEventListener('click', function () { showDashTab("logins"); });
 document.getElementById('tabBtnResearch').addEventListener('click', function () { showDashTab("research"); });
+document.getElementById('tabBtnWriting').addEventListener('click', function () { showDashTab("writing"); });
+document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
 document.getElementById('lgAddName').addEventListener('keydown', function (e) { if (e.key === 'Enter') lgAdd(); });
