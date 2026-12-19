@@ -541,14 +541,13 @@
   <div id="outStatus" class="live-note">Loading content…</div>
 
   <div class="filters">
-    <input id="fltText" type="text" placeholder="Filter — search all columns…">
+    <button id="sortBtn" class="ghost" title="Sort — tap a column name to sort by it, tap it again to take it out, tap its arrow to flip the direction">Sort</button>
+    <span id="ctTblSortReadout" class="dsort-readout"></span>
     <button id="fltBtn" class="ghost" title="Filter — tap a value to filter by it, tap it again to take it out, tap its operator pill to change the operator">Filter</button>
     <span id="ctFilterReadout" class="dsort-readout"></span>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
     <button id="colGroupAdd" class="ghost" style="display:none" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
-    <button id="sortBtn" class="ghost" title="Sort — tap a column name to sort by it, tap it again to take it out, tap its arrow to flip the direction">Sort</button>
-    <span id="ctTblSortReadout" class="dsort-readout"></span>
     <button id="addNewBtn">+ Add new</button>
   </div>
   <div id="ctTblSortList" class="dsort-list" style="display:none"></div>
@@ -1875,29 +1874,14 @@ function ctFilterMatches(row, f) {
 }
 
 function currentFiltered() {
-  var q = (document.getElementById('fltText').value || "").toLowerCase();
+  // The dialog filters are the only filter now (Evan, Dec 19 2026):
+  // the old text-search input is gone from the bar, so nothing else
+  // narrows the rows.
   return allRows.filter(function (row) {
     for (var i = 0; i < ctFilters.length; i++) {
       if (!ctFilterMatches(row, ctFilters[i])) return false;
     }
-    if (!q) return true;
-    if (COLUMNS.some(function (col) {
-      return String(displayValue(row, col)).toLowerCase().indexOf(q) !== -1;
-    })) return true;
-    // Also match on the resolved NAMES of Type, Style, Niche and Topic
-    // (first relation each): a search for "short video" finds that
-    // type's rows, "wordle" finds the rows carrying that writing style,
-    // "east bay" finds the rows in that niche, and "real estate" finds
-    // the rows in that topic. (The columns above already match the same
-    // names; this keeps the first-relation match working the same way.)
-    var typeName = (row.type && row.type[0] && typeNames[row.type[0]]) || "";
-    if (typeName.toLowerCase().indexOf(q) !== -1) return true;
-    var styleName = (row.style && row.style[0] && styleNames[row.style[0]]) || "";
-    if (styleName.toLowerCase().indexOf(q) !== -1) return true;
-    var nicheName = (row.niche && row.niche[0] && nicheNames[row.niche[0]]) || "";
-    if (nicheName.toLowerCase().indexOf(q) !== -1) return true;
-    var topicName = (row.topic && row.topic[0] && topicNames[row.topic[0]]) || "";
-    return topicName.toLowerCase().indexOf(q) !== -1;
+    return true;
   });
 }
 
@@ -3007,8 +2991,7 @@ syncCtTblSortDialog();
 // fields offer: is, is not, contains. Date fields (Created, Deadline)
 // offer: is, is not, is <, is >. A Clear filters row sits at the
 // bottom of the list while any filter is active, and the button reads
-// Done while the list is open. The text search box keeps working
-// beside it, exactly as before. Same component shape as
+// Done while the list is open. Same component shape as
 // createSortDialog, so sort and filter feel like one interface.
 var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "topic", "niche", "style", "assetType", "created", "deadline"];
 
@@ -3113,6 +3096,29 @@ var ctFilterUI = createValueFilterDialog({
   onChange: function () { render(); }
 });
 ctFilterUI.render();
+
+// --- Sort / Filter: twin buttons, one list at a time ---------------------------
+// The bar's form (Evan, Dec 19 2026): every old filter input — the
+// text search box included — is removed, and Sort and Filter sit side
+// by side as two buttons of the exact same form. One opens the sort
+// list, the other opens the filter list, and only one list is open at
+// a time: tapping one button while the other's list is open closes
+// that list (by clicking its button, so its own toggle state stays
+// the one source of truth). The guard keeps that programmatic close
+// click from bouncing back and closing the list just opened.
+var ctListSwitch = false;
+function ctCloseOtherList(btn, list) {
+  if (!btn || !list || list.style.display === "none") return;
+  ctListSwitch = true;
+  btn.click();
+  ctListSwitch = false;
+}
+document.getElementById('sortBtn').addEventListener('click', function () {
+  if (!ctListSwitch) ctCloseOtherList(document.getElementById('fltBtn'), document.getElementById('ctFilterList'));
+});
+document.getElementById('fltBtn').addEventListener('click', function () {
+  if (!ctListSwitch) ctCloseOtherList(document.getElementById('sortBtn'), document.getElementById('ctTblSortList'));
+});
 
 // --- multi-select -------------------------------------------------------------
 function toggleRow(id, on) {
@@ -10492,7 +10498,6 @@ document.addEventListener('keydown', function (e) {
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('addModal').classList.contains('open')) closeAddModal();
 });
-document.getElementById('fltText').addEventListener('input', render);
 document.getElementById('grpExpand').addEventListener('click', expandAll);
 document.getElementById('grpCollapse').addEventListener('click', collapseAll);
 document.getElementById('colGroupAdd').addEventListener('click', addColGroup);
