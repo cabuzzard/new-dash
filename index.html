@@ -72,7 +72,6 @@
   }
   .filters input[type="text"] { flex: 1 1 220px; min-width: 180px; }
   .filters label { font-size: 14px; color: #b9c4bb; white-space: nowrap; }
-  .filters #fltWhereText { flex: 0 1 200px; min-width: 140px; }
   button {
     font-family: inherit; font-size: 14px; padding: 8px 14px; cursor: pointer;
     background: #0f7a3a; color: #fff; border: none; border-radius: 8px;
@@ -479,6 +478,8 @@
       .dsort-arrow { flex:0 0 auto; min-width:52px; min-height:40px; padding:6px 10px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
       .dsort-plus { flex:0 0 auto; color:#5c6a5f; font-size:18px; padding:0 6px; }
       .dsort-clear { color:#d6b25e; font-size:15px; }
+      .dsort-group { padding:12px 14px 4px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; }
+      .dsort-op { flex:0 0 auto; min-height:40px; padding:6px 12px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; text-align:center; cursor:pointer; }
       /* Content tab phone post cards: one card per post, face shows only
          the post's Title and its Type; tap the card to open the post. */
       .ct-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
@@ -541,12 +542,8 @@
 
   <div class="filters">
     <input id="fltText" type="text" placeholder="Filter — search all columns…">
-    <select id="fltHub"><option value="">All hubs</option></select>
-    <select id="fltRun"><option value="">All runs</option></select>
-    <label for="fltField">where</label>
-    <select id="fltField"><option value="">— field —</option></select>
-    <input id="fltWhereText" type="text" placeholder="contains…">
-    <button id="fltClear" class="ghost">Clear filters</button>
+    <button id="fltBtn" class="ghost" title="Filter — tap a value to filter by it, tap it again to take it out, tap its operator pill to change the operator">Filter</button>
+    <span id="ctFilterReadout" class="dsort-readout"></span>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
     <button id="colGroupAdd" class="ghost" style="display:none" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
@@ -555,6 +552,7 @@
     <button id="addNewBtn">+ Add new</button>
   </div>
   <div id="ctTblSortList" class="dsort-list" style="display:none"></div>
+  <div id="ctFilterList" class="dsort-list" style="display:none"></div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
 
   <div id="bulkBarSlotContent">
@@ -1818,7 +1816,6 @@ async function loadAll() {
       topicNames = {}; topicRows = {};
       (topics.topics || []).forEach(function (t) { topicNames[t.id] = t.name; topicRows[t.id] = t; });
     } catch (e) { topicNames = {}; topicRows = {}; } // older worker without getTopics: Topic pickers stay empty
-    buildFilterOptions();
     render();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
     status.className = "live-note";
@@ -1828,28 +1825,9 @@ async function loadAll() {
   }
 }
 
-function buildFilterOptions() {
-  var hubSel = document.getElementById('fltHub');
-  hubSel.innerHTML = '<option value="">All hubs</option>' + Object.keys(hubNames).map(function (id) {
-    return '<option value="' + id + '">' + esc(hubNames[id]) + '</option>';
-  }).join('');
-  var runSel = document.getElementById('fltRun');
-  runSel.innerHTML = '<option value="">All runs</option>' + Object.keys(runNames).map(function (id) {
-    return '<option value="' + id + '">' + esc(runNames[id]) + '</option>';
-  }).join('');
-}
-
 function buildBulkFieldOptions() {
   document.getElementById('bulkField').innerHTML =
     '<option value="">— pick a field —</option>' + COLUMNS.map(function (col) {
-      return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
-    }).join('');
-}
-
-// "Where field contains" picker: the same 17 columns as the bulk editor.
-function buildWhereFieldOptions() {
-  document.getElementById('fltField').innerHTML =
-    '<option value="">— field —</option>' + COLUMNS.map(function (col) {
       return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
     }).join('');
 }
@@ -1866,20 +1844,41 @@ function displayValue(row, col) {
   return row[col.key] || "";
 }
 
+// The value-filter stack (Evan, Dec 19 2026): [{key, value, op}], edited
+// only through the filter dialog below (createValueFilterDialog). Every
+// active filter must match — the stack combines as AND. Values are the
+// display values the table shows (relations match on resolved names,
+// not raw ids), the same basis the old where-filter matched on.
+var ctFilters = [];
+
+// Scalar comparison for the is < / is > operators: dates compare as
+// dates, numbers as numbers, anything else as text.
+function ctCompareScalar(a, b) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(a) && /^\d{4}-\d{2}-\d{2}/.test(b)) {
+    var da = new Date(a), db = new Date(b);
+    if (!isNaN(da) && !isNaN(db)) return da - db;
+  }
+  var na = Number(a), nb = Number(b);
+  if (a !== "" && b !== "" && !isNaN(na) && !isNaN(nb)) return na - nb;
+  return String(a).localeCompare(String(b), undefined, { sensitivity: "base", numeric: true });
+}
+
+function ctFilterMatches(row, f) {
+  var v = String(displayValue(row, columnByKey(f.key)));
+  var t = f.value;
+  if (f.op === "is") return v.toLowerCase() === t.toLowerCase();
+  if (f.op === "is not") return v.toLowerCase() !== t.toLowerCase();
+  if (f.op === "contains") return t !== "" && v.toLowerCase().indexOf(t.toLowerCase()) !== -1;
+  if (f.op === "is <") return v !== "" && ctCompareScalar(v, t) < 0;
+  if (f.op === "is >") return v !== "" && ctCompareScalar(v, t) > 0;
+  return true;
+}
+
 function currentFiltered() {
   var q = (document.getElementById('fltText').value || "").toLowerCase();
-  var hub = document.getElementById('fltHub').value;
-  var run = document.getElementById('fltRun').value;
-  var whereField = document.getElementById('fltField').value;
-  var whereText = (document.getElementById('fltWhereText').value || "").toLowerCase();
-  var whereCol = whereField ? columnByKey(whereField) : null;
   return allRows.filter(function (row) {
-    if (hub && !(row.hub || []).includes(hub)) return false;
-    if (run && !(row.run || []).includes(run)) return false;
-    if (whereCol && whereText) {
-      // Case-insensitive substring match on the value as shown in the table
-      // (relations match on resolved names, not raw ids). Empty fields never match.
-      if (String(displayValue(row, whereCol)).toLowerCase().indexOf(whereText) === -1) return false;
+    for (var i = 0; i < ctFilters.length; i++) {
+      if (!ctFilterMatches(row, ctFilters[i])) return false;
     }
     if (!q) return true;
     if (COLUMNS.some(function (col) {
@@ -2936,6 +2935,7 @@ function render() {
   syncBulkBar();
   syncTopScrollWidth();
   syncCtTblSortDialog();
+  if (typeof ctFilterUI !== "undefined" && ctFilterUI) ctFilterUI.render();
 }
 
 // --- content table sort dialog ------------------------------------------------
@@ -2946,13 +2946,18 @@ function render() {
 // the current sort in plain words; Sort opens an in-flow vertical list
 // of the column names — tap a name to add it to the sort, tap it again
 // to take it out, tap its arrow to flip the direction, Clear sort at
-// the bottom. The dialog drives the table's own sortLevels: a field
-// that is already a level keeps its group-heading behavior (headings
-// stay headings), a newly added field sorts within the headings
-// (header off), and clearing the dialog clears the levels. Header
-// clicks still work as before; render() mirrors whatever sortLevels
-// holds back into the dialog, so the two never disagree. View state
-// only — nothing here writes.
+// the bottom. The dialog drives the table's own sortLevels, and the
+// group headings are DYNAMIC (Evan, Dec 19 2026): the criteria in the
+// stack ARE the heading levels, in stack order — the first criterion
+// is the outermost heading, the next its sub-heading, and rows are
+// ordered within the deepest heading by the full stack. Every level
+// the dialog writes carries header: true, so adding a criterion adds
+// its heading level, removing one removes it, flipping a direction
+// re-orders the groups, and an empty stack renders no headings at
+// all. The stack is the one source of truth: header clicks write the
+// same header: true levels, and render() mirrors whatever sortLevels
+// holds back into the dialog, so readout, headers and headings never
+// disagree. View state only — nothing here writes.
 var ctTblSortUI = createSortDialog({
   readoutId: "ctTblSortReadout", btnId: "sortBtn", listId: "ctTblSortList",
   naturalLabel: "No sort — rows in database order",
@@ -2960,11 +2965,8 @@ var ctTblSortUI = createSortDialog({
     return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
   },
   onChange: function () {
-    var prev = {};
-    sortLevels.forEach(function (l) { prev[l.key] = l; });
     sortLevels = ctTblSortUI.criteria.map(function (c) {
-      var old = prev[c.key];
-      return { key: c.key, dir: c.dir, header: old ? (old.header !== false) : false, xc: old ? (old.xc !== false) : false };
+      return { key: c.key, dir: c.dir, header: true, xc: true };
     });
     render();
   }
@@ -2991,6 +2993,126 @@ function syncCtTblSortDialog() {
 // Seed the mirror now, so the dialog starts from the live sortLevels
 // (the default hierarchy) even before the first render.
 syncCtTblSortDialog();
+
+// --- content table filter dialog ----------------------------------------------
+// The filter gets the same interface as the sort (Evan, Dec 19 2026):
+// a Filter button in the filter bar, a plain-words readout beside it,
+// and an in-flow vertical list — never an overlay — of the values of
+// the filterable fields, grouped under their field names as headings.
+// Tap a value to add that filter; tap it again to take it out; the
+// table re-filters live on every tap. Every filter carries an operator
+// (Evan, Dec 19 2026): a new filter starts as "is", and an active value
+// shows its operator as a pill on its row (and in the readout) — tap
+// the pill to cycle to the next operator. Text, select and relation
+// fields offer: is, is not, contains. Date fields (Created, Deadline)
+// offer: is, is not, is <, is >. A Clear filters row sits at the
+// bottom of the list while any filter is active, and the button reads
+// Done while the list is open. The text search box keeps working
+// beside it, exactly as before. Same component shape as
+// createSortDialog, so sort and filter feel like one interface.
+var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "topic", "niche", "style", "assetType", "created", "deadline"];
+
+function ctFilterOps(key) {
+  var col = columnByKey(key);
+  if (col.kind === "date") return ["is", "is not", "is <", "is >"];
+  return ["is", "is not", "contains"];
+}
+
+// The distinct values a field actually carries across the loaded rows,
+// in the dialog's own sort order (ISO dates as dates, text with numbers
+// in order). Empty values are not offered — an empty field is what
+// "is not" is for.
+function ctFilterValues(key) {
+  var col = columnByKey(key);
+  var seen = {}, out = [];
+  allRows.forEach(function (row) {
+    var v = String(displayValue(row, col));
+    if (v === "" || seen[v]) return;
+    seen[v] = true;
+    out.push(v);
+  });
+  out.sort(deckSortValueCmp);
+  return out;
+}
+
+function createValueFilterDialog(opts) {
+  var filters = ctFilters; // the shared stack — edited in place, never reassigned
+  var open = false;
+  var readoutEl = document.getElementById(opts.readoutId);
+  var btnEl = document.getElementById(opts.btnId);
+  var listEl = document.getElementById(opts.listId);
+
+  function render() {
+    if (readoutEl) {
+      if (!filters.length) {
+        readoutEl.textContent = "No filters";
+        readoutEl.classList.add("none");
+      } else {
+        readoutEl.classList.remove("none");
+        readoutEl.textContent = filters.map(function (f) {
+          return columnByKey(f.key).label + " " + f.op + " " + f.value;
+        }).join(" · ");
+      }
+    }
+    if (btnEl) btnEl.textContent = open ? "Done" : "Filter";
+    if (!listEl) return;
+    if (!open) { listEl.style.display = "none"; listEl.innerHTML = ""; return; }
+    var html = "";
+    CT_FILTER_FIELDS.forEach(function (key) {
+      var col = columnByKey(key);
+      var values = ctFilterValues(key);
+      if (!values.length) return;
+      html += '<div class="dsort-group">' + esc(col.label) + '</div>';
+      html += values.map(function (v) {
+        var at = -1;
+        filters.forEach(function (f, i) { if (f.key === key && f.value === v) at = i; });
+        if (at === -1) {
+          return '<button type="button" class="dsort-row" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-plus">\uff0b</span></button>';
+        }
+        var f = filters[at];
+        return '<button type="button" class="dsort-row on" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-op" data-ctf-op="' + esc(key) + '" data-ctf-opval="' + esc(v) + '" title="Tap to change the operator">' + esc(f.op) + '</span></button>';
+      }).join("");
+    });
+    if (filters.length) html += '<button type="button" class="dsort-row dsort-clear" data-ctf-clear="1"><span class="dsort-name">Clear filters</span></button>';
+    listEl.innerHTML = html;
+    listEl.style.display = "";
+  }
+  function changed() { render(); if (opts.onChange) opts.onChange(); }
+  if (btnEl) btnEl.addEventListener("click", function () { open = !open; render(); });
+  if (listEl) listEl.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var opEl = t.closest("[data-ctf-op]");
+    if (opEl) {
+      var ok = opEl.getAttribute("data-ctf-op"), ov = opEl.getAttribute("data-ctf-opval");
+      filters.forEach(function (f) {
+        if (f.key === ok && f.value === ov) {
+          var ops = ctFilterOps(ok);
+          f.op = ops[(ops.indexOf(f.op) + 1) % ops.length];
+        }
+      });
+      changed();
+      return;
+    }
+    if (t.closest("[data-ctf-clear]")) { filters.length = 0; changed(); return; }
+    var rowEl = t.closest("[data-ctf-key]");
+    if (!rowEl) return;
+    var key = rowEl.getAttribute("data-ctf-key");
+    var value = rowEl.getAttribute("data-ctf-value");
+    var at = -1;
+    filters.forEach(function (f, i) { if (f.key === key && f.value === value) at = i; });
+    if (at === -1) filters.push({ key: key, value: value, op: "is" });
+    else filters.splice(at, 1);
+    changed();
+  });
+  return { filters: filters, render: render };
+}
+
+var ctFilterUI = createValueFilterDialog({
+  readoutId: "ctFilterReadout", btnId: "fltBtn", listId: "ctFilterList",
+  onChange: function () { render(); }
+});
+ctFilterUI.render();
 
 // --- multi-select -------------------------------------------------------------
 function toggleRow(id, on) {
@@ -6908,7 +7030,6 @@ function flushNotesKeepalive() {
 loadColOrder();
 loadColGroups();
 buildBulkFieldOptions();
-buildWhereFieldOptions();
 buildAddForm();
 document.getElementById('tableWrap').addEventListener('scroll', onTableScroll);
 document.getElementById('topScroll').addEventListener('scroll', onTopScroll);
@@ -10372,18 +10493,6 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && document.getElementById('addModal').classList.contains('open')) closeAddModal();
 });
 document.getElementById('fltText').addEventListener('input', render);
-document.getElementById('fltHub').addEventListener('change', render);
-document.getElementById('fltRun').addEventListener('change', render);
-document.getElementById('fltField').addEventListener('change', render);
-document.getElementById('fltWhereText').addEventListener('input', render);
-document.getElementById('fltClear').addEventListener('click', function () {
-  document.getElementById('fltText').value = "";
-  document.getElementById('fltHub').value = "";
-  document.getElementById('fltRun').value = "";
-  document.getElementById('fltField').value = "";
-  document.getElementById('fltWhereText').value = "";
-  render();
-});
 document.getElementById('grpExpand').addEventListener('click', expandAll);
 document.getElementById('grpCollapse').addEventListener('click', collapseAll);
 document.getElementById('colGroupAdd').addEventListener('click', addColGroup);
