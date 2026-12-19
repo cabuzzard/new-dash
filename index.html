@@ -458,6 +458,43 @@
       #pinPad button:active { background:#0f7a3a; border-color:#0f7a3a; color:#fff; }
       #pinPad button.pin-act { font-size:19px; color:#7fb98a; }
       #pinPad button.pin-go { background:#0f7a3a; border-color:#0f7a3a; color:#fff; }
+      /* Shared phone sort dialog (Evan, Dec 19 2026): ONE sort behavior on
+         every phone deck (Research Flow, Writing Ideas, Content post cards).
+         A slim bar shows the current sort in plain words; the Sort button
+         opens a plain vertical list of the column headers, in-flow above
+         the cards — tap a header to add it to the sort, tap it again to
+         take it out, tap its arrow to flip direction. Never an overlay. */
+      .dsort-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+      .dsort-label { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; }
+      .dsort-readout { font-size:14px; color:#e8ece9; flex:1 1 auto; min-width:120px; }
+      .dsort-readout.none { color:#8a978d; font-style:italic; }
+      .dsort-btn { min-height:44px; padding:8px 20px; border-radius:999px; font-size:15px; }
+      .dsort-list { margin:0 0 10px; border:1px solid #2a332d; border-radius:10px; background:#141a15; overflow:hidden; }
+      .dsort-row { display:flex; align-items:center; gap:10px; width:100%; box-sizing:border-box; min-height:52px; padding:10px 14px; background:transparent; border:0; border-bottom:1px solid #232b24; color:#e8ece9; font-family:inherit; font-size:16px; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+      .dsort-row:last-child { border-bottom:0; }
+      .dsort-row.on { background:#1d2b20; }
+      .dsort-num { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:13.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+      .dsort-name { flex:1 1 auto; }
+      .dsort-arrow { flex:0 0 auto; min-width:52px; min-height:40px; padding:6px 10px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
+      .dsort-plus { flex:0 0 auto; color:#5c6a5f; font-size:18px; padding:0 6px; }
+      .dsort-clear { color:#d6b25e; font-size:15px; }
+      /* Content tab phone post cards: one card per post, face shows only
+         the post's Title and its Type; tap the card to open the post. */
+      .ct-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
+      .ct-rowbar .live-note { flex:1; text-align:center; }
+      .ct-rowbar button { min-height:40px; }
+      .ct-card { border:1px solid #2a332d; border-radius:12px; background:#1a211c; padding:20px 16px; max-width:640px; margin:0 auto; touch-action:pan-y; cursor:pointer; }
+      .ct-card:active { border-color:#2fae5f; }
+      .ct-card-title { font-size:21px; font-weight:700; line-height:1.3; color:#e8ece9; overflow-wrap:anywhere; }
+      .ct-card-type { font-size:14.5px; color:#7fb98a; margin-top:8px; }
+      .ct-card-type.none { color:#5c6a5f; font-style:italic; }
+      .ct-card-open { font-size:13px; color:#8a978d; margin-top:14px; }
+      .ct-cardbar { display:flex; align-items:center; gap:10px; margin-top:10px; max-width:640px; margin-left:auto; margin-right:auto; }
+      .ct-cardbar .live-note { white-space:nowrap; }
+      .ct-dots { flex:1; text-align:center; color:#43524a; font-size:12px; letter-spacing:3px; overflow:hidden; white-space:nowrap; }
+      .ct-dots .on { color:#2fae5f; }
+      .ct-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
+      #contentTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
     </style>
     <div id="pinDots" aria-hidden="true"></div>
     <div id="pinPad">
@@ -498,7 +535,7 @@
   </div>
   <div id="contentTab">
   <h1>all output</h1>
-  <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Sorting groups rows under each value — click a group header to expand it. Ctrl+click adds another sort level, Alt+click removes one. Read-only until you apply a bulk edit — that writes back to Notion.</p>
+  <p class="lede">Every row of the content database. Filter it, sort it, select rows and edit them in bulk. Sorting groups rows under each value — click a group header to expand it. Ctrl+click adds another sort level, Alt+click removes one. Read-only until you apply a bulk edit — that writes back to Notion. On a phone-width screen, Cards shows one card per post — just its title and type — and tapping a card opens the post.</p>
   <div id="outStatus" class="live-note">Loading content…</div>
 
   <div class="filters">
@@ -514,6 +551,8 @@
     <button id="colGroupAdd" class="ghost" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
     <button id="sortBtn" class="ghost" title="Sort levels — tap to add, remove, or flip them">Sort</button>
     <button id="addNewBtn">+ Add new</button>
+    <button id="ctViewTable" class="ghost" type="button">▦ Table</button>
+    <button id="ctViewCards" class="ghost" type="button">🂡 Cards</button>
   </div>
   <div id="sortPanel" class="sort-panel">
     <div id="sortLevels"></div>
@@ -576,6 +615,31 @@
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
+  </div>
+  <div id="outCards" style="display:none">
+    <div class="dsort-bar">
+      <span class="dsort-label">Sort</span>
+      <span id="ctSortReadout" class="dsort-readout"></span>
+      <button id="ctSortBtn" class="ghost dsort-btn" type="button">Sort</button>
+    </div>
+    <div id="ctSortList" class="dsort-list" style="display:none"></div>
+    <div class="ct-rowbar">
+      <button id="ctRowPrev" class="ghost" type="button">‹ Card</button>
+      <span id="ctRowLabel" class="live-note" style="margin:0"></span>
+      <button id="ctRowNext" class="ghost" type="button">Card ›</button>
+    </div>
+    <div id="ctCard" class="ct-card" role="button" tabindex="0" title="Tap to open this post">
+      <div id="ctCardTitle" class="ct-card-title"></div>
+      <div id="ctCardType" class="ct-card-type"></div>
+      <div class="ct-card-open">Tap the card to open the post</div>
+    </div>
+    <div class="ct-cardbar">
+      <button id="ctCardPrev" class="ghost" type="button">‹</button>
+      <span id="ctCardPos" class="live-note" style="margin:0"></span>
+      <span id="ctDots" class="ct-dots"></span>
+      <button id="ctCardNext" class="ghost" type="button">›</button>
+    </div>
+    <p class="live-note" style="margin:8px 0 0">One card per post — the face shows just the post's title and its type; tap the card to open the post in the writer. The filters above still apply. The bar at the top always shows how the cards are ordered: tap Sort, then tap a column name to sort by it — tap it again to take it out, tap its arrow to flip the direction. Swipe the card or use ‹ › to flip.</p>
   </div>
   </div><!-- /contentTab -->
 
@@ -659,7 +723,7 @@
 
   <div id="researchTab" style="display:none">
     <h1>research flow</h1>
-    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one card per row — the row's first entry is the card's heading and the rest of the row sits on the same card, ready to type in. Sort the deck from the strip at the top: stack sort criteria up as chips, first chip sorts first. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
+    <p class="lede">One table for research in flow. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one card per row — the row's first entry is the card's heading and the rest of the row sits on the same card, ready to type in. Sort the deck from the bar at the top: tap Sort, then tap column names to sort by them. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
     <p style="margin:0 0 12px"><a href="#" id="rfWritingLink" style="color:#7fb98a;font-size:15px">Writing Ideas — all ideas, hooks &amp; styles →</a></p>
     <section class="rf-chart">
       <h2 class="rf-chart-title">The Writing Flow — process &amp; skills map</h2>
@@ -831,12 +895,12 @@
     </div>
     <div id="rfGridWrap" style="overflow-x:auto"></div>
     <div id="rfCards" style="display:none">
-      <div id="rfSortBar" class="rf-sortbar">
-        <span class="rf-sort-label">Sort</span>
-        <span id="rfSortChips" class="rf-sort-chips"></span>
-        <button id="rfSortAdd" class="ghost" type="button">＋ Sort</button>
+      <div class="dsort-bar">
+        <span class="dsort-label">Sort</span>
+        <span id="rfSortReadout" class="dsort-readout"></span>
+        <button id="rfSortBtn" class="ghost dsort-btn" type="button">Sort</button>
       </div>
-      <div id="rfSortPicker" class="rf-sort-picker" style="display:none"></div>
+      <div id="rfSortList" class="dsort-list" style="display:none"></div>
       <div class="rf-rowbar">
         <button id="rfRowPrev" class="ghost" type="button">‹ Card</button>
         <span id="rfRowLabel" class="live-note" style="margin:0"></span>
@@ -852,7 +916,7 @@
           <button id="rfCardNext" class="ghost" type="button">›</button>
         </div>
       </div>
-      <p class="live-note" style="margin:8px 0 0">One card per row: the row's first entry is the heading, the rest of the row is on the card — type in any block. The sort strip at the top always shows how the deck is ordered: ＋ Sort adds a criterion, tap a chip to flip its direction, × removes it. Swipe the card or use ‹ › to flip. ＋ Add row starts a new card.</p>
+      <p class="live-note" style="margin:8px 0 0">One card per row: the row's first entry is the heading, the rest of the row is on the card — type in any block. The bar at the top always shows how the deck is ordered: tap Sort, then tap a column name to sort by it — tap it again to take it out, tap its arrow to flip the direction. Swipe the card or use ‹ › to flip. ＋ Add row starts a new card.</p>
     </div>
     <style>
       #researchTab table.rf-table { border-collapse:collapse; width:100%; font-size:13.5px; }
@@ -872,16 +936,6 @@
       #researchTab .rf-dots .on { color:#2fae5f; }
       #researchTab .rf-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
       #researchTab .rf-rowbar button { min-height:40px; }
-      #researchTab .rf-sortbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
-      #researchTab .rf-sort-label { font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; margin-right:2px; }
-      #researchTab .rf-sort-none { font-size:13px; color:#8a978d; font-style:italic; }
-      #researchTab .rf-chip { display:inline-flex; align-items:stretch; border:1px solid #2fae5f; border-radius:999px; overflow:hidden; background:#1d2b20; }
-      #researchTab .rf-chip-main { background:transparent; border:0; color:#e8ece9; font-family:inherit; font-size:13.5px; padding:7px 4px 7px 11px; cursor:pointer; min-height:36px; }
-      #researchTab .rf-chip-dir { color:#7fb98a; font-weight:700; }
-      #researchTab .rf-chip-x { background:transparent; border:0; border-left:1px solid #2a332d; color:#7fb98a; font-size:16px; line-height:1; padding:0 10px; cursor:pointer; min-height:36px; }
-      #researchTab #rfSortAdd { min-height:36px; border-radius:999px; padding:5px 12px; }
-      #researchTab .rf-sort-picker { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:9px 10px; border:1px dashed #43524a; border-radius:10px; background:#141a15; }
-      #researchTab .rf-sort-picker button { min-height:38px; }
       #researchTab .rf-card-title { display:block; width:100%; box-sizing:border-box; font-family:inherit; font-size:20px; font-weight:700; line-height:1.3; padding:5px 7px; margin:0 0 10px; background:transparent; color:#e8ece9; border:1px solid transparent; border-radius:8px; resize:vertical; min-height:40px; }
       #researchTab .rf-card-title:focus { outline:none; border-color:#2fae5f; background:#141a15; }
       #researchTab .rf-card-title::placeholder { color:#5c6a5f; font-weight:400; font-size:16px; }
@@ -937,7 +991,7 @@
 
   <div id="writingTab" style="display:none">
     <h1>writing ideas</h1>
-    <p class="lede">Every post idea, writing style, and hook in one table — the full list the Research Flow tab links to. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one row at a time, one card per column — flip through the columns, type in the card. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
+    <p class="lede">Every post idea, writing style, and hook in one table — the full list the Research Flow tab links to. Row 1 holds the column titles — edit them like any other row. Everything auto-saves as you type. On a phone-width screen the table becomes a deck of cards: one card per row — the row's first entry is the card's heading and the rest of the row sits on the same card, ready to type in. Sort the deck from the bar at the top: tap Sort, then tap column names to sort by them. Drag the ⠿ handle on a title cell to move that whole column; the new order auto-saves and the cards follow it.</p>
     <div class="filters">
       <button id="wiViewGrid" class="ghost" type="button">▦ Table</button>
       <button id="wiViewCards" class="ghost" type="button">🂡 Cards</button>
@@ -948,14 +1002,20 @@
     </div>
     <div id="wiGridWrap" style="overflow-x:auto"></div>
     <div id="wiCards" style="display:none">
+      <div class="dsort-bar">
+        <span class="dsort-label">Sort</span>
+        <span id="wiSortReadout" class="dsort-readout"></span>
+        <button id="wiSortBtn" class="ghost dsort-btn" type="button">Sort</button>
+      </div>
+      <div id="wiSortList" class="dsort-list" style="display:none"></div>
       <div class="wi-rowbar">
-        <button id="wiRowPrev" class="ghost" type="button">‹ Row</button>
+        <button id="wiRowPrev" class="ghost" type="button">‹ Card</button>
         <span id="wiRowLabel" class="live-note" style="margin:0"></span>
-        <button id="wiRowNext" class="ghost" type="button">Row ›</button>
+        <button id="wiRowNext" class="ghost" type="button">Card ›</button>
       </div>
       <div id="wiCard" class="wi-card">
-        <div id="wiCardHead" class="wi-card-head"></div>
-        <textarea id="wiCardText" class="wi-card-text" rows="10" placeholder="Type here…"></textarea>
+        <textarea id="wiCardHead" class="wi-card-title" rows="2" placeholder="Untitled row — tap to type the heading…"></textarea>
+        <div id="wiCardBody" class="wi-card-body"></div>
         <div class="wi-cardbar">
           <button id="wiCardPrev" class="ghost" type="button">‹</button>
           <span id="wiCardPos" class="live-note" style="margin:0"></span>
@@ -963,7 +1023,7 @@
           <button id="wiCardNext" class="ghost" type="button">›</button>
         </div>
       </div>
-      <p class="live-note" style="margin:8px 0 0">Swipe the card or use ‹ › to flip through this row's columns. ＋ Add column adds a card at the end of every row's deck; ＋ Add row starts a new row.</p>
+      <p class="live-note" style="margin:8px 0 0">One card per row: the row's first entry is the heading, the rest of the row is on the card — type in any block. The bar at the top always shows how the deck is ordered: tap Sort, then tap a column name to sort by it — tap it again to take it out, tap its arrow to flip the direction. Swipe the card or use ‹ › to flip. ＋ Add row starts a new card.</p>
     </div>
     <style>
       #writingTab table.wi-table { border-collapse:collapse; width:100%; font-size:13.5px; }
@@ -985,6 +1045,15 @@
       #writingTab .wi-dots { flex:1; text-align:center; color:#43524a; font-size:12px; letter-spacing:3px; overflow:hidden; white-space:nowrap; }
       #writingTab .wi-dots .on { color:#2fae5f; }
       #writingTab .wi-cardbar button { min-width:52px; min-height:44px; font-size:20px; }
+      #writingTab .wi-card-title { display:block; width:100%; box-sizing:border-box; font-family:inherit; font-size:20px; font-weight:700; line-height:1.3; padding:5px 7px; margin:0 0 10px; background:transparent; color:#e8ece9; border:1px solid transparent; border-radius:8px; resize:vertical; min-height:40px; }
+      #writingTab .wi-card-title:focus { outline:none; border-color:#2fae5f; background:#141a15; }
+      #writingTab .wi-card-title::placeholder { color:#5c6a5f; font-weight:400; font-size:16px; }
+      #writingTab .wi-card-body { max-height:54vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+      #writingTab .wi-block { margin:0 0 11px; }
+      #writingTab .wi-block:last-child { margin-bottom:2px; }
+      #writingTab .wi-block-label { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:#8a978d; margin:0 0 4px; }
+      #writingTab .wi-block-text { width:100%; box-sizing:border-box; font-family:inherit; font-size:15.5px; line-height:1.5; padding:8px 10px; background:#141a15; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; resize:vertical; }
+      #writingTab .wi-block-text:focus { outline:none; border-color:#2fae5f; }
       #writingTab .wi-rowbar button { min-height:40px; }
       #writingTab .filters button.active { border-color:#2fae5f; color:#7fb98a; }
       #writingTab .wi-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
@@ -2787,7 +2856,116 @@ function render() {
   syncBulkBar();
   syncTopScrollWidth();
   if (document.getElementById('sortPanel').style.display === "block") renderSortPanel();
+  syncCtView();
 }
+
+// --- content phone post cards -------------------------------------------------
+// The Content table's phone view (Evan, Dec 19 2026): one card per post,
+// the face showing ONLY the post's Title and its Type — no other fields
+// on the face. Tapping the card opens the post's dialogue (openWriteModal,
+// the same writer the table's name link opens); there is no inline
+// expansion on the card. Headings stay headings: the table's group
+// headers and this tab's structure are untouched, and the desktop table
+// renders exactly as before. The deck runs over the same rows the table
+// is showing (the filters above still apply); the shared sort dialog
+// (createSortDialog) orders the deck on top of that — with no sort
+// picked, the cards follow the table's own order. View state only;
+// nothing here writes.
+var ctView = null;       // "table" | "cards" — default picked from width
+var ctPos = 0;           // card view: current position in the deck
+var ctDeck = [];         // card view: the filtered rows, in deck order
+var ctSwipedAt = 0;      // last swipe on the card, so its click doesn't open the post
+var ctSortUI = createSortDialog({
+  readoutId: "ctSortReadout", btnId: "ctSortBtn", listId: "ctSortList",
+  naturalLabel: "Table order — the table’s filters and sort",
+  fields: function () {
+    return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
+  },
+  onChange: function () { ctPos = 0; renderCtCard(); }
+});
+
+function syncCtView() {
+  if (ctView === null) ctView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "table";
+  var cards = ctView === "cards";
+  document.getElementById('outCards').style.display = cards ? "" : "none";
+  document.getElementById('tableWrap').style.display = cards ? "none" : "";
+  document.getElementById('topScroll').style.display = cards ? "none" : "";
+  document.getElementById('ctViewTable').classList.toggle('active', !cards);
+  document.getElementById('ctViewCards').classList.toggle('active', cards);
+  if (cards) renderCtCard();
+}
+
+function renderCtCard() {
+  if (ctView !== "cards") return;
+  ctSortUI.render();
+  ctDeck = ctSortUI.sorted(filtered, function (row, key) {
+    return displayValue(row, columnByKey(key));
+  });
+  var card = document.getElementById('ctCard');
+  var titleEl = document.getElementById('ctCardTitle');
+  var typeEl = document.getElementById('ctCardType');
+  if (!ctDeck.length) {
+    card.removeAttribute('data-ct-rowid');
+    titleEl.textContent = "No posts match the filters";
+    typeEl.textContent = "";
+    typeEl.className = "ct-card-type none";
+    document.getElementById('ctRowLabel').textContent = "0 posts";
+    document.getElementById('ctCardPos').textContent = "0 / 0";
+    document.getElementById('ctDots').innerHTML = "";
+    document.getElementById('ctRowPrev').disabled = true;
+    document.getElementById('ctRowNext').disabled = true;
+    document.getElementById('ctCardPrev').disabled = true;
+    document.getElementById('ctCardNext').disabled = true;
+    return;
+  }
+  ctPos = Math.max(0, Math.min(ctPos, ctDeck.length - 1));
+  var row = ctDeck[ctPos];
+  card.setAttribute('data-ct-rowid', row.id);
+  titleEl.textContent = row.name || "(untitled post)";
+  var type = displayValue(row, columnByKey("type"));
+  typeEl.textContent = type || "No type yet";
+  typeEl.className = "ct-card-type" + (type ? "" : " none");
+  document.getElementById('ctRowLabel').textContent = "Card " + (ctPos + 1) + " of " + ctDeck.length;
+  document.getElementById('ctCardPos').textContent = (ctPos + 1) + " / " + ctDeck.length;
+  var dots = "";
+  if (ctDeck.length <= 80) {
+    ctDeck.forEach(function (r, i) { dots += '<span class="' + (i === ctPos ? "on" : "") + '">●</span>'; });
+  }
+  document.getElementById('ctDots').innerHTML = dots;
+  var atStart = ctPos <= 0, atEnd = ctPos >= ctDeck.length - 1;
+  document.getElementById('ctRowPrev').disabled = atStart;
+  document.getElementById('ctRowNext').disabled = atEnd;
+  document.getElementById('ctCardPrev').disabled = atStart;
+  document.getElementById('ctCardNext').disabled = atEnd;
+}
+
+function ctDeckMove(delta) {
+  if (ctView !== "cards" || !ctDeck.length) return;
+  var next = Math.max(0, Math.min(ctPos + delta, ctDeck.length - 1));
+  if (next !== ctPos) { ctPos = next; renderCtCard(); }
+}
+
+document.getElementById('ctViewTable').addEventListener('click', function () { ctView = "table"; syncCtView(); });
+document.getElementById('ctViewCards').addEventListener('click', function () { ctView = "cards"; syncCtView(); });
+document.getElementById('ctCardPrev').addEventListener('click', function () { ctDeckMove(-1); });
+document.getElementById('ctCardNext').addEventListener('click', function () { ctDeckMove(1); });
+document.getElementById('ctRowPrev').addEventListener('click', function () { ctDeckMove(-1); });
+document.getElementById('ctRowNext').addEventListener('click', function () { ctDeckMove(1); });
+document.getElementById('ctCard').addEventListener('click', function () {
+  if (Date.now() - ctSwipedAt < 400) return; // that tap was a swipe finishing
+  var id = this.getAttribute('data-ct-rowid');
+  if (id) openWriteModal(id);
+});
+(function () {
+  var card = document.getElementById('ctCard'), sx = null;
+  card.addEventListener('touchstart', function (e) { if (e.touches.length === 1) sx = e.touches[0].clientX; }, { passive: true });
+  card.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) >= 48) ctSwipedAt = Date.now();
+  }, { passive: true });
+})();
+bindDeckSwipe(document.getElementById('ctCard'), ctDeckMove);
 
 // --- multi-select -------------------------------------------------------------
 function toggleRow(id, on) {
@@ -4476,6 +4654,140 @@ async function saveWrite() {
   }
 }
 
+// --- shared phone sort dialog -------------------------------------------------
+// ONE sort behavior for every phone deck in the dash (Research Flow,
+// Writing Ideas, Content post cards) — Evan's final spec, Dec 19 2026:
+// the dialog is just a vertical list of the column headers. Tap a header
+// to add it to the sort; tap it again to take it back out. A header that
+// is in the sort shows its position number and a direction arrow on its
+// own row; tapping the arrow flips the direction. Nothing else — no
+// menus inside menus. The list sits in normal flow above the cards
+// (never an overlay), opens from the Sort button, and closes with one
+// tap on the same button (which then reads Done). A slim bar above the
+// list always shows the current sort in plain words.
+// A surface creates one dialog with createSortDialog(): the dialog owns
+// the criteria stack ([{key, dir}], dir 1 = A→Z, -1 = Z→A, first entry
+// sorts first) and hands back sorted(), which orders any item list by
+// the stack — blanks always last in either direction, ISO dates compare
+// as dates, everything else compares as text with numbers in order, and
+// the item's given order breaks any remaining tie. With an empty stack,
+// sorted() returns the items exactly as given (the surface's own order).
+function deckSortValueCmp(va, vb) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(va) && /^\d{4}-\d{2}-\d{2}/.test(vb)) {
+    var da = new Date(va), db = new Date(vb);
+    if (!isNaN(da) && !isNaN(db)) return da - db;
+  }
+  return va.localeCompare(vb, undefined, { sensitivity: "base", numeric: true });
+}
+
+function createSortDialog(opts) {
+  var criteria = [];   // [{key, dir}] — first entry sorts first
+  var open = false;
+  var readoutEl = document.getElementById(opts.readoutId);
+  var btnEl = document.getElementById(opts.btnId);
+  var listEl = document.getElementById(opts.listId);
+
+  function liveFields() {
+    var f = opts.fields() || [];
+    var keys = {};
+    f.forEach(function (x) { keys[x.key] = true; });
+    // A criterion whose field no longer exists drops out of the stack.
+    for (var i = criteria.length - 1; i >= 0; i--) if (!keys[criteria[i].key]) criteria.splice(i, 1);
+    return f;
+  }
+  function labelFor(key, fields) {
+    for (var i = 0; i < fields.length; i++) if (fields[i].key === key) return fields[i].label;
+    return key;
+  }
+  function render() {
+    var fields = liveFields();
+    if (readoutEl) {
+      if (!criteria.length) {
+        readoutEl.textContent = opts.naturalLabel || "Not sorted";
+        readoutEl.classList.add("none");
+      } else {
+        readoutEl.classList.remove("none");
+        readoutEl.textContent = criteria.map(function (c) {
+          return labelFor(c.key, fields) + " " + (c.dir === 1 ? "\u2191" : "\u2193");
+        }).join(", then ");
+      }
+    }
+    if (btnEl) btnEl.textContent = open ? "Done" : "Sort";
+    if (!listEl) return;
+    if (!open) { listEl.style.display = "none"; listEl.innerHTML = ""; return; }
+    var html = fields.map(function (f) {
+      var at = -1;
+      criteria.forEach(function (c, i) { if (c.key === f.key) at = i; });
+      if (at === -1) {
+        return '<button type="button" class="dsort-row" data-dsort-key="' + esc(f.key) + '"><span class="dsort-name">' + esc(f.label) + '</span><span class="dsort-plus">\uff0b</span></button>';
+      }
+      var c = criteria[at];
+      return '<button type="button" class="dsort-row on" data-dsort-key="' + esc(f.key) + '"><span class="dsort-num">' + (at + 1) + '</span><span class="dsort-name">' + esc(f.label) + '</span><span class="dsort-arrow" data-dsort-dir="' + esc(f.key) + '" title="Tap to flip this sort\u2019s direction">' + (c.dir === 1 ? "\u2191 A\u2192Z" : "\u2193 Z\u2192A") + '</span></button>';
+    }).join("");
+    if (criteria.length) html += '<button type="button" class="dsort-row dsort-clear" data-dsort-clear="1"><span class="dsort-name">Clear sort</span></button>';
+    listEl.innerHTML = html;
+    listEl.style.display = "";
+  }
+  function changed() { render(); if (opts.onChange) opts.onChange(); }
+  if (btnEl) btnEl.addEventListener("click", function () { open = !open; render(); });
+  if (listEl) listEl.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var dirEl = t.closest("[data-dsort-dir]");
+    if (dirEl) {
+      var dk = dirEl.getAttribute("data-dsort-dir");
+      criteria.forEach(function (c) { if (c.key === dk) c.dir = -c.dir; });
+      changed();
+      return;
+    }
+    if (t.closest("[data-dsort-clear]")) { criteria.length = 0; changed(); return; }
+    var rowEl = t.closest("[data-dsort-key]");
+    if (!rowEl) return;
+    var key = rowEl.getAttribute("data-dsort-key");
+    var at = -1;
+    criteria.forEach(function (c, i) { if (c.key === key) at = i; });
+    if (at === -1) criteria.push({ key: key, dir: 1 }); else criteria.splice(at, 1);
+    changed();
+  });
+  function sorted(items, valueFn) {
+    if (!criteria.length) return items.slice();
+    var dec = items.map(function (it, i) { return { it: it, i: i }; });
+    dec.sort(function (x, y) {
+      for (var k = 0; k < criteria.length; k++) {
+        var c = criteria[k];
+        var va = valueFn(x.it, c.key); va = va == null ? "" : String(va);
+        var vb = valueFn(y.it, c.key); vb = vb == null ? "" : String(vb);
+        var ea = va.trim() === "", eb = vb.trim() === "";
+        if (ea !== eb) return ea ? 1 : -1; // blanks last, either direction
+        if (ea && eb) continue;
+        var cmp = deckSortValueCmp(va, vb);
+        if (cmp !== 0) return cmp * c.dir;
+      }
+      return x.i - y.i;
+    });
+    return dec.map(function (d) { return d.it; });
+  }
+  return { criteria: criteria, render: render, sorted: sorted };
+}
+
+// Horizontal swipe on a deck card flips it; a mostly-vertical touch is a
+// scroll and never flips. Shared by every phone deck.
+function bindDeckSwipe(el, move) {
+  if (!el) return;
+  var sx = null, sy = null;
+  el.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+  }, { passive: true });
+  el.addEventListener('touchend', function (e) {
+    if (sx === null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
+    if (dx < 0) move(1);
+    if (dx > 0) move(-1);
+  }, { passive: true });
+}
+
 // --- research flow tab --------------------------------------------------------
 // One extensible table (worker KV via getResearchFlow / saveResearchFlow).
 // Evan's model: ROW 1 IS THE TITLES ROW — its cells hold the column titles,
@@ -4485,12 +4797,12 @@ async function saveWrite() {
 //   - Cards (the phone portal): ONE CARD PER ROW. The row's first entry
 //     (first column's cell, or the first non-empty cell) is the card's
 //     heading; every other column shows on the same card as a labelled,
-//     editable block. A sort strip sits at the top of the deck: sort
-//     criteria stack as chips (first chip = primary sort, next breaks
-//     ties), each chip flips direction on tap and removes on ×, and
-//     ＋ Sort appends another criterion from the unused columns. The
-//     strip lives in normal flow above the deck — it never overlays a
-//     card. The deck order (rfDeck) is recomputed from the live table
+//     editable block. A sort bar sits at the top of the deck: the shared
+//     sort dialog (createSortDialog) — a plain list of the column
+//     titles; tap one to sort by it, tap it again to take it out, tap
+//     its arrow to flip direction. The bar lives in normal flow above
+//     the deck — it never overlays a card. The deck order (rfDeck) is
+//     recomputed from the live table
 //     on every render; nothing about the order is stored. The titles
 //     row stays the first card — it is the table's heading.
 // AUTO-SAVE: every edit (either view) schedules a debounced save through
@@ -4503,9 +4815,8 @@ var rfTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}], wid
 var rfLoaded = false;
 var rfView = null;       // "grid" | "cards" — default picked from width
 var rfRow = 0;           // card view: current position in the deck (rfDeck)
-var rfSort = [];         // card view: [{cid, dir}] — dir 1 = A→Z, -1 = Z→A; [] = table row order. View state only, never saved.
 var rfDeck = [];         // card view: row indices in display order, recomputed from rfTable on every card render
-var rfSortPickOpen = false; // card view: the inline sort-column picker is expanded
+var rfSortUI = null;     // card view: the shared sort dialog (createSortDialog); its criteria stack orders the deck. View state only, never saved.
 var rfTimer = null;      // pending auto-save debounce
 var rfDirty = false;     // in-memory table holds edits not yet confirmed saved
 var rfSaving = false;    // a saveResearchFlow call is in flight
@@ -4527,6 +4838,20 @@ function rfTitle(colId, idx) {
   var t = String((rfTable.rows[0].cells || {})[colId] || "").trim();
   return t || ("Column " + (idx + 1));
 }
+
+rfSortUI = createSortDialog({
+  readoutId: "rfSortReadout", btnId: "rfSortBtn", listId: "rfSortList",
+  naturalLabel: "Row order — the table’s own order",
+  fields: function () {
+    if (!rfTable) return [];
+    return rfTable.columns.map(function (cid, ci) { return { key: cid, label: rfTitle(cid, ci) }; });
+  },
+  onChange: function () {
+    rfRow = 0; // a new order re-deals the deck from the top
+    if (rfView === "cards") renderRfCard();
+    rfStatus(rfSortUI.criteria.length ? "Deck sorted — first sort first" : "Deck in row order", false);
+  }
+});
 
 async function loadResearchFlow() {
   if (rfDirty && rfTable) { renderResearchFlow(); return; } // unsaved edits stay put
@@ -4763,29 +5088,17 @@ function rfResetColWidth(cid) {
 
 // Recompute the deck from the live table: the titles row (row 0) is
 // always the first card — it is the table's heading — and the remaining
-// rows follow the rfSort chip stack (first chip primary, later chips
-// break ties, empty cells always sink last, original row order breaks
-// any remaining tie). With no chips, the deck is plain table order.
+// rows follow the sort dialog's criteria stack (first sort first, later
+// sorts break ties, empty cells always sink last, original row order
+// breaks any remaining tie). With no sort picked, plain table order.
 function rfComputeDeck() {
   var n = rfTable ? rfTable.rows.length : 0;
   var idx = [];
   for (var i = 1; i < n; i++) idx.push(i);
-  if (rfSort.length) {
-    idx.sort(function (a, b) {
-      for (var k = 0; k < rfSort.length; k++) {
-        var s = rfSort[k];
-        var va = String((rfTable.rows[a].cells || {})[s.cid] || "");
-        var vb = String((rfTable.rows[b].cells || {})[s.cid] || "");
-        var ea = va.trim() === "", eb = vb.trim() === "";
-        if (ea !== eb) return ea ? 1 : -1; // blanks last, either direction
-        if (ea && eb) continue;
-        var cmp = va.localeCompare(vb, undefined, { sensitivity: "base", numeric: true });
-        if (cmp !== 0) return cmp * s.dir;
-      }
-      return a - b;
-    });
-  }
-  rfDeck = n ? [0].concat(idx) : [];
+  var rest = rfSortUI.sorted(idx, function (ri, cid) {
+    return String((rfTable.rows[ri].cells || {})[cid] || "");
+  });
+  rfDeck = n ? [0].concat(rest) : [];
 }
 
 // The card's heading column: the first column's cell, or — when that is
@@ -4799,78 +5112,9 @@ function rfHeadingCid(row) {
   return cols.length ? cols[0] : null;
 }
 
-function renderRfSortBar() {
-  var chipsEl = document.getElementById('rfSortChips');
-  if (!chipsEl || !rfTable) return;
-  // A criterion whose column no longer exists drops out of the stack.
-  rfSort = rfSort.filter(function (s) { return rfTable.columns.indexOf(s.cid) >= 0; });
-  if (!rfSort.length) {
-    chipsEl.innerHTML = '<span class="rf-sort-none">Row order — the table\u2019s own order</span>';
-  } else {
-    chipsEl.innerHTML = rfSort.map(function (s, i) {
-      var ci = rfTable.columns.indexOf(s.cid);
-      return '<span class="rf-chip">'
-        + '<button type="button" class="rf-chip-main" data-rf-sort-toggle="' + i + '" title="Tap to flip this criterion\u2019s direction">'
-        + (i + 1) + '. ' + esc(rfTitle(s.cid, ci)) + ' <span class="rf-chip-dir">' + (s.dir === 1 ? "A\u2192Z" : "Z\u2192A") + '</span></button>'
-        + '<button type="button" class="rf-chip-x" data-rf-sort-remove="' + i + '" title="Remove this sort criterion" aria-label="Remove sort criterion">\u00d7</button>'
-        + '</span>';
-    }).join("");
-    Array.prototype.forEach.call(chipsEl.querySelectorAll('[data-rf-sort-toggle]'), function (b) {
-      b.addEventListener('click', function () {
-        var i = parseInt(b.getAttribute('data-rf-sort-toggle'), 10);
-        if (rfSort[i]) { rfSort[i].dir = -rfSort[i].dir; rfApplySort(); }
-      });
-    });
-    Array.prototype.forEach.call(chipsEl.querySelectorAll('[data-rf-sort-remove]'), function (b) {
-      b.addEventListener('click', function () {
-        var i = parseInt(b.getAttribute('data-rf-sort-remove'), 10);
-        rfSort.splice(i, 1);
-        rfApplySort();
-      });
-    });
-  }
-  var addBtn = document.getElementById('rfSortAdd');
-  if (addBtn) addBtn.style.display = rfSort.length >= rfTable.columns.length ? "none" : "";
-  renderRfSortPicker();
-}
-
-// The picker expands INLINE inside the sort strip (never over the deck):
-// one button per column not already in the stack. Picking appends that
-// column as the next criterion (A→Z) and closes the picker.
-function renderRfSortPicker() {
-  var p = document.getElementById('rfSortPicker');
-  if (!p || !rfTable) return;
-  if (!rfSortPickOpen) { p.style.display = "none"; p.innerHTML = ""; return; }
-  var used = {};
-  rfSort.forEach(function (s) { used[s.cid] = true; });
-  var rest = rfTable.columns.filter(function (cid) { return !used[cid]; });
-  if (!rest.length) { p.style.display = "none"; p.innerHTML = ""; rfSortPickOpen = false; return; }
-  p.innerHTML = '<span class="rf-sort-label">Sort by</span>' + rest.map(function (cid) {
-    var ci = rfTable.columns.indexOf(cid);
-    return '<button type="button" class="ghost" data-rf-sort-pick="' + esc(cid) + '">' + esc(rfTitle(cid, ci)) + '</button>';
-  }).join("");
-  p.style.display = "";
-  Array.prototype.forEach.call(p.querySelectorAll('[data-rf-sort-pick]'), function (b) {
-    b.addEventListener('click', function () {
-      rfSort.push({ cid: b.getAttribute('data-rf-sort-pick'), dir: 1 });
-      rfSortPickOpen = false;
-      rfApplySort();
-    });
-  });
-}
-
-// Any change to the criteria: re-sort from the live data and re-deal the
-// deck from the top of the new order.
-function rfApplySort() {
-  rfRow = 0;
-  renderRfSortBar();
-  if (rfView === "cards") renderRfCard();
-  rfStatus(rfSort.length ? "Deck sorted — first chip first" : "Deck in row order", false);
-}
-
 function renderRfCard() {
   if (!rfTable || !rfTable.rows.length) return;
-  renderRfSortBar();
+  rfSortUI.render();
   rfComputeDeck();
   rfRow = Math.max(0, Math.min(rfRow, rfDeck.length - 1));
   var ri = rfDeck[rfRow];
@@ -5017,28 +5261,11 @@ document.getElementById('rfCardHead').addEventListener('input', function () {
   var ri = parseInt(this.getAttribute('data-rf-head-row'), 10);
   if (cid && !isNaN(ri)) rfSetCell(ri, cid, this.value);
 });
-document.getElementById('rfSortAdd').addEventListener('click', function () {
-  rfSortPickOpen = !rfSortPickOpen;
-  renderRfSortPicker();
-});
 document.getElementById('rfCardPrev').addEventListener('click', function () { rfDeckMove(-1); });
 document.getElementById('rfCardNext').addEventListener('click', function () { rfDeckMove(1); });
 document.getElementById('rfRowPrev').addEventListener('click', function () { rfDeckMove(-1); });
 document.getElementById('rfRowNext').addEventListener('click', function () { rfDeckMove(1); });
-(function () {
-  var card = document.getElementById('rfCard'), sx = null, sy = null;
-  card.addEventListener('touchstart', function (e) {
-    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
-  }, { passive: true });
-  card.addEventListener('touchend', function (e) {
-    if (sx === null) return;
-    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    sx = null;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
-    if (dx < 0) rfDeckMove(1);
-    if (dx > 0) rfDeckMove(-1);
-  }, { passive: true });
-})();
+bindDeckSwipe(document.getElementById('rfCard'), rfDeckMove);
 if (typeof window !== 'undefined' && window.addEventListener) {
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushResearchSave(); });
 }
@@ -5055,8 +5282,9 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 var wiTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}]}
 var wiLoaded = false;
 var wiView = null;       // "grid" | "cards" — default picked from width
-var wiRow = 0;           // card view: current row index
-var wiCard = 0;          // card view: current column index
+var wiRow = 0;           // card view: current position in the deck (wiDeck)
+var wiDeck = [];         // card view: row indices in display order, recomputed from wiTable on every card render
+var wiSortUI = null;     // card view: the shared sort dialog (createSortDialog); its criteria stack orders the deck. View state only, never saved.
 var wiTimer = null;      // pending auto-save debounce
 var wiDirty = false;     // in-memory table holds edits not yet confirmed saved
 var wiSaving = false;    // a saveWritingIdeas call is in flight
@@ -5080,6 +5308,20 @@ function wiTitle(colId, idx) {
   return t || ("Column " + (idx + 1));
 }
 
+wiSortUI = createSortDialog({
+  readoutId: "wiSortReadout", btnId: "wiSortBtn", listId: "wiSortList",
+  naturalLabel: "Row order — the table’s own order",
+  fields: function () {
+    if (!wiTable) return [];
+    return wiTable.columns.map(function (cid, ci) { return { key: cid, label: wiTitle(cid, ci) }; });
+  },
+  onChange: function () {
+    wiRow = 0; // a new order re-deals the deck from the top
+    if (wiView === "cards") renderWiCard();
+    wiStatus(wiSortUI.criteria.length ? "Deck sorted — first sort first" : "Deck in row order", false);
+  }
+});
+
 async function loadWritingIdeas() {
   if (wiDirty && wiTable) { renderWritingIdeas(); return; } // unsaved edits stay put
   if (wiSaving && wiTable) { renderWritingIdeas(); return; } // a save is landing; don't race it
@@ -5091,7 +5333,6 @@ async function loadWritingIdeas() {
     wiDirty = false;
     if (wiView === null) wiView = (window.innerWidth && window.innerWidth <= 760) ? "cards" : "grid";
     wiRow = Math.min(wiRow, Math.max(0, wiTable.rows.length - 1));
-    wiCard = Math.min(wiCard, Math.max(0, wiTable.columns.length - 1));
     renderWritingIdeas();
     wiStatus("Loaded — auto-save on as you type", false);
   } catch (e) {
@@ -5198,7 +5439,6 @@ function wiMoveColumn(fromCid, toCid, toEnd) {
   var cols = wiTable.columns;
   var from = cols.indexOf(fromCid);
   if (from < 0) return;
-  var keepCardCid = cols[wiCard];
   cols.splice(from, 1);
   if (toEnd) {
     cols.push(fromCid);
@@ -5206,34 +5446,84 @@ function wiMoveColumn(fromCid, toCid, toEnd) {
     var at = cols.indexOf(toCid);
     if (at < 0) cols.push(fromCid); else cols.splice(at, 0, fromCid);
   }
-  wiCard = Math.max(0, cols.indexOf(keepCardCid));
   wiDirty = true;
   scheduleWritingSave();
   renderWritingIdeas();
   wiStatus("Column moved — saving…", false);
 }
 
+// Recompute the deck from the live table: the titles row (row 0) is
+// always the first card — it is the table's heading — and the remaining
+// rows follow the sort dialog's criteria stack (first sort first, later
+// sorts break ties, empty cells always sink last, original row order
+// breaks any remaining tie). With no sort picked, plain table order.
+function wiComputeDeck() {
+  var n = wiTable ? wiTable.rows.length : 0;
+  var idx = [];
+  for (var i = 1; i < n; i++) idx.push(i);
+  var rest = wiSortUI.sorted(idx, function (ri, cid) {
+    return String((wiTable.rows[ri].cells || {})[cid] || "");
+  });
+  wiDeck = n ? [0].concat(rest) : [];
+}
+
+// The card's heading column: the first column's cell, or — when that is
+// empty — the first non-empty cell in column order. Falls back to the
+// first column so the heading field always edits a real cell.
+function wiHeadingCid(row) {
+  var cols = wiTable.columns;
+  for (var i = 0; i < cols.length; i++) {
+    if (String((row.cells || {})[cols[i]] || "").trim() !== "") return cols[i];
+  }
+  return cols.length ? cols[0] : null;
+}
+
 function renderWiCard() {
-  if (!wiTable.rows.length) return;
-  wiRow = Math.max(0, Math.min(wiRow, wiTable.rows.length - 1));
-  wiCard = Math.max(0, Math.min(wiCard, wiTable.columns.length - 1));
-  var row = wiTable.rows[wiRow];
-  var cid = wiTable.columns[wiCard];
+  if (!wiTable || !wiTable.rows.length) return;
+  wiSortUI.render();
+  wiComputeDeck();
+  wiRow = Math.max(0, Math.min(wiRow, wiDeck.length - 1));
+  var ri = wiDeck[wiRow];
+  var row = wiTable.rows[ri];
+  var headCid = wiHeadingCid(row);
   document.getElementById('wiRowLabel').textContent =
-    (wiRow === 0 ? "Row 1 — titles" : "Row " + (wiRow + 1)) + " of " + wiTable.rows.length;
-  document.getElementById('wiCardHead').textContent =
-    wiRow === 0 ? ("Column " + (wiCard + 1) + " title") : wiTitle(cid, wiCard);
-  var ta = document.getElementById('wiCardText');
-  if (ta.value !== (row.cells[cid] || "")) ta.value = row.cells[cid] || "";
-  ta.placeholder = wiRow === 0 ? "Type the column title…" : "Type here…";
-  document.getElementById('wiCardPos').textContent = (wiCard + 1) + " / " + wiTable.columns.length;
+    (ri === 0 ? "Titles row" : "Row " + (ri + 1)) + " \u00b7 Card " + (wiRow + 1) + " of " + wiDeck.length;
+  var head = document.getElementById('wiCardHead');
+  var headVal = headCid ? (row.cells[headCid] || "") : "";
+  if (head.value !== headVal) head.value = headVal;
+  head.placeholder = ri === 0 ? "Type the first column\u2019s title\u2026" : "Untitled row \u2014 tap to type the heading\u2026";
+  head.setAttribute('data-wi-head-row', String(ri));
+  head.setAttribute('data-wi-head-col', headCid || "");
+  var body = document.getElementById('wiCardBody');
+  var html = "";
+  wiTable.columns.forEach(function (cid, ci) {
+    if (cid === headCid) return; // the heading's own column lives in the title field
+    var label = ri === 0 ? ("Column " + (ci + 1) + " title") : wiTitle(cid, ci);
+    html += '<div class="wi-block"><label class="wi-block-label" data-wi-block-label="' + esc(cid) + '" for="wiBlock-' + ri + '-' + esc(cid) + '">' + esc(label) + '</label>'
+      + '<textarea class="wi-block-text" id="wiBlock-' + ri + '-' + esc(cid) + '" data-wi-block-row="' + ri + '" data-wi-block-col="' + esc(cid) + '" rows="3" placeholder="Type here\u2026">' + esc(row.cells[cid] || "") + '</textarea></div>';
+  });
+  body.innerHTML = html;
+  body.scrollTop = 0;
+  Array.prototype.forEach.call(body.querySelectorAll('.wi-block-text'), function (ta) {
+    ta.addEventListener('input', function () {
+      wiSetCell(parseInt(ta.getAttribute('data-wi-block-row'), 10), ta.getAttribute('data-wi-block-col'), ta.value);
+    });
+  });
+  document.getElementById('wiCardPos').textContent = (wiRow + 1) + " / " + wiDeck.length;
   var dots = "";
-  wiTable.columns.forEach(function (c, i) { dots += '<span class="' + (i === wiCard ? "on" : "") + '">●</span>'; });
+  wiDeck.forEach(function (r, i2) { dots += '<span class="' + (i2 === wiRow ? "on" : "") + '">\u25cf</span>'; });
   document.getElementById('wiDots').innerHTML = dots;
-  document.getElementById('wiRowPrev').disabled = wiRow <= 0;
-  document.getElementById('wiRowNext').disabled = wiRow >= wiTable.rows.length - 1;
-  document.getElementById('wiCardPrev').disabled = wiCard <= 0;
-  document.getElementById('wiCardNext').disabled = wiCard >= wiTable.columns.length - 1;
+  var atStart = wiRow <= 0, atEnd = wiRow >= wiDeck.length - 1;
+  document.getElementById('wiRowPrev').disabled = atStart;
+  document.getElementById('wiRowNext').disabled = atEnd;
+  document.getElementById('wiCardPrev').disabled = atStart;
+  document.getElementById('wiCardNext').disabled = atEnd;
+}
+
+function wiDeckMove(delta) {
+  if (!wiTable || !wiDeck.length) return;
+  var next = Math.max(0, Math.min(wiRow + delta, wiDeck.length - 1));
+  if (next !== wiRow) { wiRow = next; renderWiCard(); }
 }
 
 function wiSetCell(ri, cid, value) {
@@ -5241,11 +5531,23 @@ function wiSetCell(ri, cid, value) {
   wiTable.rows[ri].cells[cid] = value;
   wiDirty = true;
   scheduleWritingSave();
-  // Editing a title in row 1 renames the card headers — refresh the card
-  // header only (never the textarea being typed in).
-  if (ri === 0 && wiView === "cards") {
-    document.getElementById('wiCardHead').textContent =
-      wiRow === 0 ? ("Column " + (wiCard + 1) + " title") : wiTitle(wiTable.columns[wiCard], wiCard);
+  if (wiView !== "cards" || !wiDeck.length) return;
+  var curRi = wiDeck[wiRow];
+  var head = document.getElementById('wiCardHead');
+  // If the current card's heading cell changed somewhere other than the
+  // heading field itself, keep the heading in step (never touch the
+  // field being typed in).
+  if (head && ri === curRi && head.getAttribute('data-wi-head-col') === cid && document.activeElement !== head) {
+    head.value = value;
+  }
+  // Editing a title in row 1 renames the block labels — refresh the
+  // label elements only (never the textarea being typed in).
+  if (ri === 0) {
+    Array.prototype.forEach.call(document.querySelectorAll('#wiCardBody [data-wi-block-label]'), function (lab) {
+      var c = lab.getAttribute('data-wi-block-label');
+      var ci = wiTable.columns.indexOf(c);
+      lab.textContent = curRi === 0 ? ("Column " + (ci + 1) + " title") : wiTitle(c, ci);
+    });
   }
 }
 
@@ -5256,7 +5558,6 @@ function wiAddColumn() {
   wiTable.rows.forEach(function (row) { row.cells[cid] = ""; });
   wiDirty = true;
   scheduleWritingSave();
-  if (wiView === "cards") wiCard = wiTable.columns.length - 1; // land on the new card at the end
   renderWritingIdeas();
   wiStatus("Column added at the end — saving…", false);
 }
@@ -5268,7 +5569,7 @@ function wiAddRow() {
   wiTable.rows.push({ id: wiNewId("row"), cells: cells });
   wiDirty = true;
   scheduleWritingSave();
-  if (wiView === "cards") { wiRow = wiTable.rows.length - 1; wiCard = 0; }
+  if (wiView === "cards") { wiComputeDeck(); wiRow = Math.max(0, wiDeck.indexOf(wiTable.rows.length - 1)); } // land on the new row's card, wherever the sort puts it
   renderWritingIdeas();
   wiStatus("Row added — saving…", false);
   return wiTable.rows.length - 1;
@@ -5320,28 +5621,17 @@ document.getElementById('wiRefresh').addEventListener('click', function () {
   wiDirty = false;
   loadWritingIdeas();
 });
-document.getElementById('wiCardText').addEventListener('input', function () {
+document.getElementById('wiCardHead').addEventListener('input', function () {
   if (!wiTable) return;
-  wiSetCell(wiRow, wiTable.columns[wiCard], this.value);
+  var cid = this.getAttribute('data-wi-head-col');
+  var ri = parseInt(this.getAttribute('data-wi-head-row'), 10);
+  if (cid && !isNaN(ri)) wiSetCell(ri, cid, this.value);
 });
-document.getElementById('wiCardPrev').addEventListener('click', function () { if (wiCard > 0) { wiCard -= 1; renderWiCard(); } });
-document.getElementById('wiCardNext').addEventListener('click', function () { if (wiCard < wiTable.columns.length - 1) { wiCard += 1; renderWiCard(); } });
-document.getElementById('wiRowPrev').addEventListener('click', function () { if (wiRow > 0) { wiRow -= 1; renderWiCard(); } });
-document.getElementById('wiRowNext').addEventListener('click', function () { if (wiRow < wiTable.rows.length - 1) { wiRow += 1; renderWiCard(); } });
-(function () {
-  var card = document.getElementById('wiCard'), sx = null, sy = null;
-  card.addEventListener('touchstart', function (e) {
-    if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
-  }, { passive: true });
-  card.addEventListener('touchend', function (e) {
-    if (sx === null) return;
-    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    sx = null;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return; // vertical scroll wins
-    if (dx < 0 && wiCard < wiTable.columns.length - 1) { wiCard += 1; renderWiCard(); }
-    if (dx > 0 && wiCard > 0) { wiCard -= 1; renderWiCard(); }
-  }, { passive: true });
-})();
+document.getElementById('wiCardPrev').addEventListener('click', function () { wiDeckMove(-1); });
+document.getElementById('wiCardNext').addEventListener('click', function () { wiDeckMove(1); });
+document.getElementById('wiRowPrev').addEventListener('click', function () { wiDeckMove(-1); });
+document.getElementById('wiRowNext').addEventListener('click', function () { wiDeckMove(1); });
+bindDeckSwipe(document.getElementById('wiCard'), wiDeckMove);
 if (typeof window !== 'undefined' && window.addEventListener) {
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushWritingSave(); });
 }
