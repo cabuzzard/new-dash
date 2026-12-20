@@ -2435,6 +2435,52 @@ function openDrill(idx) {
   window.scrollTo(0, 0);
 }
 
+// Where a post was posted / its platform, from the record's own
+// evidence only (Evan, Dec 19 2026): (1) a Platform value the record
+// itself carries; (2) for a Published record, a plain label from the
+// host of a live URL the record carries (facebook.com → Facebook, the
+// hub's own blog domain → Blog). If the record carries neither, this
+// returns "" and the card line simply omits the part — a platform is
+// never invented. (Today's content data carries no Platform property
+// and no live-URL field — the Call to Action link is a CTA, not where
+// the post lives — so the part stays empty until the data has it.)
+function ctCardWhere(row) {
+  var p = row.platform || "";
+  if (p) return String(p);
+  if (row.status === "Published") {
+    var u = row.liveUrl || row.postUrl || "";
+    if (u) {
+      var host = "";
+      try { host = new URL(u).hostname.replace(/^www\./, ""); } catch (e) {}
+      if (host === "facebook.com" || host === "m.facebook.com") return "Facebook";
+      if (host === "instagram.com") return "Instagram";
+      if (host === "youtube.com" || host === "youtu.be") return "YouTube";
+      if (host === "x.com" || host === "twitter.com") return "X";
+      if (host === "linkedin.com") return "LinkedIn";
+      if (host === "threads.net") return "Threads";
+      if (host === "tiktok.com") return "TikTok";
+      if (host === "etsy.com") return "Etsy";
+      if (host) return "Blog";
+    }
+  }
+  return "";
+}
+
+// The muted line under a drill card's title: Type · Created <date> ·
+// where posted/platform — each part shown only when the record has it,
+// so a card with no Type still shows its Created date (Evan, Dec 19
+// 2026: "put date created and where posted or platform under the title
+// next to type").
+function ctCardMeta(row, typeCol) {
+  var parts = [];
+  var t = displayValue(row, typeCol);
+  if (t) parts.push(t);
+  if (row.created) parts.push("Created " + row.created);
+  var w = ctCardWhere(row);
+  if (w) parts.push(w);
+  return parts.join(" · ");
+}
+
 function renderDrill() {
   if (!ctDrill) return;
   var byId = {};
@@ -2445,7 +2491,7 @@ function renderDrill() {
   document.getElementById('ctDrillCards').innerHTML = rows.map(function (row) {
     return '<div class="ct-drill-card" onclick="openWriteModal(\'' + row.id + '\')">'
       + '<div class="ct-drill-card-title">' + esc(row.name || "") + '</div>'
-      + '<div class="ct-drill-card-type">' + esc(displayValue(row, typeCol)) + '</div></div>';
+      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div></div>';
   }).join('');
 }
 
