@@ -500,6 +500,8 @@
       .dsort-num { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#0f7a3a; color:#fff; font-size:13.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
       .dsort-name { flex:1 1 auto; }
       .dsort-arrow { flex:0 0 auto; min-width:52px; min-height:40px; padding:6px 10px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:17px; font-weight:700; text-align:center; cursor:pointer; }
+      .dsort-hdr { flex:0 0 auto; min-height:40px; padding:6px 10px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:13.5px; font-weight:700; display:inline-flex; align-items:center; cursor:pointer; }
+      .dsort-hdr.off { border-color:#3a443c; color:#8a978d; }
       .dsort-plus { flex:0 0 auto; color:#5c6a5f; font-size:18px; padding:0 6px; }
       .dsort-clear { color:#d6b25e; font-size:15px; }
       .dsort-group { padding:12px 14px 4px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; }
@@ -3237,41 +3239,49 @@ function render() {
 // stack ARE the heading levels, in stack order — the first criterion
 // is the outermost heading, the next its sub-heading, and rows are
 // ordered within the deepest heading by the full stack. Every level
-// the dialog writes carries header: true, so adding a criterion adds
-// its heading level, removing one removes it, flipping a direction
-// re-orders the groups, and an empty stack renders no headings at
-// all. The stack is the one source of truth: header clicks write the
-// same header: true levels, and render() mirrors whatever sortLevels
-// holds back into the dialog, so readout, headers and headings never
-// disagree. View state only — nothing here writes.
+// the dialog writes carries a header flag — ON by default (Evan,
+// Dec 21 2026): each level's row in the dialog has a Heading toggle,
+// and turning it off keeps the level sorting but makes it render no
+// heading band (renderGroups already honours header: false). Adding
+// a criterion adds its heading level, removing one removes it,
+// flipping a direction re-orders the groups, and an empty stack
+// renders no headings at all. The stack is the one source of truth:
+// header clicks write the same header-carrying levels, and render()
+// mirrors whatever sortLevels holds back into the dialog, so readout,
+// headers and headings never disagree. View state only — nothing
+// here writes.
 var ctTblSortUI = createSortDialog({
   readoutId: "ctTblSortReadout", btnId: "sortBtn", listId: "ctTblSortList",
   naturalLabel: "No sort — rows in database order",
+  headingToggle: true,
   fields: function () {
     return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
   },
   onChange: function () {
     sortLevels = ctTblSortUI.criteria.map(function (c) {
-      return { key: c.key, dir: c.dir, header: true, xc: true };
+      return { key: c.key, dir: c.dir, header: c.header !== false, xc: true };
     });
     render();
   }
 });
 
 // Mirror sortLevels into the dialog (header clicks, Reset, the initial
-// default hierarchy): if the key/direction sequence differs from the
-// dialog's stack, the dialog adopts it. Called from render(); when the
-// change came from the dialog itself the sequences already match and
-// this only refreshes the readout/list.
+// default hierarchy): if the key/direction/heading sequence differs
+// from the dialog's stack, the dialog adopts it. Called from render();
+// when the change came from the dialog itself the sequences already
+// match and this only refreshes the readout/list. A level whose saved
+// shape predates the Heading toggle (no header flag) loads as ON —
+// the default — via the !== false reads on both sides.
 function syncCtTblSortDialog() {
   if (typeof ctTblSortUI === "undefined" || !ctTblSortUI) return;
   var crit = ctTblSortUI.criteria;
   var same = crit.length === sortLevels.length && crit.every(function (c, i) {
-    return c.key === sortLevels[i].key && c.dir === sortLevels[i].dir;
+    return c.key === sortLevels[i].key && c.dir === sortLevels[i].dir
+      && (c.header !== false) === (sortLevels[i].header !== false);
   });
   if (!same) {
     crit.length = 0;
-    sortLevels.forEach(function (l) { crit.push({ key: l.key, dir: l.dir }); });
+    sortLevels.forEach(function (l) { crit.push({ key: l.key, dir: l.dir, header: l.header !== false }); });
   }
   ctTblSortUI.render();
 }
@@ -5213,6 +5223,12 @@ async function saveWrite() {
 // as dates, everything else compares as text with numbers in order, and
 // the item's given order breaks any remaining tie. With an empty stack,
 // sorted() returns the items exactly as given (the surface's own order).
+// A surface may opt into a per-level Heading toggle (opts.headingToggle —
+// only the All Output table does): each criterion then carries "header"
+// (default true), its row shows a Heading pill, and tapping the pill
+// flips whether that level makes group headings on its surface. The
+// level keeps sorting either way. Surfaces that do not opt in never see
+// the pill and their criteria never carry the flag.
 function deckSortValueCmp(va, vb) {
   if (/^\d{4}-\d{2}-\d{2}/.test(va) && /^\d{4}-\d{2}-\d{2}/.test(vb)) {
     var da = new Date(va), db = new Date(vb);
@@ -5249,7 +5265,8 @@ function createSortDialog(opts) {
       } else {
         readoutEl.classList.remove("none");
         readoutEl.textContent = criteria.map(function (c) {
-          return labelFor(c.key, fields) + " " + (c.dir === 1 ? "\u2191" : "\u2193");
+          return labelFor(c.key, fields) + " " + (c.dir === 1 ? "\u2191" : "\u2193")
+            + (opts.headingToggle && c.header === false ? " (no heading)" : "");
         }).join(", then ");
       }
     }
@@ -5263,7 +5280,12 @@ function createSortDialog(opts) {
         return '<button type="button" class="dsort-row" data-dsort-key="' + esc(f.key) + '"><span class="dsort-name">' + esc(f.label) + '</span><span class="dsort-plus">\uff0b</span></button>';
       }
       var c = criteria[at];
-      return '<button type="button" class="dsort-row on" data-dsort-key="' + esc(f.key) + '"><span class="dsort-num">' + (at + 1) + '</span><span class="dsort-name">' + esc(f.label) + '</span><span class="dsort-arrow" data-dsort-dir="' + esc(f.key) + '" title="Tap to flip this sort\u2019s direction">' + (c.dir === 1 ? "\u2191 A\u2192Z" : "\u2193 Z\u2192A") + '</span></button>';
+      var hdr = "";
+      if (opts.headingToggle) {
+        var hOn = c.header !== false;
+        hdr = '<span class="dsort-hdr' + (hOn ? "" : " off") + '" data-dsort-hdr="' + esc(f.key) + '" title="Tap to turn this level\u2019s group headings ' + (hOn ? "off \u2014 the level still sorts, it just makes no headings" : "on") + '">' + (hOn ? "Heading \u2713" : "Heading \u2715") + '</span>';
+      }
+      return '<button type="button" class="dsort-row on" data-dsort-key="' + esc(f.key) + '"><span class="dsort-num">' + (at + 1) + '</span><span class="dsort-name">' + esc(f.label) + '</span><span class="dsort-arrow" data-dsort-dir="' + esc(f.key) + '" title="Tap to flip this sort\u2019s direction">' + (c.dir === 1 ? "\u2191 A\u2192Z" : "\u2193 Z\u2192A") + '</span>' + hdr + '</button>';
     }).join("");
     if (criteria.length) html += '<button type="button" class="dsort-row dsort-clear" data-dsort-clear="1"><span class="dsort-name">Clear sort</span></button>';
     listEl.innerHTML = html;
@@ -5274,6 +5296,13 @@ function createSortDialog(opts) {
   if (listEl) listEl.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var hdrEl = t.closest("[data-dsort-hdr]");
+    if (hdrEl) {
+      var hk = hdrEl.getAttribute("data-dsort-hdr");
+      criteria.forEach(function (c) { if (c.key === hk) c.header = (c.header === false); });
+      changed();
+      return;
+    }
     var dirEl = t.closest("[data-dsort-dir]");
     if (dirEl) {
       var dk = dirEl.getAttribute("data-dsort-dir");
@@ -5287,7 +5316,11 @@ function createSortDialog(opts) {
     var key = rowEl.getAttribute("data-dsort-key");
     var at = -1;
     criteria.forEach(function (c, i) { if (c.key === key) at = i; });
-    if (at === -1) criteria.push({ key: key, dir: 1 }); else criteria.splice(at, 1);
+    if (at === -1) {
+      var nc = { key: key, dir: 1 };
+      if (opts.headingToggle) nc.header = true; // a new level makes headings by default (Evan, Dec 21 2026)
+      criteria.push(nc);
+    } else criteria.splice(at, 1);
     changed();
   });
   function sorted(items, valueFn) {
