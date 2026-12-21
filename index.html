@@ -674,21 +674,26 @@
 
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
-    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub. Drag an account by its ⠿ handle onto a hub — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. This table needs your PIN: email and phone are never an open read.</p>
+    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. This table needs your PIN: email and phone are never an open read.</p>
     <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
     <div class="lg-add">
       <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
       <input id="lgAddName" type="text" placeholder="Domain / name / handle / email / number" aria-label="Name or handle">
       <input id="lgAddUrl" type="url" placeholder="URL (optional)" aria-label="URL (optional)">
       <select id="lgAddHub" aria-label="Hub"><option value="">Unassigned</option></select>
+      <select id="lgAddRun" aria-label="Run"><option value="">— hub-wide —</option></select>
       <button id="lgAddBtn" type="button">+ Add</button>
     </div>
     <div id="loginsWrap" style="overflow-x:auto"></div>
     <style>
-      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:1480px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
+      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:1720px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
       #loginsTab .lg-table th, #loginsTab .lg-table td { border-bottom:1px solid #2a332d; padding:8px 9px; text-align:left; vertical-align:top; }
       #loginsTab .lg-table th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; white-space:nowrap; }
       #loginsTab .lg-hub { font-weight:600; white-space:nowrap; width:210px; }
+      #loginsTab .lg-run { white-space:nowrap; width:230px; }
+      #loginsTab .lg-hub-repeat { font-weight:400; color:#8a978d; }
+      #loginsTab .lg-wide { font-weight:400; font-style:italic; color:#8a978d; }
+      #loginsTab tr.lg-run-row td { background:#151a16; }
       #loginsTab .lg-pool td { border-top:2px solid #43524a; background:#171e18; }
       #loginsTab .lg-pool-note { font-size:11.5px; font-weight:400; color:#8a978d; }
       #loginsTab .lg-cell.lg-drop-target { outline:2px dashed #2fae5f; outline-offset:-2px; background:#1d2a1f; }
@@ -6168,19 +6173,22 @@ function showDashTab(name) {
 
 
 // --- logins tab (social media account mapper) --------------------------------
-// One row per hub, Domain / Facebook / Instagram / Email / Phone / YouTube columns,
-// and an Unassigned row in the same columns. Accounts are chips dragged by
-// their ⠿ handle only; an account can only land in its own platform's cell
-// (or that platform's pool). The add form creates a row through the
-// PIN-gated createLogin; getLogins itself is PIN-gated (email/phone).
-// Every drop saves the
-// account's Hub relation in the Logins DB through the PIN-gated
-// updateLoginHub action (Runs and Notes untouched) and counts only when
-// the worker reads it back — a failed save alerts and puts the chip back,
-// never silent. An account whose Notes say NEVER USE has no handle and can
-// never be dropped on a hub (the worker refuses it too). Primary accounts
-// sort first in a cell; Repurpose needed / Verify access show as tags.
-var lgHubs = [], lgLogins = [], lgDrag = null, lgSaving = false;
+// Rows are keyed by hub AND run: each hub gets a hub-wide row plus one row
+// per run, then an Unassigned row — all in Domain / Facebook / Instagram /
+// Email / Phone / YouTube columns. An account sits in a run row when its
+// Runs relation names that run, otherwise in its hub's hub-wide row.
+// Accounts are chips dragged by their ⠿ handle only; an account can only
+// land in its own platform's cell (or that platform's pool). The add form
+// creates a row through the PIN-gated createLogin (hub picker, then a run
+// picker fed by that hub's runs, plus a hub-wide choice); getLogins itself
+// is PIN-gated (email/phone). Every drop saves the account's Hub and Runs
+// relations in the Logins DB through the PIN-gated updateLoginHub action
+// and counts only when the worker reads them back — a failed save alerts
+// and puts the chip back, never silent. An account whose Notes say NEVER
+// USE has no handle and can never be dropped on a hub (the worker refuses
+// it too). Primary accounts sort first in a cell; Repurpose needed /
+// Verify access show as tags.
+var lgHubs = [], lgRuns = [], lgLogins = [], lgDrag = null, lgSaving = false;
 var LG_PLATFORMS = ["Domain", "Facebook", "Instagram", "Email", "Phone", "YouTube"];
 
 function lgStatus(msg, isErr) {
@@ -6208,11 +6216,36 @@ function lgKnownHubIds(l) {
   lgHubs.forEach(function (h) { known[h.id] = true; });
   return (l.hub || []).filter(function (id) { return known[id]; });
 }
-function lgAccountsFor(platform, hubId) {
+function lgKnownRunIds(l) {
+  var known = {};
+  lgRuns.forEach(function (r) { known[r.id] = true; });
+  return (l.runs || []).filter(function (id) { return known[id]; });
+}
+function lgRunsForHub(hubId) {
+  return lgRuns.filter(function (r) { return (r.hub || []).indexOf(hubId) >= 0; });
+}
+function lgHubName(id) {
+  var name = "";
+  lgHubs.forEach(function (h) { if (h.id === id) name = h.name; });
+  return name;
+}
+function lgRunName(id) {
+  var name = "";
+  lgRuns.forEach(function (r) { if (r.id === id) name = r.name; });
+  return name;
+}
+function lgAccountsFor(platform, hubId, runId) {
   return lgSorted(lgLogins.filter(function (l) {
     if (l.platform !== platform) return false;
     var hubs = lgKnownHubIds(l);
-    return hubId ? hubs.indexOf(hubId) >= 0 : hubs.length === 0;
+    if (!hubId) return hubs.length === 0;
+    if (hubs.indexOf(hubId) < 0) return false;
+    var runs = lgKnownRunIds(l);
+    if (runId) return runs.indexOf(runId) >= 0;
+    // Hub-wide row: the account is on this hub, but none of its runs are.
+    var hubRunIds = {};
+    lgRunsForHub(hubId).forEach(function (r) { hubRunIds[r.id] = true; });
+    return !runs.some(function (id) { return hubRunIds[id]; });
   }));
 }
 function lgChipHtml(l) {
@@ -6235,24 +6268,30 @@ function lgChipHtml(l) {
   return '<span class="lg-chip' + (lgIsNeverUse(l) ? ' lg-never' : '') + '" data-lgchip="' + esc(l.id) + '"'
     + (n ? ' title="' + esc(n) + '"' : '') + '>' + handle + label + tags + '</span>';
 }
-function lgCellHtml(platform, hubId) {
-  var list = lgAccountsFor(platform, hubId);
-  var inner = list.length
-    ? list.map(lgChipHtml).join("")
-    : '<span class="lg-gap">' + (hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
-  return '<td class="lg-cell" data-lgdrop="1" data-lgplatform="' + esc(platform) + '" data-lghub="' + esc(hubId || "") + '">' + inner + '</td>';
+function lgCellHtml(platform, hubId, runId) {
+  var list = lgAccountsFor(platform, hubId, runId);
+  var inner;
+  if (list.length) inner = list.map(lgChipHtml).join("");
+  else if (runId) inner = '<span class="lg-gap">—</span>';
+  else inner = '<span class="lg-gap">' + (hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
+  return '<td class="lg-cell" data-lgdrop="1" data-lgplatform="' + esc(platform)
+    + '" data-lghub="' + esc(hubId || "") + '" data-lgrun="' + esc(runId || "") + '">' + inner + '</td>';
 }
 function renderLogins() {
   var wrap = document.getElementById('loginsWrap');
   if (!wrap) return;
-  var html = '<table class="lg-table"><thead><tr><th>Hub</th>'
+  var html = '<table class="lg-table"><thead><tr><th>Hub</th><th>Run</th>'
     + LG_PLATFORMS.map(function (pl) { return '<th>' + esc(pl) + '</th>'; }).join("") + '</tr></thead><tbody>';
   lgHubs.forEach(function (h) {
-    html += '<tr><td class="lg-hub">' + esc(h.name) + '</td>'
-      + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id); }).join("") + '</tr>';
+    html += '<tr><td class="lg-hub">' + esc(h.name) + '</td><td class="lg-run lg-wide">— hub-wide —</td>'
+      + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id, ""); }).join("") + '</tr>';
+    lgRunsForHub(h.id).forEach(function (r) {
+      html += '<tr class="lg-run-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td><td class="lg-run">↳ ' + esc(r.name) + '</td>'
+        + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id, r.id); }).join("") + '</tr>';
+    });
   });
-  html += '<tr class="lg-pool"><td class="lg-hub">Unassigned<div class="lg-pool-note">drop here to unassign</div></td>'
-    + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, ""); }).join("") + '</tr>';
+  html += '<tr class="lg-pool"><td class="lg-hub">Unassigned<div class="lg-pool-note">drop here to unassign</div></td><td class="lg-run lg-wide">—</td>'
+    + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, "", ""); }).join("") + '</tr>';
   html += '</tbody></table>';
   var other = lgLogins.filter(function (l) { return LG_PLATFORMS.indexOf(l.platform) < 0; });
   if (other.length) {
@@ -6262,39 +6301,42 @@ function renderLogins() {
   wrap.innerHTML = html;
   lgBind(wrap);
 }
-async function lgDrop(loginId, platform, hubId) {
+function lgSameSet(a, b) {
+  var x = a.slice().sort(), y = b.slice().sort();
+  return x.length === y.length && x.every(function (id, i) { return id === y[i]; });
+}
+async function lgDrop(loginId, platform, hubId, runId) {
   var l = lgLogins.filter(function (x) { return x.id === loginId; })[0];
   if (!l || lgSaving) return false;
   if (l.platform !== platform) {
     lgStatus((l.name || "That account") + " is " + l.platform + " — it can only go in a " + l.platform + " cell. Nothing was saved.", true);
     return false;
   }
-  if (hubId && lgIsNeverUse(l)) {
+  if ((hubId || runId) && lgIsNeverUse(l)) {
     window.alert((l.name || "That account") + " is marked NEVER USE — it cannot be assigned to a hub. Nothing was saved.");
     return false;
   }
-  var previous = (l.hub || []).slice();
-  var desired = hubId ? [hubId] : [];
-  if (previous.length === desired.length && previous.every(function (id, i) { return id === desired[i]; })) return false;
-  var hubName = "";
-  lgHubs.forEach(function (h) { if (h.id === hubId) hubName = h.name; });
-  l.hub = desired.slice(); // optimistic; put back exactly if the save fails
+  var previousHub = (l.hub || []).slice(), previousRuns = (l.runs || []).slice();
+  var desiredHub = hubId ? [hubId] : [], desiredRuns = runId ? [runId] : [];
+  if (lgSameSet(previousHub, desiredHub) && lgSameSet(previousRuns, desiredRuns)) return false;
+  var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : "")) : "Unassigned";
+  l.hub = desiredHub.slice(); l.runs = desiredRuns.slice(); // optimistic; put back exactly if the save fails
   lgSaving = true;
   renderLogins();
   lgStatus("Saving " + (l.name || "") + "…");
   try {
-    var res = await workerCallWithPin("updateLoginHub", { loginId: l.id, hubIds: desired });
-    var back = (res.hubIds || []).slice().sort(), want = desired.slice().sort();
-    if (back.length !== want.length || back.some(function (id, i) { return id !== want[i]; })) {
-      throw new Error("the saved hub did not read back");
+    var res = await workerCallWithPin("updateLoginHub", { loginId: l.id, hubIds: desiredHub, runIds: desiredRuns });
+    var backHub = (res.hubIds || []).slice(), backRuns = (res.runIds || []).slice();
+    if (!lgSameSet(backHub, desiredHub) || !lgSameSet(backRuns, desiredRuns)) {
+      throw new Error("the saved hub/run did not read back");
     }
-    l.hub = (res.hubIds || []).slice();
+    l.hub = backHub; l.runs = backRuns;
     lgSaving = false;
     renderLogins();
-    lgStatus("Saved " + (l.name || "") + (hubId ? " → " + hubName : " → Unassigned") + " (read back from Logins).");
+    lgStatus("Saved " + (l.name || "") + " → " + where + " (read back from Logins).");
     return true;
   } catch (e) {
-    l.hub = previous;
+    l.hub = previousHub; l.runs = previousRuns;
     lgSaving = false;
     renderLogins();
     var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
@@ -6337,6 +6379,7 @@ function lgBind(wrap) {
   wrap.querySelectorAll('[data-lgdrop]').forEach(function (cell) {
     var platform = cell.getAttribute('data-lgplatform');
     var hubId = cell.getAttribute('data-lghub') || "";
+    var runId = cell.getAttribute('data-lgrun') || "";
     cell.addEventListener('dragover', function (e) {
       if (!lgDrag || lgDrag.platform !== platform || lgSaving) return; // wrong platform: not a drop target at all
       e.preventDefault();
@@ -6352,16 +6395,30 @@ function lgBind(wrap) {
         try { id = (JSON.parse(e.dataTransfer.getData('text/plain')) || {}).lgLogin || ""; } catch (err) {}
       }
       lgDrag = null;
-      if (id) lgDrop(id, platform, hubId);
+      if (id) lgDrop(id, platform, hubId, runId);
     });
   });
+}
+function lgFillRunOptions() {
+  var runSel = document.getElementById('lgAddRun');
+  if (!runSel) return;
+  var hubSel = document.getElementById('lgAddHub');
+  var hubId = hubSel ? (hubSel.value || "") : "";
+  var keep = runSel.value;
+  var runs = hubId ? lgRunsForHub(hubId) : [];
+  runSel.innerHTML = '<option value="">— hub-wide —</option>' + runs.map(function (r) {
+    return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
+  }).join("");
+  runSel.value = runs.some(function (r) { return r.id === keep; }) ? keep : "";
+  runSel.disabled = !hubId;
 }
 async function loadLoginsTab() {
   lgStatus("Loading logins…");
   try {
-    var both = await Promise.all([workerCall("getHubs", {}), workerCallWithPin("getLogins", {})]);
+    var both = await Promise.all([workerCall("getHubs", {}), workerCall("getRuns", {}), workerCallWithPin("getLogins", {})]);
     lgHubs = both[0].hubs || [];
-    lgLogins = both[1].logins || [];
+    lgRuns = both[1].runs || [];
+    lgLogins = both[2].logins || [];
     checklistLogins = lgLogins;
     var hubSel = document.getElementById('lgAddHub');
     if (hubSel) {
@@ -6371,8 +6428,9 @@ async function loadLoginsTab() {
       }).join("");
       hubSel.value = keep;
     }
+    lgFillRunOptions();
     renderLogins();
-    lgStatus(lgLogins.length + " accounts · " + lgHubs.length + " hubs — live from Logins. Drag an account by its ⠿ handle; every drop saves to the Logins database.");
+    lgStatus(lgLogins.length + " accounts · " + lgHubs.length + " hubs · " + lgRuns.length + " runs — live from Logins. Drag an account by its ⠿ handle; every drop saves to the Logins database.");
   } catch (e) {
     lgStatus("Logins unavailable — " + ((e && e.message) || "worker error"), true);
   }
@@ -6383,21 +6441,24 @@ async function lgAdd() {
   var nameEl = document.getElementById('lgAddName'), urlEl = document.getElementById('lgAddUrl');
   var name = nameEl.value.trim(), url = urlEl.value.trim();
   var hubId = document.getElementById('lgAddHub').value || "";
+  var runSel = document.getElementById('lgAddRun');
+  var runId = hubId && runSel ? (runSel.value || "") : "";
   if (!name) { lgStatus("Type a domain, name, handle, email, or number first — nothing was created.", true); nameEl.focus(); return; }
   var btn = document.getElementById('lgAddBtn');
   lgSaving = true; if (btn) btn.disabled = true;
   lgStatus("Adding " + platform + " " + name + "…");
   try {
-    var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId });
+    var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId, runId: runId });
     if (!res.login || res.login.name !== name || res.login.platform !== platform) throw new Error("the created login did not read back");
+    if (hubId && (res.login.hub || []).indexOf(hubId) < 0) throw new Error("the created login did not read back");
+    if (runId && (res.login.runs || []).indexOf(runId) < 0) throw new Error("the created login did not read back");
     lgLogins.push(res.login);
     checklistLogins = lgLogins;
     nameEl.value = ""; urlEl.value = "";
     lgSaving = false; if (btn) btn.disabled = false;
     renderLogins();
-    var hubName = "Unassigned";
-    lgHubs.forEach(function (h) { if (h.id === hubId) hubName = h.name; });
-    lgStatus("Added " + platform + " " + name + " → " + hubName + " (read back from Logins).");
+    var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned";
+    lgStatus("Added " + platform + " " + name + " → " + where + " (read back from Logins).");
   } catch (e) {
     lgSaving = false; if (btn) btn.disabled = false;
     var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
@@ -10680,6 +10741,7 @@ document.getElementById('tabBtnWriting').addEventListener('click', function () {
 document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
+document.getElementById('lgAddHub').addEventListener('change', function () { lgFillRunOptions(); });
 document.getElementById('lgAddName').addEventListener('keydown', function (e) { if (e.key === 'Enter') lgAdd(); });
 document.getElementById('hubSubBtnBuild').addEventListener('click', function () { showHubSub("build"); });
 document.getElementById('hubSubBtnKw').addEventListener('click', function () { showHubSub("kw"); });
