@@ -674,7 +674,7 @@
 
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
-    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Click a run's name to jump to All Output filtered to just that run's posts. Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, run, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). If a login needs a platform that is not a column yet, creating it with that platform adds the platform as a new column. Each run row ends with a Notes field — click it to write or edit a note for that run; the note lives on the run's own record and saves through your PIN. Drag a column border in the header to resize it; widths are remembered on this device. This table needs your PIN: email and phone are never an open read.</p>
+    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Rows are grouped by run theme group: each hub has a hub-wide row (accounts for the whole hub), then one block per theme group from the login plan — the group's accounts shown once on the group row, with the group's runs listed under it. Click a run's name to jump to All Output filtered to just that run's posts. Drag an account by its ⠿ handle onto a hub-wide row (the whole hub), a group row (all of that group's runs), or Unassigned to unassign it — it only lands in its own column. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, group, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). If a login needs a platform that is not a column yet, creating it with that platform adds the platform as a new column. Each run row ends with a Notes field — click it to write or edit a note for that run; the note lives on the run's own record and saves through your PIN. Drag a column border in the header to resize it; widths are remembered on this device. This table needs your PIN: email and phone are never an open read.</p>
     <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
     <div class="lg-add">
       <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
@@ -738,6 +738,11 @@
       #loginsTab .lg-hub-repeat { font-weight:400; color:#8a978d; }
       #loginsTab .lg-wide { font-weight:400; font-style:italic; color:#8a978d; }
       #loginsTab tr.lg-run-row td { background:#151a16; }
+      #loginsTab tr.lg-group-row td { background:#131a14; border-top:2px solid #2a332d; }
+      #loginsTab .lg-group-label { white-space:normal; }
+      #loginsTab .lg-group-name { font-weight:600; }
+      #loginsTab .lg-group-theme { font-weight:400; color:#8a978d; font-size:12.5px; margin-top:2px; }
+      #loginsTab .lg-cell.lg-inert { color:#43524a; }
       #loginsTab .lg-pool td { border-top:2px solid #43524a; background:#171e18; }
       #loginsTab .lg-pool-note { font-size:11.5px; font-weight:400; color:#8a978d; }
       #loginsTab .lg-cell.lg-drop-target { outline:2px dashed #2fae5f; outline-offset:-2px; background:#1d2a1f; }
@@ -6226,8 +6231,13 @@ function showDashTab(name) {
 
 
 // --- logins tab (social media account mapper) --------------------------------
-// Rows are keyed by hub AND run: each hub gets a hub-wide row plus one row
-// per run, then an Unassigned row. The platform columns come from the
+// Rows are grouped by run theme group (Evan, Dec 21 2026: "we have to
+// group the logins table by run theme group"): each hub gets a hub-wide
+// row, then one block per theme group from the login plan — a group
+// accounts row (the group's accounts, rendered once, in the platform
+// columns) followed by its member runs (name link + Notes cell each) —
+// then an Unassigned row. Runs in no group (none, per the plan) collect
+// in a trailing "Ungrouped runs" block per hub. The platform columns come from the
 // worker's getLogins response — the Logins DB Platform select's live
 // options, in schema order — NOT a baked-in list: the six the table
 // started with (Domain / Facebook / Instagram / Email / Phone / YouTube)
@@ -6253,7 +6263,7 @@ function showDashTab(name) {
 // Verify access show as tags. Header borders drag to resize columns
 // (widths persist in localStorage); a mirrored scrollbar sits above the
 // table. Clicking an empty cell opens the new-login modal prefilled with
-// that cell's hub/run/platform; its Planning checkbox saves a planning
+// that cell's hub, theme group (or hub-wide), and platform; its Planning checkbox saves a planning
 // login (worker writes the "Planning — not created yet" Notes marker),
 // which renders as a muted dashed chip with a Planned tag.
 var lgHubs = [], lgRuns = [], lgLogins = [], lgDrag = null, lgSaving = false;
@@ -6366,18 +6376,138 @@ function lgRunName(id) {
   lgRuns.forEach(function (r) { if (r.id === id) name = r.name; });
   return name;
 }
-function lgAccountsFor(platform, hubId, runId) {
+// --- run theme groups -------------------------------------------------------
+// The login plan (Dec 21, 2026) groups each hub's runs into theme groups
+// under Evan's cascade: runs under the same Topic and the same Niche share
+// one login group by default; a further thematic split stays inside its
+// topic/niche; nothing merges across topics, niches, or hubs. The
+// definitions below are that plan, encoded as permanent display structure
+// (id, hub, name, theme line, member run names, in plan order). Runs are
+// matched by exact name within the group's hub; a definition naming a run
+// that is not there is skipped and reported under the table, never
+// guessed. Placement of an account is data-driven from the Logins DB: the
+// hub its runs live in wins (else its first known hub, else the pool); an
+// account whose run set is exactly a group's sits in that group; a set
+// matching no group exactly sits in the group sharing the most of its
+// runs (ties: earliest in plan order); runs in no group at all collect in
+// the hub's "Ungrouped runs" block. Every account renders exactly once.
+var LG_GROUPS = [
+  { id: "SA-1", hub: "Sustainable Aquarium", name: "Natural aquariums in the home", theme: "Planted, self-sustaining home tanks — the biological-filtration feed.", runs: ["biological filtration single posts", "planted aquarium setup service"] },
+  { id: "SA-2", hub: "Sustainable Aquarium", name: "Walstad method gear & troubleshooting", theme: "Low-tech dirted-tank gear picks and fixes — affiliate roundups, site-first.", runs: ["walstad method affiliate single posts", "walstad method affiliate strategy"] },
+  { id: "SA-3", hub: "Sustainable Aquarium", name: "Outdoor installations", theme: "Ponds and outdoor water features — landscape work.", runs: ["outdoor installations"] },
+  { id: "SA-4", hub: "Sustainable Aquarium", name: "Aquarium prints & art", theme: "Fish and planted-tank wall art and classroom posters — a shop, not a feed.", runs: ["aquarium fish prints"] },
+  { id: "SF-1", hub: "Sunflower Acres", name: "Cardoon", theme: "Dried cardoon flowers — the weekly episodes and short videos.", runs: ["dried cardoon flowers listing weekly episodes", "dried cardoon flowers listing short videos"] },
+  { id: "SF-2", hub: "Sunflower Acres", name: "Raised garden beds", theme: "Installed raised beds in Concord — local service, before/after installs.", runs: ["raised garden beds install bed styles", "raised garden beds install single posts"] },
+  { id: "SF-3", hub: "Sunflower Acres", name: "Garden cleanup tools", theme: "Single-tool reviews for home gardeners — affiliate articles.", runs: ["garden cleanup tools affiliate"] },
+  { id: "SF-4", hub: "Sunflower Acres", name: "Meals kids love", theme: "Garden food and kitchen content.", runs: ["meals kids love"] },
+  { id: "SF-5", hub: "Sunflower Acres", name: "Accessible garden visits", theme: "Wheelchair-accessible garden visits and group outings in the East Bay.", runs: ["sunflower acres"] },
+  { id: "SF-6", hub: "Sunflower Acres", name: "Case management & garden fund", theme: "The nonprofit side — case management, donations, sponsorships.", runs: ["caregiver case management service"] },
+  { id: "SF-7", hub: "Sunflower Acres", name: "Indoor planters", theme: "Woodwork listings.", runs: ["indoor planters listing"] },
+  { id: "MW-1", hub: "Mountainwize", name: "Inner energy & natural psychology", theme: "High-thinking wisdom — classics, Greek thought, Western canon and scripture toward a better mindset; carousels and framework diagram posts.", runs: ["inner energy single posts", "natural archetypes"] },
+  { id: "MW-2", hub: "Mountainwize", name: "Self-leadership", theme: "Discipline and direction — Mountain Man sayings and self-leadership coaching.", runs: ["mountain man sayings newsletter", "self leadership coaching call single posts", "self leadership coaching call strategy"] },
+  { id: "MW-3", hub: "Mountainwize", name: "Coaching market research", theme: "Research runs only — no publishing surface.", runs: ["coaching marketplaces research", "coaching research"] },
+  { id: "MW-4", hub: "Mountainwize", name: "Business strategy coaching", theme: "1:1 strategy calls for business owners.", runs: ["business strategy coaching call"] },
+  { id: "MW-5", hub: "Mountainwize", name: "Flow state", theme: "Focus and regulation training for high-performing adults.", runs: ["flow state guide"] },
+  { id: "AI-1", hub: "AI Implementation", name: "Speed-to-Lead / lead pipelines", theme: "Missed-lead pain and instant lead response for service businesses — the diagram posts.", runs: ["ai automation install pain posts", "ai automation install single posts"] },
+  { id: "AI-2", hub: "AI Implementation", name: "East Bay real estate marketing", theme: "Marketing for licensed East Bay agents and small brokerages.", runs: ["real estate marketing consulting", "realtor marketing consulting", "east bay real estate newsletter", "bay area real estate agents app", "Local Interest Engagement set"] },
+  { id: "AI-3", hub: "AI Implementation", name: "AI real estate theme page", theme: "Done-for-you AI marketing for agents anywhere — the 15 AI real estate theme Instagram posts.", runs: ["ai real estate marketing consulting theme page"] },
+  { id: "AI-4", hub: "AI Implementation", name: "Marketing for lawyers", theme: "Marketing consulting for law firms.", runs: ["lawyers marketing consulting"] },
+  { id: "AI-5", hub: "AI Implementation", name: "Service business marketing", theme: "Marketing for service businesses generally.", runs: ["service business marketing consulting"] },
+  { id: "AI-6", hub: "AI Implementation", name: "Small business apps", theme: "App builds and research — product work, not a content feed.", runs: ["ai apps research", "care gap site build checklist", "local service ads app", "shopping tracker app", "small business apps"] },
+  { id: "AI-7", hub: "AI Implementation", name: "AI operations & the consulting site", theme: "The fractional-AI-operations offer and the aisystemimplementation.com site itself.", runs: ["ai implementation consulting", "ai implementation website"] },
+  { id: "AI-8", hub: "AI Implementation", name: "Content production", theme: "Content-production consulting — the Internet Cafe production side.", runs: ["content production consulting"] },
+  { id: "AI-9", hub: "AI Implementation", name: "Internet Cafe", theme: "Content + lead pipelines as one product, sold on yourinternetcafe.com.", runs: ["internet cafe research", "small business marketing consulting"] },
+  { id: "AI-10", hub: "AI Implementation", name: "Wordles", theme: "Coined-word short videos — playful, its own format.", runs: ["wordles"] },
+  { id: "HS-1", hub: "Home Services", name: "Handyman, Concord & East Bay", theme: "TV/art hanging, furniture assembly, small repairs — the listings and single posts.", runs: ["handyman concord service listings", "handyman concord service single posts", "handyman concord service single posts duplicate"] },
+  { id: "HS-2", hub: "Home Services", name: "Home watch", theme: "House checks for absentee second-home owners.", runs: ["home watch service"] },
+  { id: "HS-3", hub: "Home Services", name: "Rental caretaker", theme: "Condition checks and turnover coordination for absentee rental owners.", runs: ["rental caretaker service strategy", "rental caretaker service strategy duplicate"] },
+  { id: "HS-4", hub: "Home Services", name: "House-sitting comparisons", theme: "TrustedHousesitters-vs-alternatives comparison articles.", runs: ["house sitting websites comparison articles"] },
+  { id: "SV-1", hub: "Surf Vacations", name: "Surf camps", theme: "Coached surf weeks for adult beginners — affiliate roundups.", runs: ["surf camps affiliate"] },
+  { id: "SV-2", hub: "Surf Vacations", name: "Surf charters & liveaboards", theme: "Boat-trip comparisons for intermediate/advanced surfers.", runs: ["surf charters affiliate single posts", "surf charters affiliate strategy"] },
+  { id: "SV-3", hub: "Surf Vacations", name: "Surf trip packing", theme: "Packing lists and travel gear roundups.", runs: ["surf trip packing affiliate"] },
+  { id: "BW-1", hub: "Build Watcher", name: "Project health check", theme: "Independent document reviews for homeowners with a troubled build.", runs: ["construction project health check consulting single posts", "construction project health check consulting strategy"] },
+  { id: "BW-2", hub: "Build Watcher", name: "Owner's representative", theme: "Monthly owner-side advisory during a build.", runs: ["owner representative consulting"] },
+  { id: "BW-3", hub: "Build Watcher", name: "Pre-construction consulting", theme: "Scope/budget/proposal reviews before signing.", runs: ["pre construction consulting"] },
+  { id: "CFG-1", hub: "Creative Flow Guitar", name: "Backing tracks", theme: "Song-form jam tracks for intermediate home guitarists.", runs: ["guitar backing tracks download pack single posts", "guitar backing tracks download pack strategy"] },
+  { id: "CFG-2", hub: "Creative Flow Guitar", name: "Practice & recording gear", theme: "Looper/interface/headphone affiliate roundups.", runs: ["guitar practice gear affiliate"] },
+  { id: "CFG-3", hub: "Creative Flow Guitar", name: "Instrumental sessions", theme: "Long-form instrumental session videos.", runs: ["instrumental guitar youtube"] },
+  { id: "MF-1", hub: "Multifamily Acquisitions", name: "Underwriting templates", theme: "Rent-roll / T12 / DSCR templates and checklists for small multifamily buyers.", runs: ["multifamily underwriting template single posts", "multifamily underwriting template strategy"] },
+  { id: "MF-2", hub: "Multifamily Acquisitions", name: "Off-market research newsletter", theme: "Premium research issues — loan maturities, CMBS distress, sourced market data. Email is the platform.", runs: ["off market multifamily newsletter"] },
+  { id: "MF-3", hub: "Multifamily Acquisitions", name: "Investing tools affiliate", theme: "Tool comparisons for multifamily analysts.", runs: ["multifamily tools affiliate"] },
+  { id: "CPM-1", hub: "Construction Project Management", name: "Construction inspection", theme: "Inspector certifications and the inspector job search — the PE-path content.", runs: ["construction inspector certifications guide", "construction inspector job search"] },
+  { id: "CPM-2", hub: "Construction Project Management", name: "Fractional construction PM", theme: "Scoped PM coordination for small/mid contractors with admin overload.", runs: ["fractional construction management consulting single posts", "fractional construction management consulting strategy"] },
+  { id: "CPM-3", hub: "Construction Project Management", name: "Construction AI automation", theme: "RFI / change-order / submittal workflow automation for contractors.", runs: ["construction automation install"] },
+  { id: "CG-1", hub: "The Care Gap", name: "Family care coordination", theme: "Non-clinical coordination help for family caregivers and adult children.", runs: ["caregiver care coordination consulting single posts", "caregiver care coordination consulting strategy"] },
+  { id: "CG-2", hub: "The Care Gap", name: "Caregiver housing research", theme: "Sourced housing-stability evidence for care organizations and funders.", runs: ["caregiver housing report"] },
+  { id: "CG-3", hub: "The Care Gap", name: "Caregiver stories", theme: "Attendant-led story videos — long-form YouTube.", runs: ["caregiver stories youtube"] },
+  { id: "MED-1", hub: "Medicare Services Consulting", name: "Medicare basics, video", theme: "Turning-65 explainers — long-form YouTube, education only.", runs: ["medicare basics youtube"] },
+  { id: "MED-2", hub: "Medicare Services Consulting", name: "Medicare changes newsletter", theme: "Paid curation — plan changes and notices explained, education only.", runs: ["medicare changes newsletter single posts", "medicare changes newsletter strategy"] },
+  { id: "MED-3", hub: "Medicare Services Consulting", name: "Family care coordination, Medicare side", theme: "Adult children coordinating a Medicare-age parent's care team.", runs: ["family care coordination consulting"] }
+];
+var lgGroupsCache = null, lgMissingWarned = "";
+function lgResolveGroups() {
+  if (lgGroupsCache) return lgGroupsCache;
+  var byHub = {}, missing = [];
+  var hubByName = {};
+  lgHubs.forEach(function (h) { hubByName[h.name] = h; });
+  LG_GROUPS.forEach(function (def) {
+    var hub = hubByName[def.hub];
+    if (!hub) { missing.push(def.id + " (hub \u201C" + def.hub + "\u201D not found)"); return; }
+    var runs = [];
+    def.runs.forEach(function (nm) {
+      var r = lgRuns.filter(function (x) { return x.name === nm && (x.hub || []).indexOf(hub.id) >= 0; })[0];
+      if (r) runs.push(r); else missing.push(def.id + " run \u201C" + nm + "\u201D");
+    });
+    if (!runs.length) return;
+    (byHub[hub.id] = byHub[hub.id] || []).push({
+      id: def.id, name: def.name, theme: def.theme, hubId: hub.id,
+      runs: runs, runIds: runs.map(function (r) { return r.id; })
+    });
+  });
+  lgGroupsCache = { byHub: byHub, missing: missing };
+  return lgGroupsCache;
+}
+function lgUngroupedRuns(hubId, groups) {
+  var inGroup = {};
+  (groups || []).forEach(function (g) { g.runIds.forEach(function (id) { inGroup[id] = true; }); });
+  return lgRunsForHub(hubId).filter(function (r) { return !inGroup[r.id]; });
+}
+function lgPlacement(l) {
+  var knownRuns = lgKnownRunIds(l);
+  var hubId = "";
+  for (var i = 0; i < lgHubs.length && !hubId; i++) {
+    var h = lgHubs[i], hubRunIds = {};
+    lgRunsForHub(h.id).forEach(function (r) { hubRunIds[r.id] = true; });
+    if (knownRuns.some(function (id) { return hubRunIds[id]; })) hubId = h.id;
+  }
+  if (!hubId) {
+    var kh = lgKnownHubIds(l);
+    for (var j = 0; j < lgHubs.length && !hubId; j++) if (kh.indexOf(lgHubs[j].id) >= 0) hubId = lgHubs[j].id;
+  }
+  if (!hubId) return { kind: "pool", hubId: "", group: null };
+  var hubRunSet = {};
+  lgRunsForHub(hubId).forEach(function (r) { hubRunSet[r.id] = true; });
+  var myRuns = knownRuns.filter(function (id) { return hubRunSet[id]; });
+  if (!myRuns.length) return { kind: "hub", hubId: hubId, group: null };
+  var groups = lgResolveGroups().byHub[hubId] || [];
+  var exact = null, best = null, bestScore = 0;
+  groups.forEach(function (g) {
+    var score = myRuns.filter(function (id) { return g.runIds.indexOf(id) >= 0; }).length;
+    if (!exact && lgSameSet(myRuns, g.runIds)) exact = g;
+    if (score > bestScore) { bestScore = score; best = g; }
+  });
+  if (exact) return { kind: "group", hubId: hubId, group: exact };
+  if (best) return { kind: "group", hubId: hubId, group: best };
+  return { kind: "ungrouped", hubId: hubId, group: null };
+}
+var lgPlaceMap = {};
+function lgPlaced(platform, kind, hubId, group) {
   return lgSorted(lgLogins.filter(function (l) {
     if (l.platform !== platform) return false;
-    var hubs = lgKnownHubIds(l);
-    if (!hubId) return hubs.length === 0;
-    if (hubs.indexOf(hubId) < 0) return false;
-    var runs = lgKnownRunIds(l);
-    if (runId) return runs.indexOf(runId) >= 0;
-    // Hub-wide row: the account is on this hub, but none of its runs are.
-    var hubRunIds = {};
-    lgRunsForHub(hubId).forEach(function (r) { hubRunIds[r.id] = true; });
-    return !runs.some(function (id) { return hubRunIds[id]; });
+    var p = lgPlaceMap[l.id];
+    if (!p || p.kind !== kind || p.hubId !== hubId) return false;
+    if (kind === "group") return p.group === group;
+    return true;
   }));
 }
 function lgChipHtml(l) {
@@ -6401,14 +6531,22 @@ function lgChipHtml(l) {
   return '<span class="lg-chip' + (lgIsNeverUse(l) ? ' lg-never' : '') + (lgIsPlanning(l) ? ' lg-planned' : '') + '" data-lgchip="' + esc(l.id) + '"'
     + (n ? ' title="' + esc(n) + '"' : '') + '>' + handle + label + tags + '</span>';
 }
-function lgCellHtml(platform, hubId, runId) {
-  var list = lgAccountsFor(platform, hubId, runId);
+function lgCellHtml(platform, list, ctx) {
+  // ctx {hubId, runs:[runIds], groupKey, label} makes the cell a drop and
+  // modal target carrying that context; ctx null renders an inert cell
+  // (a member-run row — the group's accounts live on the group row).
   var inner;
   if (list.length) inner = list.map(lgChipHtml).join("");
-  else if (runId) inner = '<span class="lg-gap">—</span>';
-  else inner = '<span class="lg-gap">' + (hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
+  else if (!ctx || ctx.runs.length) inner = '<span class="lg-gap">—</span>';
+  else inner = '<span class="lg-gap">' + (ctx.hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
+  if (!ctx) return '<td class="lg-cell lg-inert">' + inner + '</td>';
   return '<td class="lg-cell' + (list.length ? '' : ' lg-empty') + '" data-lgdrop="1" data-lgplatform="' + esc(platform)
-    + '" data-lghub="' + esc(hubId || "") + '" data-lgrun="' + esc(runId || "") + '">' + inner + '</td>';
+    + '" data-lghub="' + esc(ctx.hubId || "") + '" data-lgruns="' + esc(ctx.runs.join(",")) + '" data-lggroup="' + esc(ctx.groupKey || "")
+    + '" data-lglabel="' + esc(ctx.label || "") + '">' + inner + '</td>';
+}
+function lgRunRowHtml(h, r) {
+  return '<tr class="lg-run-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td><td class="lg-run">↳ <a class="lg-runlink" href="#run=' + esc(r.id) + '" data-lgrunlink="' + esc(r.id) + '" title="See this run\u2019s posts in All Output">' + esc(r.name) + '</a></td>'
+    + lgPlatforms.map(function () { return '<td class="lg-cell lg-inert"><span class="lg-gap">—</span></td>'; }).join("") + lgRunNotesCellHtml(r) + '</tr>';
 }
 function lgRunNotesCellHtml(r) {
   var note = r.notes || "";
@@ -6428,21 +6566,54 @@ function renderLogins() {
     + heads.map(function (hd, i) {
         return '<th>' + esc(hd) + '<span class="lg-resize" data-lgresize="' + i + '" title="Drag to resize this column"></span></th>';
       }).join("") + '</tr></thead><tbody>';
+  var resolved = lgResolveGroups();
+  lgPlaceMap = {};
+  lgLogins.forEach(function (l) { lgPlaceMap[l.id] = lgPlacement(l); });
   lgHubs.forEach(function (h) {
     html += '<tr><td class="lg-hub">' + esc(h.name) + '</td><td class="lg-run lg-wide">— hub-wide —</td>'
-      + lgPlatforms.map(function (pl) { return lgCellHtml(pl, h.id, ""); }).join("") + '<td class="lg-notes-cell"></td></tr>';
-    lgRunsForHub(h.id).forEach(function (r) {
-      html += '<tr class="lg-run-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td><td class="lg-run">↳ <a class="lg-runlink" href="#run=' + esc(r.id) + '" data-lgrunlink="' + esc(r.id) + '" title="See this run\u2019s posts in All Output">' + esc(r.name) + '</a></td>'
-        + lgPlatforms.map(function (pl) { return lgCellHtml(pl, h.id, r.id); }).join("") + lgRunNotesCellHtml(r) + '</tr>';
+      + lgPlatforms.map(function (pl) {
+          return lgCellHtml(pl, lgPlaced(pl, "hub", h.id, null), { hubId: h.id, runs: [], groupKey: "", label: h.name + " (hub-wide)" });
+        }).join("") + '<td class="lg-notes-cell"></td></tr>';
+    var groups = resolved.byHub[h.id] || [];
+    groups.forEach(function (g) {
+      html += '<tr class="lg-group-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td>'
+        + '<td class="lg-run lg-group-label"><span class="lg-group-name">' + esc(g.id) + ' · ' + esc(g.name) + '</span>'
+        + (g.theme ? '<div class="lg-group-theme">' + esc(g.theme) + '</div>' : '') + '</td>'
+        + lgPlatforms.map(function (pl) {
+            return lgCellHtml(pl, lgPlaced(pl, "group", h.id, g), { hubId: h.id, runs: g.runIds, groupKey: g.id, label: h.name + " / " + g.id + " — " + g.name });
+          }).join("") + '<td class="lg-notes-cell"></td></tr>';
+      g.runs.forEach(function (r) { html += lgRunRowHtml(h, r); });
     });
+    var ungrouped = lgUngroupedRuns(h.id, groups);
+    var unplaced = lgLogins.some(function (l) { var p = lgPlaceMap[l.id]; return p && p.kind === "ungrouped" && p.hubId === h.id; });
+    if (ungrouped.length || unplaced) {
+      var uRunIds = ungrouped.map(function (r) { return r.id; });
+      html += '<tr class="lg-group-row lg-ungrouped-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td>'
+        + '<td class="lg-run lg-group-label"><span class="lg-group-name">Ungrouped runs</span><div class="lg-group-theme">Runs in no theme group in the login plan.</div></td>'
+        + lgPlatforms.map(function (pl) {
+            return lgCellHtml(pl, lgPlaced(pl, "ungrouped", h.id, null), { hubId: h.id, runs: uRunIds, groupKey: "__ungrouped__", label: h.name + " / Ungrouped runs" });
+          }).join("") + '<td class="lg-notes-cell"></td></tr>';
+      ungrouped.forEach(function (r) { html += lgRunRowHtml(h, r); });
+    }
   });
   html += '<tr class="lg-pool"><td class="lg-hub">Unassigned<div class="lg-pool-note">drop here to unassign</div></td><td class="lg-run lg-wide">—</td>'
-    + lgPlatforms.map(function (pl) { return lgCellHtml(pl, "", ""); }).join("") + '<td class="lg-notes-cell"></td></tr>';
+    + lgPlatforms.map(function (pl) {
+        return lgCellHtml(pl, lgPlaced(pl, "pool", "", null), { hubId: "", runs: [], groupKey: "", label: "Unassigned" });
+      }).join("") + '<td class="lg-notes-cell"></td></tr>';
   html += '</tbody></table>';
   var other = lgLogins.filter(function (l) { return lgPlatforms.indexOf(l.platform) < 0; });
   if (other.length) {
     html += '<p class="live-note">Not in the table (other platforms): '
       + other.map(function (l) { return esc((l.platform || "?") + " " + (l.name || "")); }).join(", ") + '</p>';
+  }
+  if (resolved.missing.length) {
+    html += '<p class="live-note">Theme-group definitions naming runs not found (skipped, never guessed): '
+      + resolved.missing.map(function (m) { return esc(m); }).join(", ") + '</p>';
+    var sig = resolved.missing.join(";");
+    if (window.console && console.warn && lgMissingWarned !== sig) {
+      lgMissingWarned = sig;
+      console.warn("Logins theme groups: skipped definitions — " + resolved.missing.join("; "));
+    }
   }
   wrap.innerHTML = html;
   lgBind(wrap);
@@ -6528,13 +6699,21 @@ function lgModalFillRuns() {
   var hubSel = document.getElementById('lgModalHub');
   if (!runSel || !hubSel) return;
   var hubId = hubSel.value || "";
+  // Changing the hub away from the group the modal was opened for drops
+  // the group targeting — the rebuilt picker is hub-wide / single-run.
+  if (lgModalGroup && hubId !== lgModalGroup.hubId) lgModalGroup = null;
   var runs = hubId ? lgRunsForHub(hubId) : [];
   runSel.innerHTML = '<option value="">— hub-wide —</option>' + runs.map(function (r) {
     return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
   }).join("");
   runSel.disabled = !hubId;
 }
-function lgOpenModal(platform, hubId, runId) {
+// Set while the modal is open on a theme-group cell: the new login is
+// created hub-wide, then placed on the group's full run list through
+// updateLoginHub (createLogin takes a single run; the group needs them
+// all) — the same two-step the plan's Apply used.
+var lgModalGroup = null;
+function lgOpenModal(platform, hubId, runId, groupCtx) {
   var modal = document.getElementById('lgModal');
   if (!modal) return;
   var hubSel = document.getElementById('lgModalHub');
@@ -6542,14 +6721,26 @@ function lgOpenModal(platform, hubId, runId) {
     return '<option value="' + esc(h.id) + '">' + esc(h.name) + '</option>';
   }).join("");
   hubSel.value = hubId || "";
+  lgModalGroup = null;
   lgModalFillRuns();
   var runSel = document.getElementById('lgModalRun');
-  if (runId && lgRunsForHub(hubId || "").some(function (r) { return r.id === runId; })) runSel.value = runId;
+  if (groupCtx && groupCtx.runs && groupCtx.runs.length && hubId) {
+    lgModalGroup = { key: groupCtx.key, hubId: hubId, runs: groupCtx.runs.slice(), label: groupCtx.label || "" };
+    var opt = document.createElement('option');
+    opt.value = "__lggroup__";
+    opt.textContent = (groupCtx.key === "__ungrouped__" ? "Ungrouped runs" : groupCtx.key + " group")
+      + " — all " + groupCtx.runs.length + (groupCtx.runs.length === 1 ? " run" : " runs");
+    runSel.appendChild(opt);
+    runSel.value = "__lggroup__";
+    runSel.disabled = false;
+  } else if (runId && lgRunsForHub(hubId || "").some(function (r) { return r.id === runId; })) runSel.value = runId;
   document.getElementById('lgModalPlatform').value = platform;
   document.getElementById('lgModalName').value = "";
   document.getElementById('lgModalUrl').value = "";
   document.getElementById('lgModalPlanning').checked = false;
-  var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned";
+  var where = lgModalGroup
+    ? (lgHubName(hubId) + " / " + (lgModalGroup.key === "__ungrouped__" ? "Ungrouped runs" : lgModalGroup.key + " group"))
+    : (hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned");
   document.getElementById('lgModalTitle').textContent = "New " + platform + " login — " + where;
   modal.style.display = "flex";
   var nameEl = document.getElementById('lgModalName');
@@ -6567,6 +6758,9 @@ async function lgModalSave() {
   var hubId = document.getElementById('lgModalHub').value || "";
   var runSel = document.getElementById('lgModalRun');
   var runId = hubId && runSel ? (runSel.value || "") : "";
+  var groupMode = !!(lgModalGroup && hubId && hubId === lgModalGroup.hubId && runId === "__lggroup__");
+  var groupRuns = groupMode ? lgModalGroup.runs.slice() : null;
+  var createRunId = groupMode ? "" : runId;
   var planning = document.getElementById('lgModalPlanning').checked;
   if (!name) {
     lgStatus(planning
@@ -6578,46 +6772,70 @@ async function lgModalSave() {
   var btn = document.getElementById('lgModalSave');
   lgSaving = true; if (btn) btn.disabled = true;
   lgStatus("Adding " + platform + " " + name + "…");
+  var createdLogin = null;
   try {
-    var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId, runId: runId, planning: planning });
+    var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId, runId: createRunId, planning: planning });
     if (!res.login || res.login.name !== name || res.login.platform !== platform) throw new Error("the created login did not read back");
     if (hubId && (res.login.hub || []).indexOf(hubId) < 0) throw new Error("the created login did not read back");
-    if (runId && (res.login.runs || []).indexOf(runId) < 0) throw new Error("the created login did not read back");
+    if (createRunId && (res.login.runs || []).indexOf(createRunId) < 0) throw new Error("the created login did not read back");
     if (planning && !lgIsPlanning(res.login)) throw new Error("the created login did not read back");
+    createdLogin = res.login;
+    if (groupMode) {
+      var upd = await workerCallWithPin("updateLoginHub", { loginId: createdLogin.id, hubIds: [hubId], runIds: groupRuns });
+      if (!lgSameSet(upd.hubIds || [], [hubId]) || !lgSameSet(upd.runIds || [], groupRuns)) {
+        throw new Error("the created login did not read back on the group's runs");
+      }
+      createdLogin.hub = (upd.hubIds || []).slice();
+      createdLogin.runs = (upd.runIds || []).slice();
+    }
     lgNotePlatform(platform);
-    lgLogins.push(res.login);
+    lgLogins.push(createdLogin);
     checklistLogins = lgLogins;
     lgSaving = false; if (btn) btn.disabled = false;
     lgCloseModal();
     renderLogins();
-    var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned";
+    var where = groupMode
+      ? (lgModalGroup.label || (lgHubName(hubId) + " / " + lgModalGroup.key))
+      : (hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned");
     lgStatus("Added " + platform + " " + name + " → " + where + (planning ? " (planning — not created yet)" : "") + " (read back from Logins).");
   } catch (e) {
     lgSaving = false; if (btn) btn.disabled = false;
     var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
-    lgStatus("Not added: " + msg, true);
-    window.alert("That login was NOT added.\n\n" + msg);
+    if (createdLogin) {
+      // The login WAS created; only the group placement failed. Show it
+      // where it actually is and say so — never claim it was not added.
+      lgNotePlatform(platform);
+      lgLogins.push(createdLogin);
+      checklistLogins = lgLogins;
+      lgCloseModal();
+      renderLogins();
+      lgStatus("Added " + platform + " " + name + " → " + lgHubName(hubId) + " (hub-wide), but placing it on the group's runs did NOT save: " + msg, true);
+      window.alert("The login WAS created (it sits hub-wide), but placing it on the group's runs was NOT saved.\n\n" + msg);
+    } else {
+      lgStatus("Not added: " + msg, true);
+      window.alert("That login was NOT added.\n\n" + msg);
+    }
   }
 }
 function lgSameSet(a, b) {
   var x = a.slice().sort(), y = b.slice().sort();
   return x.length === y.length && x.every(function (id, i) { return id === y[i]; });
 }
-async function lgDrop(loginId, platform, hubId, runId) {
+async function lgDrop(loginId, platform, hubId, runIds, label) {
   var l = lgLogins.filter(function (x) { return x.id === loginId; })[0];
   if (!l || lgSaving) return false;
   if (l.platform !== platform) {
     lgStatus((l.name || "That account") + " is " + l.platform + " — it can only go in a " + l.platform + " cell. Nothing was saved.", true);
     return false;
   }
-  if ((hubId || runId) && lgIsNeverUse(l)) {
+  if ((hubId || (runIds && runIds.length)) && lgIsNeverUse(l)) {
     window.alert((l.name || "That account") + " is marked NEVER USE — it cannot be assigned to a hub. Nothing was saved.");
     return false;
   }
   var previousHub = (l.hub || []).slice(), previousRuns = (l.runs || []).slice();
-  var desiredHub = hubId ? [hubId] : [], desiredRuns = runId ? [runId] : [];
+  var desiredHub = hubId ? [hubId] : [], desiredRuns = (runIds || []).slice();
   if (lgSameSet(previousHub, desiredHub) && lgSameSet(previousRuns, desiredRuns)) return false;
-  var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : "")) : "Unassigned";
+  var where = label || (hubId ? lgHubName(hubId) : "Unassigned");
   l.hub = desiredHub.slice(); l.runs = desiredRuns.slice(); // optimistic; put back exactly if the save fails
   lgSaving = true;
   renderLogins();
@@ -6726,7 +6944,10 @@ function lgBind(wrap) {
   wrap.querySelectorAll('[data-lgdrop]').forEach(function (cell) {
     var platform = cell.getAttribute('data-lgplatform');
     var hubId = cell.getAttribute('data-lghub') || "";
-    var runId = cell.getAttribute('data-lgrun') || "";
+    var runsAttr = cell.getAttribute('data-lgruns') || "";
+    var runIds = runsAttr ? runsAttr.split(",") : [];
+    var groupKey = cell.getAttribute('data-lggroup') || "";
+    var label = cell.getAttribute('data-lglabel') || "";
     cell.addEventListener('dragover', function (e) {
       if (!lgDrag || lgDrag.platform !== platform || lgSaving) return; // wrong platform: not a drop target at all
       e.preventDefault();
@@ -6742,14 +6963,15 @@ function lgBind(wrap) {
         try { id = (JSON.parse(e.dataTransfer.getData('text/plain')) || {}).lgLogin || ""; } catch (err) {}
       }
       lgDrag = null;
-      if (id) lgDrop(id, platform, hubId, runId);
+      if (id) lgDrop(id, platform, hubId, runIds, label);
     });
     // Clicking an EMPTY cell (no chip in it) opens the new-login modal
-    // prefilled with this cell's hub, run, and platform. A cell with a
-    // chip never opens it — chips keep their drag/click behavior.
+    // prefilled with this cell's hub, group (or hub-wide), and platform.
+    // A cell with a chip never opens it — chips keep their behavior.
     cell.addEventListener('click', function () {
       if (cell.querySelector('[data-lgchip]')) return;
-      lgOpenModal(platform, hubId, runId);
+      var groupCtx = groupKey ? { key: groupKey, hubId: hubId, runs: runIds, label: label } : null;
+      lgOpenModal(platform, hubId, "", groupCtx);
     });
   });
   // Run-name links: one click to All Output filtered to just that run
@@ -6792,6 +7014,7 @@ async function loadLoginsTab() {
     var both = await Promise.all([workerCall("getHubs", {}), workerCall("getRuns", {}), workerCallWithPin("getLogins", {})]);
     lgHubs = both[0].hubs || [];
     lgRuns = both[1].runs || [];
+    lgGroupsCache = null;
     lgLogins = both[2].logins || [];
     lgApplyPlatforms(both[2].platforms);
     checklistLogins = lgLogins;
