@@ -187,6 +187,14 @@
   /* Name cells open the Write/Repurpose modal. */
   table.out td a.name-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
   table.out td a.name-link:hover { text-decoration: underline; }
+  /* Post rows (Evan, Dec 21 2026): a small square thumbnail of the
+     post's Background / Post Image at the row's left — a quiet empty
+     box of the same size when the record has no image — and the
+     Where published cell: a stored Location reads plainly, a label
+     derived from the Type reads muted so the two are distinguishable. */
+  .ct-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; display: block; }
+  .ct-thumb-empty { width: 44px; height: 44px; border-radius: 8px; border: 1px solid #2a332d; background: #141a15; display: block; box-sizing: border-box; }
+  .ct-where-derived { color: #8a978d; }
   /* To Do cells and Run group headers open the To Do modal. */
   table.out td a.todo-link { color: #a8d5b0; text-decoration: none; cursor: pointer; }
   /* The TD count sticks to the visible right edge of the table: the
@@ -2003,6 +2011,8 @@ function renderHeader() {
         (g.collapsed ? '▸ ' : '▾ ') + esc(g.name) + ' (' + g.cols.length + ')' +
         ' <button type="button" class="grp-x" title="Remove this group (its columns come back)" onclick="event.stopPropagation();removeColGroup(\'' + g.id + '\')">×</button></th>';
     }
+    if (slot.type === "thumb") return '<th></th>';
+    if (slot.type === "where") return '<th>Where published</th>';
     var col = slot.col;
     return '<th draggable="true" data-colkey="' + col.key + '"' + (slot.group ? ' class="grp-member"' : '') +
       ' ondragstart="onColDragStart(event,\'' + col.key + '\')"' +
@@ -2177,15 +2187,64 @@ function setColGroup(key, group) {
 // group renders as one handle slot where its first member sits in COLUMNS,
 // followed (when expanded) by its member columns in COLUMNS order. A group
 // with no members yet has no anchor member — it renders at the end.
-// Evan's ruling (Dec 19, 2026): the posts table shows exactly four
-// things per row — Title, Date Created, Hub, Type — in that order.
-// COLUMNS stays the full data model (search, the where-filter, the
-// writer and the bulk editor all read it); only the table's display
-// slots are reduced to these four. Group headings still span the
-// table via currentSlots().length, so headings stay headings.
-var CT_TABLE_KEYS = ["name", "created", "hub", "type"];
+// Evan's ruling (Dec 21, 2026; supersedes the Dec 19 four-column
+// row): the posts table shows five things per row — thumbnail,
+// Title, Date Created, Type, Where published — in that order. Hub
+// leaves the row: it stays a sort/filter field and a heading level
+// exactly as before, just not a row column. COLUMNS stays the full
+// data model (the filter, the writer and the bulk editor all read
+// it); only the table's display slots change. Group headings still
+// span the table via currentSlots().length, so headings stay
+// headings. The thumbnail and Where published slots are not COLUMNS
+// entries: the thumbnail is the record's Background / Post Image,
+// and Where published reads the record's Location field (falling
+// back to a Type-derived label — see ctRowWhere).
 function displaySlots() {
-  return CT_TABLE_KEYS.map(function (k) { return { type: "col", col: columnByKey(k) }; });
+  return [
+    { type: "thumb" },
+    { type: "col", col: columnByKey("name") },
+    { type: "col", col: columnByKey("created") },
+    { type: "col", col: columnByKey("type") },
+    { type: "where" }
+  ];
+}
+
+// Where a post was published, for the row view (Evan, Dec 21 2026).
+// First source: the record's own Location field, shown verbatim —
+// the real place, stored on the record. When Location is blank, a
+// Published record falls back to a label derived from its Type
+// (facebook posts → Facebook, instagram posts → Instagram,
+// youtube shorts → YouTube, seo post → Blog, web page → Website),
+// rendered muted so a derived label never reads as a stored fact.
+// Anything else — a Development record (not published anywhere), an
+// unmapped Type, a blank Type — shows "—": the record doesn't say
+// where it went. (The content DB has no Platform field and no
+// live-URL field, so Type is the only systematic fallback evidence;
+// the Call to Action link is a CTA, not where the post lives.)
+var CT_WHERE_BY_TYPE = {
+  "facebook posts": "Facebook", "instagram posts": "Instagram",
+  "youtube shorts": "YouTube", "seo post": "Blog", "web page": "Website"
+};
+function ctRowWhere(row) {
+  var loc = (row.location || "").trim();
+  if (loc) return { text: loc, derived: false };
+  if (row.status === "Published") {
+    var t = displayValue(row, columnByKey("type"));
+    if (CT_WHERE_BY_TYPE[t]) return { text: CT_WHERE_BY_TYPE[t], derived: true };
+  }
+  return { text: "", derived: false };
+}
+function ctWhereHtml(row) {
+  var w = ctRowWhere(row);
+  if (!w.text) return '<span class="missing">—</span>';
+  return w.derived ? '<span class="ct-where-derived">' + esc(w.text) + '</span>' : esc(w.text);
+}
+function ctThumbHtml(row) {
+  var img = (row.backgroundImage || "").trim();
+  if (!img) return '<span class="ct-thumb-empty"></span>';
+  // The empty box sits behind the image, so a dead image URL falls
+  // back to the same quiet placeholder instead of a broken-image icon.
+  return '<span class="ct-thumb-empty"><img class="ct-thumb" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.remove()"></span>';
 }
 
 function currentSlots() { return renderSlots || displaySlots(); }
@@ -2970,6 +3029,8 @@ function ctRowTap(ev, id) {
 function rowHtml(row) {
   var tds = currentSlots().map(function (slot) {
     if (slot.type === "group") return '<td class="grp-cell">' + (slot.group.collapsed ? '···' : '') + '</td>';
+    if (slot.type === "thumb") return '<td>' + ctThumbHtml(row) + '</td>';
+    if (slot.type === "where") return '<td>' + ctWhereHtml(row) + '</td>';
     return '<td>' + cellHtml(row, slot.col) + '</td>';
   }).join('');
   var checked = selected[row.id] ? ' checked' : '';
