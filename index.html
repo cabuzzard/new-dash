@@ -1852,6 +1852,7 @@ async function loadAll() {
       (topics.topics || []).forEach(function (t) { topicNames[t.id] = t.name; topicRows[t.id] = t; });
     } catch (e) { topicNames = {}; topicRows = {}; } // older worker without getTopics: Topic pickers stay empty
     render();
+    maybeOpenHashPost();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
     status.className = "live-note";
   } catch (e) {
@@ -10854,6 +10855,37 @@ document.addEventListener('keydown', function (e) {
   else if (e.key === 'Backspace') pinKey('back');
   else if (e.key === 'Enter') pinKey('go');
 });
+// --- Deep link: #post=<Notion page id> opens that post in the writer ------
+// (Evan, Dec 21 2026, for the round-up documents: click a link in the doc,
+// land in the dash with the post open.) Accepts the dashed UUID the data
+// uses, or the undashed 32-hex form — both sides are compared dash-stripped
+// and lowercased. Runs once the content data is in (loadAll calls it after
+// render; a hashchange calls it directly), and loadAll only runs past the
+// PIN/session gate (openDash), so the gate applies exactly as normal: gate
+// up, the post opens after unlock. An id that matches no record lands on
+// the plain table, no error. The handled marker stops a later re-render or
+// a repeat hashchange from reopening a post Evan already closed.
+var hashPostHandled = "";
+function hashPostId() {
+  var m = /[#&]post=([0-9a-fA-F-]{32,36})/.exec(location.hash || "");
+  return m ? m[1].replace(/-/g, "").toLowerCase() : "";
+}
+function maybeOpenHashPost() {
+  var want = hashPostId();
+  if (!want || want === hashPostHandled) return;
+  if (!allRows.length) return; // data not in yet — loadAll calls again
+  for (var i = 0; i < allRows.length; i++) {
+    if (String(allRows[i].id || "").replace(/-/g, "").toLowerCase() === want) {
+      hashPostHandled = want;
+      openWriteModal(allRows[i].id);
+      return;
+    }
+  }
+  hashPostHandled = want;
+  console.info("deep link: no post with id " + want);
+}
+window.addEventListener('hashchange', maybeOpenHashPost);
+
 pinRender();
 bootSession();
 </script>
