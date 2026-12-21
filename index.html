@@ -674,8 +674,19 @@
 
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
-    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, run, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). Drag a column border in the header to resize it; widths are remembered on this device. This table needs your PIN: email and phone are never an open read.</p>
-    <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
+    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Click a run's name to jump to All Output filtered to just that run's posts. Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, run, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). If a login needs a platform that is not a column yet, creating it with that platform adds the platform as a new column. Each run row ends with a Notes field — click it to write or edit a note for that run; the note lives on the run's own record and saves through your PIN. Drag a column border in the header to resize it; widths are remembered on this device. “Apply login plan” fills this table from the Dec 21, 2026 login plan in one pass — it shows you exactly what it will write, hub by hub, before it writes anything, and planning logins are created as real records tracked to every run in their group. This table needs your PIN: email and phone are never an open read.</p>
+    <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <button id="loginsApplyPlan" class="ghost" type="button">Apply login plan</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
+    <div id="lgPlanPanel" style="display:none">
+      <h2>Apply the Dec 21 login plan</h2>
+      <div id="lgPlanBody"></div>
+      <div class="lg-plan-btns">
+        <button id="lgPlanGo" type="button">Apply the plan</button>
+        <button id="lgPlanCancel" class="ghost" type="button">Cancel</button>
+        <button id="lgPlanClose" class="ghost" type="button" style="display:none">Close</button>
+      </div>
+      <p id="lgPlanProgress" class="live-note" style="margin:0"></p>
+      <div id="lgPlanResults"></div>
+    </div>
     <div class="lg-add">
       <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
       <input id="lgAddName" type="text" placeholder="Domain / name / handle / email / number" aria-label="Name or handle">
@@ -729,10 +740,22 @@
       #lgModal .lg-modal-panel select, #lgModal .lg-modal-panel input[type="text"], #lgModal .lg-modal-panel input[type="url"] { font-family:inherit; font-size:14px; padding:8px 10px; background:#12160f; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; }
       #lgModal .lg-modal-panel label.lg-modal-plan { flex-direction:row; align-items:center; gap:8px; font-size:14px; color:#e8ece9; }
       #lgModal .lg-modal-btns { display:flex; gap:8px; margin-top:4px; }
+      #lgPlanPanel { border:1px solid #2a332d; border-radius:12px; background:#171d18; padding:16px 18px; margin:0 0 14px; max-width:880px; }
+      #lgPlanPanel h2 { font-size:16px; margin:0 0 8px; }
+      #lgPlanPanel table { border-collapse:collapse; font-size:13.5px; margin:8px 0; }
+      #lgPlanPanel th, #lgPlanPanel td { border-bottom:1px solid #2a332d; padding:5px 10px 5px 0; text-align:left; vertical-align:top; }
+      #lgPlanPanel th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; }
+      #lgPlanPanel ul { margin:6px 0; padding-left:20px; }
+      #lgPlanPanel .lg-plan-btns { display:flex; gap:8px; margin:10px 0 6px; }
+      #lgPlanResults { font-size:13.5px; max-height:300px; overflow-y:auto; }
+      #lgPlanResults .lg-plan-fail { color:#e0a3a3; }
+      #lgPlanResults .lg-plan-skip { color:#8a978d; }
       #loginsTab .lg-table th, #loginsTab .lg-table td { border-bottom:1px solid #2a332d; padding:8px 9px; text-align:left; vertical-align:top; }
       #loginsTab .lg-table th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; white-space:nowrap; }
       #loginsTab .lg-hub { font-weight:600; white-space:nowrap; width:210px; }
       #loginsTab .lg-run { white-space:nowrap; width:230px; }
+      #loginsTab .lg-runlink { color:inherit; text-decoration:underline dotted; }
+      #loginsTab .lg-runlink:hover { color:#7fb98a; }
       #loginsTab .lg-hub-repeat { font-weight:400; color:#8a978d; }
       #loginsTab .lg-wide { font-weight:400; font-style:italic; color:#8a978d; }
       #loginsTab tr.lg-run-row td { background:#151a16; }
@@ -750,6 +773,14 @@
       #loginsTab .lg-tag-warn { border-color:#8a6a2a; color:#f6ad55; }
       #loginsTab .lg-tag-never { border-color:#8a4a3a; color:#e08a8a; font-weight:700; }
       #loginsTab .lg-gap { color:#8a978d; font-style:italic; }
+      #loginsTab .lg-notes-cell { white-space:normal; }
+      #loginsTab td.lg-notes-run { cursor:pointer; }
+      #loginsTab td.lg-notes-run:hover { background:#1d2a1f; }
+      #loginsTab .lg-note-text { white-space:pre-wrap; }
+      #loginsTab .lg-note-empty { color:#8a978d; font-style:italic; }
+      #loginsTab .lg-note-edit { width:100%; box-sizing:border-box; font-family:inherit; font-size:13.5px; line-height:1.45; padding:6px 8px; background:#12160f; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; user-select:text; -webkit-user-select:text; resize:vertical; }
+      #loginsTab .lg-note-btns { display:flex; gap:6px; margin-top:6px; }
+      #loginsTab .lg-note-btns button { font-family:inherit; font-size:12.5px; padding:4px 10px; }
       #loginsTab .lg-add { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 12px; }
       #loginsTab .lg-add select, #loginsTab .lg-add input { font-family:inherit; font-size:14px; padding:8px 10px; background:#1a211c; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; }
       #loginsTab .lg-add #lgAddName { flex:1 1 240px; }
@@ -1900,6 +1931,7 @@ async function loadAll() {
     } catch (e) { topicNames = {}; topicRows = {}; } // older worker without getTopics: Topic pickers stay empty
     render();
     maybeOpenHashPost();
+    maybeApplyHashRun();
     status.textContent = "Live from the content database — " + allRows.length + " rows.";
     status.className = "live-note";
   } catch (e) {
@@ -6216,9 +6248,19 @@ function showDashTab(name) {
 
 // --- logins tab (social media account mapper) --------------------------------
 // Rows are keyed by hub AND run: each hub gets a hub-wide row plus one row
-// per run, then an Unassigned row — all in Domain / Facebook / Instagram /
-// Email / Phone / YouTube columns. An account sits in a run row when its
-// Runs relation names that run, otherwise in its hub's hub-wide row.
+// per run, then an Unassigned row. The platform columns come from the
+// worker's getLogins response — the Logins DB Platform select's live
+// options, in schema order — NOT a baked-in list: the six the table
+// started with (Domain / Facebook / Instagram / Email / Phone / YouTube)
+// are only the fallback before the first load. The worker adds a new
+// platform to the select when a login is created with one (Evan, Dec 21
+// 2026: "create new platforms as needed"), and it then renders as its own
+// column here, in the add form, and in the modal. An account sits in a
+// run row when its Runs relation names that run, otherwise in its hub's
+// hub-wide row. The last column is Notes: an editable note on each RUN
+// row, stored on the run's own record in the Runs DB (its "Notes"
+// rich_text property) and saved through the PIN-gated updateRunNotes;
+// hub-wide and Unassigned rows have no note field.
 // Accounts are chips dragged by their ⠿ handle only; an account can only
 // land in its own platform's cell (or that platform's pool). The add form
 // creates a row through the PIN-gated createLogin (hub picker, then a run
@@ -6237,21 +6279,69 @@ function showDashTab(name) {
 // which renders as a muted dashed chip with a Planned tag.
 var lgHubs = [], lgRuns = [], lgLogins = [], lgDrag = null, lgSaving = false;
 var LG_PLATFORMS = ["Domain", "Facebook", "Instagram", "Email", "Phone", "YouTube"];
-// Column widths (Hub, Run, then the six platforms) for the fixed-layout
-// table. Dragging a header border resizes; widths persist in localStorage
-// on this device, the same pattern as the other tables' column order.
+// The live platform list: LG_PLATFORMS until the first getLogins response
+// replaces it with the schema's options (lgApplyPlatforms).
+var lgPlatforms = LG_PLATFORMS.slice();
+function lgFillPlatformSelects() {
+  ["lgAddPlatform", "lgModalPlatform"].forEach(function (id) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    var keep = sel.value;
+    sel.innerHTML = lgPlatforms.map(function (p) { return "<option>" + esc(p) + "</option>"; }).join("");
+    if (lgPlatforms.indexOf(keep) >= 0) sel.value = keep;
+  });
+}
+function lgApplyPlatforms(platforms) {
+  if (!Array.isArray(platforms)) return;
+  var clean = [];
+  platforms.forEach(function (p) {
+    p = String(p || "").trim();
+    if (p && clean.indexOf(p) < 0) clean.push(p);
+  });
+  if (!clean.length) return;
+  lgPlatforms = clean;
+  lgFillPlatformSelects();
+}
+function lgNotePlatform(platform) {
+  // A create that just succeeded with a platform the table does not know
+  // yet: the worker has added it to the Logins select, so mirror it here.
+  if (platform && lgPlatforms.indexOf(platform) < 0) {
+    lgPlatforms.push(platform);
+    lgFillPlatformSelects();
+  }
+}
+// Column widths, keyed by column name (Hub, Run, each platform, Notes) so
+// a platform added later slots in without disturbing the widths Evan set.
+// Dragging a header border resizes; widths persist in localStorage on
+// this device. Saves from before the keyed form were a bare array
+// ([Hub, Run, then the six platforms]) — those are read positionally once
+// and re-saved keyed.
 var LG_COL_KEY = "newDashLoginsColWidths";
-var lgColWidths = [210, 230, 214, 214, 214, 214, 214, 214];
+var lgColW = { Hub: 210, Run: 230, Notes: 260 };
+LG_PLATFORMS.forEach(function (p) { lgColW[p] = 214; });
 try {
-  var lgSavedWidths = JSON.parse(localStorage.getItem(LG_COL_KEY) || "null");
-  if (Array.isArray(lgSavedWidths) && lgSavedWidths.length === 8
-      && lgSavedWidths.every(function (n) { return typeof n === "number" && n >= 60 && n <= 1600; })) {
-    lgColWidths = lgSavedWidths;
+  var lgSavedW = JSON.parse(localStorage.getItem(LG_COL_KEY) || "null");
+  if (Array.isArray(lgSavedW)) {
+    ["Hub", "Run"].concat(LG_PLATFORMS).forEach(function (k, i) {
+      var n = lgSavedW[i];
+      if (typeof n === "number" && n >= 60 && n <= 1600) lgColW[k] = n;
+    });
+  } else if (lgSavedW && typeof lgSavedW === "object") {
+    Object.keys(lgSavedW).forEach(function (k) {
+      var n = lgSavedW[k];
+      if (typeof n === "number" && n >= 60 && n <= 1600) lgColW[k] = n;
+    });
   }
 } catch (e) {}
 function lgSaveColWidths() {
-  try { localStorage.setItem(LG_COL_KEY, JSON.stringify(lgColWidths)); } catch (e) {}
+  try { localStorage.setItem(LG_COL_KEY, JSON.stringify(lgColW)); } catch (e) {}
 }
+function lgColWidth(key) {
+  var w = lgColW[key];
+  if (typeof w === "number" && w >= 60 && w <= 1600) return w;
+  return key === "Hub" ? 210 : key === "Run" ? 230 : key === "Notes" ? 260 : 214;
+}
+function lgHeads() { return ["Hub", "Run"].concat(lgPlatforms).concat(["Notes"]); }
 function lgIsPlanning(l) { return /^Planning\b/.test(l.notes || ""); }
 
 function lgStatus(msg, isErr) {
@@ -6341,29 +6431,36 @@ function lgCellHtml(platform, hubId, runId) {
   return '<td class="lg-cell' + (list.length ? '' : ' lg-empty') + '" data-lgdrop="1" data-lgplatform="' + esc(platform)
     + '" data-lghub="' + esc(hubId || "") + '" data-lgrun="' + esc(runId || "") + '">' + inner + '</td>';
 }
+function lgRunNotesCellHtml(r) {
+  var note = r.notes || "";
+  var inner = note
+    ? '<span class="lg-note-text">' + esc(note) + '</span>'
+    : '<span class="lg-note-empty">+ note</span>';
+  return '<td class="lg-notes-cell lg-notes-run" data-lgnotes="' + esc(r.id) + '" title="Click to edit this run\u2019s note \u2014 it saves to the run\u2019s own record in the Runs database">' + inner + '</td>';
+}
 function renderLogins() {
   var wrap = document.getElementById('loginsWrap');
   if (!wrap) return;
-  var heads = ["Hub", "Run"].concat(LG_PLATFORMS);
-  var totalW = lgColWidths.reduce(function (a, b) { return a + b; }, 0);
+  var heads = lgHeads();
+  var totalW = heads.reduce(function (a, k) { return a + lgColWidth(k); }, 0);
   var html = '<table class="lg-table" style="width:' + totalW + 'px"><colgroup>'
-    + lgColWidths.map(function (w) { return '<col style="width:' + w + 'px">'; }).join("")
+    + heads.map(function (k) { return '<col style="width:' + lgColWidth(k) + 'px">'; }).join("")
     + '</colgroup><thead><tr>'
     + heads.map(function (hd, i) {
         return '<th>' + esc(hd) + '<span class="lg-resize" data-lgresize="' + i + '" title="Drag to resize this column"></span></th>';
       }).join("") + '</tr></thead><tbody>';
   lgHubs.forEach(function (h) {
     html += '<tr><td class="lg-hub">' + esc(h.name) + '</td><td class="lg-run lg-wide">— hub-wide —</td>'
-      + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id, ""); }).join("") + '</tr>';
+      + lgPlatforms.map(function (pl) { return lgCellHtml(pl, h.id, ""); }).join("") + '<td class="lg-notes-cell"></td></tr>';
     lgRunsForHub(h.id).forEach(function (r) {
-      html += '<tr class="lg-run-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td><td class="lg-run">↳ ' + esc(r.name) + '</td>'
-        + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id, r.id); }).join("") + '</tr>';
+      html += '<tr class="lg-run-row"><td class="lg-hub lg-hub-repeat">' + esc(h.name) + '</td><td class="lg-run">↳ <a class="lg-runlink" href="#run=' + esc(r.id) + '" data-lgrunlink="' + esc(r.id) + '" title="See this run\u2019s posts in All Output">' + esc(r.name) + '</a></td>'
+        + lgPlatforms.map(function (pl) { return lgCellHtml(pl, h.id, r.id); }).join("") + lgRunNotesCellHtml(r) + '</tr>';
     });
   });
   html += '<tr class="lg-pool"><td class="lg-hub">Unassigned<div class="lg-pool-note">drop here to unassign</div></td><td class="lg-run lg-wide">—</td>'
-    + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, "", ""); }).join("") + '</tr>';
+    + lgPlatforms.map(function (pl) { return lgCellHtml(pl, "", ""); }).join("") + '<td class="lg-notes-cell"></td></tr>';
   html += '</tbody></table>';
-  var other = lgLogins.filter(function (l) { return LG_PLATFORMS.indexOf(l.platform) < 0; });
+  var other = lgLogins.filter(function (l) { return lgPlatforms.indexOf(l.platform) < 0; });
   if (other.length) {
     html += '<p class="live-note">Not in the table (other platforms): '
       + other.map(function (l) { return esc((l.platform || "?") + " " + (l.name || "")); }).join(", ") + '</p>';
@@ -6405,24 +6502,28 @@ function lgSyncTopScroll() {
   if (top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft;
 }
 // Header-border drag resizing. Live-updates the colgroup col, the table
-// width, and the top scrollbar; persists on release. Mouse events only —
-// the handles are spans in the header, well away from the chip drag handle.
+// width, and the top scrollbar; persists on release. Widths are keyed by
+// column name (lgColW), so the Notes column and any platform column added
+// later resize exactly like the original ones. Mouse events only — the
+// handles are spans in the header, well away from the chip drag handle.
 function lgBindResize(wrap) {
   var table = wrap.querySelector ? wrap.querySelector('table.lg-table') : null;
   if (!table) return;
   var cols = table.querySelectorAll('col');
+  var heads = lgHeads();
   wrap.querySelectorAll('[data-lgresize]').forEach(function (h) {
     h.addEventListener('mousedown', function (e) {
       e.preventDefault();
       e.stopPropagation();
       var idx = Number(h.getAttribute('data-lgresize'));
-      var startX = e.clientX, startW = lgColWidths[idx];
+      var key = heads[idx];
+      var startX = e.clientX, startW = lgColWidth(key);
       h.classList.add('lg-resizing');
       function onMove(ev) {
         var w = Math.max(70, Math.min(1600, startW + (ev.clientX - startX)));
-        lgColWidths[idx] = w;
+        lgColW[key] = w;
         if (cols[idx]) cols[idx].style.width = w + 'px';
-        table.style.width = lgColWidths.reduce(function (a, b) { return a + b; }, 0) + 'px';
+        table.style.width = heads.reduce(function (a, k) { return a + lgColWidth(k); }, 0) + 'px';
         lgSyncTopScroll();
       }
       function onUp() {
@@ -6504,6 +6605,7 @@ async function lgModalSave() {
     if (hubId && (res.login.hub || []).indexOf(hubId) < 0) throw new Error("the created login did not read back");
     if (runId && (res.login.runs || []).indexOf(runId) < 0) throw new Error("the created login did not read back");
     if (planning && !lgIsPlanning(res.login)) throw new Error("the created login did not read back");
+    lgNotePlatform(platform);
     lgLogins.push(res.login);
     checklistLogins = lgLogins;
     lgSaving = false; if (btn) btn.disabled = false;
@@ -6561,6 +6663,55 @@ async function lgDrop(loginId, platform, hubId, runId) {
     window.alert("That move was NOT saved — " + (l.name || "the account") + " is back where it was.\n\n" + msg);
     return false;
   }
+}
+// --- run notes -------------------------------------------------------------
+// The Notes cell on a run row: click swaps in a small editor; Save writes
+// the run's Notes property in the Runs DB through the PIN-gated
+// updateRunNotes and the cell only shows the new text once the worker has
+// read it back — a failed save alerts, says so in the status line, and
+// re-renders with the previous note, never the unsaved text. Cancel (or
+// saving an unchanged note) just re-renders.
+var lgNoteBusy = false;
+function lgEditRunNote(cell) {
+  if (lgNoteBusy || cell.querySelector("textarea")) return;
+  var runId = cell.getAttribute("data-lgnotes");
+  var run = lgRuns.filter(function (r) { return r.id === runId; })[0];
+  if (!run) return;
+  var original = run.notes || "";
+  cell.innerHTML = '<textarea class="lg-note-edit" rows="4" aria-label="Note for this run">' + esc(original) + '</textarea>'
+    + '<div class="lg-note-btns"><button type="button" data-lgnote-save="1">Save note</button>'
+    + '<button type="button" class="ghost" data-lgnote-cancel="1">Cancel</button></div>';
+  var ta = cell.querySelector("textarea");
+  ta.addEventListener("click", function (e) { e.stopPropagation(); });
+  ta.focus();
+  try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+  cell.querySelector("[data-lgnote-cancel]").addEventListener("click", function (e) {
+    e.stopPropagation();
+    renderLogins();
+  });
+  cell.querySelector("[data-lgnote-save]").addEventListener("click", async function (e) {
+    e.stopPropagation();
+    if (lgNoteBusy) return;
+    var value = ta.value;
+    if (value === original) { renderLogins(); return; }
+    lgNoteBusy = true;
+    cell.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    lgStatus("Saving the note for " + (run.name || "the run") + "…");
+    try {
+      var res = await workerCallWithPin("updateRunNotes", { runId: runId, notes: value });
+      if (!res || res.notes !== value) throw new Error("the saved note did not read back");
+      run.notes = res.notes;
+      lgNoteBusy = false;
+      renderLogins();
+      lgStatus("Note saved for " + (run.name || "the run") + " (read back from the Runs database).");
+    } catch (err) {
+      lgNoteBusy = false;
+      var msg = (err && err.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((err && err.message) || "worker error");
+      lgStatus("Note NOT saved: " + msg, true);
+      window.alert("That note was NOT saved — the run still shows its previous note.\n\n" + msg);
+      renderLogins();
+    }
+  });
 }
 function lgBind(wrap) {
   // Handle-only drags: grabbing chip or table text never starts a native
@@ -6622,6 +6773,25 @@ function lgBind(wrap) {
       lgOpenModal(platform, hubId, runId);
     });
   });
+  // Run-name links: one click to All Output filtered to just that run
+  // (the #run= deep link; the handler lives with the Content deep links).
+  // The hash is set so the view is shareable, and the handler is called
+  // directly too, so re-clicking the same run re-applies the filter even
+  // when the hash does not change.
+  wrap.querySelectorAll('[data-lgrunlink]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var id = a.getAttribute('data-lgrunlink');
+      if ((location.hash || "") !== "#run=" + id) {
+        try { history.pushState(null, "", "#run=" + id); } catch (err) { location.hash = "run=" + id; }
+      }
+      if (typeof maybeApplyHashRun === "function") maybeApplyHashRun(true);
+    });
+  });
+  // Run notes cells: click opens the inline editor (see lgEditRunNote).
+  wrap.querySelectorAll('[data-lgnotes]').forEach(function (cell) {
+    cell.addEventListener('click', function () { lgEditRunNote(cell); });
+  });
   lgBindResize(wrap);
 }
 function lgFillRunOptions() {
@@ -6644,6 +6814,7 @@ async function loadLoginsTab() {
     lgHubs = both[0].hubs || [];
     lgRuns = both[1].runs || [];
     lgLogins = both[2].logins || [];
+    lgApplyPlatforms(both[2].platforms);
     checklistLogins = lgLogins;
     var hubSel = document.getElementById('lgAddHub');
     if (hubSel) {
@@ -6677,6 +6848,7 @@ async function lgAdd() {
     if (!res.login || res.login.name !== name || res.login.platform !== platform) throw new Error("the created login did not read back");
     if (hubId && (res.login.hub || []).indexOf(hubId) < 0) throw new Error("the created login did not read back");
     if (runId && (res.login.runs || []).indexOf(runId) < 0) throw new Error("the created login did not read back");
+    lgNotePlatform(platform);
     lgLogins.push(res.login);
     checklistLogins = lgLogins;
     nameEl.value = ""; urlEl.value = "";
@@ -6691,6 +6863,325 @@ async function lgAdd() {
     window.alert("That account was NOT added.\n\n" + msg);
   }
 }
+// --- apply login plan -------------------------------------------------------
+// One-tap execution of the Dec 21, 2026 login plan
+// (~/workspace/your_files/login-plan-2026-12-21.md): 51 login groups over
+// the 12 hubs. The payload below names, per hub, where each existing
+// account belongs (hub-wide, or the full run list of its login group — an
+// account serving a group is tracked to EVERY run in it) and the planning
+// logins to create (real Logins records with the planning marker, the
+// email assignment in Notes, and Runs set to the whole group). Names are
+// resolved to live ids at apply time from the loaded getHubs / getRuns /
+// getLogins data, matched by exact name or handle; anything that does not
+// match is reported, never guessed. Everything runs through the existing
+// PIN-session actions (updateLoginHub, createLogin) — no other write
+// path. Applying is idempotent: placements are relation sets, and a
+// planning login that already exists (same name + hub + platform) is
+// skipped as "already there" with its runs still set to the full group.
+var LG_PLAN = {
+  hubOrder: ["Sustainable Aquarium", "Sunflower Acres", "Mountainwize", "AI Implementation", "Home Services", "Surf Vacations", "Build Watcher", "Creative Flow Guitar", "Multifamily Acquisitions", "Construction Project Management", "The Care Gap", "Medicare Services Consulting"],
+  assumptions: [
+    "@leadstofreedom belongs to AI Implementation (not Build Watcher) — it anchors the Speed-to-Lead group, and Build Watcher gets a proposed new Instagram instead.",
+    "@biz_growth__auto stays unassigned — applying removes any hub/run from it; no group uses it.",
+    "“Home Services” is the hub's posting Facebook Page; “General Services Handyman” stays attached to the handyman group."
+  ],
+  placements: [
+    // Sustainable Aquarium — hub-wide surfaces
+    { platform: "Facebook", match: ["Sustainable Aquarium"], hub: "Sustainable Aquarium", runs: [] },
+    { platform: "Domain", match: ["sustainableaquarium.com"], hub: "Sustainable Aquarium", runs: [] },
+    // Sunflower Acres — hub-wide surfaces
+    { platform: "Facebook", match: ["Sunflower Acres"], hub: "Sunflower Acres", runs: [] },
+    { platform: "Email", match: ["info@accessiblefarms.com"], hub: "Sunflower Acres", runs: [] },
+    { platform: "Domain", match: ["accessiblefarms.com"], hub: "Sunflower Acres", runs: [] },
+    // Mountainwize — hub-wide surfaces
+    { platform: "Facebook", match: ["Mountainwize Consulting"], hub: "Mountainwize", runs: [] },
+    { platform: "Email", match: ["info@mountainwize.com"], hub: "Mountainwize", runs: [] },
+    { platform: "Email", match: ["evan@mountainwize.com"], hub: "Mountainwize", runs: [] },
+    { platform: "Email", match: ["yinyang@mountainwize.com"], hub: "Mountainwize", runs: [] },
+    { platform: "Domain", match: ["mountainwize.com"], hub: "Mountainwize", runs: [] },
+    // Mountainwize — MW-1 inner energy & natural psychology
+    { platform: "Instagram", match: ["@mountainwize", "mountainwize"], hub: "Mountainwize", runs: ["inner energy single posts", "natural archetypes"] },
+    { platform: "YouTube", match: ["Mountainwize Coaching", "@mountainwizecoaching2693"], hub: "Mountainwize", runs: ["inner energy single posts", "natural archetypes"] },
+    // AI Implementation — hub-wide surfaces
+    { platform: "Facebook", match: ["Web Guy Lead Generation"], hub: "AI Implementation", runs: [] },
+    { platform: "Email", match: ["info@aisystemimplementation.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Email", match: ["info@webguyleadgeneration.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Email", match: ["admin@webguyleadgeneration.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Domain", match: ["aisystemimplementation.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Domain", match: ["webguyleadgeneration.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Domain", match: ["yourinternetcafe.com"], hub: "AI Implementation", runs: [] },
+    { platform: "Phone", match: ["+1 (925) 940-0014", "+19259400014", "(925) 940-0014"], hub: "AI Implementation", runs: [] },
+    // AI Implementation — AI-1 Speed-to-Lead / lead pipelines
+    { platform: "Instagram", match: ["@leadstofreedom", "leadstofreedom"], hub: "AI Implementation", runs: ["ai automation install pain posts", "ai automation install single posts"] },
+    { platform: "Instagram", match: ["@webguyleadgeneration", "webguyleadgeneration"], hub: "AI Implementation", runs: ["ai automation install pain posts", "ai automation install single posts"] },
+    { platform: "YouTube", match: ["Web Guy", "@webguy7975"], hub: "AI Implementation", runs: ["ai automation install pain posts", "ai automation install single posts"] },
+    // AI Implementation — AI-2 East Bay real estate marketing (the niche mailbox)
+    { platform: "Email", match: ["realestate@aisystemimplementation.com"], hub: "AI Implementation", runs: ["real estate marketing consulting", "realtor marketing consulting", "east bay real estate newsletter", "bay area real estate agents app", "Local Interest Engagement set"] },
+    // Home Services — hub-wide surfaces
+    { platform: "Facebook", match: ["Home Services"], hub: "Home Services", runs: [] },
+    { platform: "Domain", match: ["generalservices2020.com"], hub: "Home Services", runs: [] },
+    { platform: "Email", match: ["info@generalservices2020.com"], hub: "Home Services", runs: [] },
+    { platform: "Email", match: ["info@generalservice2020.com"], hub: "Home Services", runs: [] },
+    // Home Services — HS-1 handyman group
+    { platform: "Facebook", match: ["General Services Handyman - Concord & East Bay", "General Services Handyman – Concord & East Bay"], hub: "Home Services", runs: ["handyman concord service listings", "handyman concord service single posts", "handyman concord service single posts duplicate"] },
+    { platform: "YouTube", match: ["Assembly World Furniture", "@AssemblyWorldFurniture-io6tz"], hub: "Home Services", runs: ["handyman concord service listings", "handyman concord service single posts", "handyman concord service single posts duplicate"] },
+    // Surf Vacations — hub-wide surfaces
+    { platform: "Facebook", match: ["Surf Vacations"], hub: "Surf Vacations", runs: [] },
+    { platform: "Email", match: ["info@outsidesessions.com"], hub: "Surf Vacations", runs: [] },
+    { platform: "Domain", match: ["outsidesessions.com"], hub: "Surf Vacations", runs: [] },
+    // Plan default: @biz_growth__auto stays unassigned (hub: null = unassign)
+    { platform: "Instagram", match: ["@biz_growth__auto", "biz_growth__auto"], hub: null, runs: null },
+    // Build Watcher — hub-wide surfaces
+    { platform: "Facebook", match: ["Build Watcher"], hub: "Build Watcher", runs: [] },
+    { platform: "Domain", match: ["homestructionconsulting.com"], hub: "Build Watcher", runs: [] },
+    // Creative Flow Guitar — hub-wide surfaces
+    { platform: "Facebook", match: ["Creative Flow Guitar"], hub: "Creative Flow Guitar", runs: [] },
+    { platform: "Email", match: ["info@creativeflowguitar.com"], hub: "Creative Flow Guitar", runs: [] },
+    { platform: "Domain", match: ["creativeflowguitar.com"], hub: "Creative Flow Guitar", runs: [] },
+    // Creative Flow Guitar — CFG-1 backing tracks (YouTube also serves CFG-3)
+    { platform: "Instagram", match: ["@creativeflowguitar", "creativeflowguitar"], hub: "Creative Flow Guitar", runs: ["guitar backing tracks download pack single posts", "guitar backing tracks download pack strategy"] },
+    { platform: "YouTube", match: ["Creative Flow Guitar", "@creativeflowguitar1851"], hub: "Creative Flow Guitar", runs: ["guitar backing tracks download pack single posts", "guitar backing tracks download pack strategy", "instrumental guitar youtube"] },
+    // Multifamily Acquisitions — hub-wide surfaces
+    { platform: "Facebook", match: ["Maiandros Properties"], hub: "Multifamily Acquisitions", runs: [] },
+    { platform: "Email", match: ["info@maiandros-investments.com"], hub: "Multifamily Acquisitions", runs: [] },
+    { platform: "Domain", match: ["maiandros-investments.com"], hub: "Multifamily Acquisitions", runs: [] },
+    // Multifamily Acquisitions — MF-1 underwriting templates
+    { platform: "Instagram", match: ["@maiandrosproperties", "maiandrosproperties"], hub: "Multifamily Acquisitions", runs: ["multifamily underwriting template single posts", "multifamily underwriting template strategy"] },
+    // Construction Project Management — hub-wide surface
+    { platform: "Facebook", match: ["Construction Project Management"], hub: "Construction Project Management", runs: [] },
+    // Construction Project Management — CPM-1 construction inspection (job@ is an existing unassigned mailbox)
+    { platform: "Email", match: ["job@evraymond.com"], hub: "Construction Project Management", runs: ["construction inspector certifications guide", "construction inspector job search"] },
+    // The Care Gap — hub-wide surfaces
+    { platform: "Facebook", match: ["The Care Gap"], hub: "The Care Gap", runs: [] },
+    { platform: "Email", match: ["info@stablehomefoundation.com"], hub: "The Care Gap", runs: [] },
+    { platform: "Domain", match: ["stablehomefoundation.com"], hub: "The Care Gap", runs: [] },
+    // Medicare Services Consulting — hub-wide surface
+    { platform: "Facebook", match: ["Medicare Services Consulting"], hub: "Medicare Services Consulting", runs: [] }
+  ],
+  planning: [
+    { platform: "Instagram", name: "@sustainableaquariumguide", hub: "Sustainable Aquarium", runs: ["biological filtration single posts", "planted aquarium setup service"], note: "Email: new — proposed info@sustainableaquarium.com (no mailbox on record for this domain; creating it may need a freed Bluehost slot or a forwarder). @sustainableaquarium itself is unavailable." },
+    { platform: "Etsy", name: "SustainableAquariumPrints", hub: "Sustainable Aquarium", runs: ["aquarium fish prints"], note: "Email: new — proposed info@sustainableaquarium.com (same proposed address as the Sustainable Aquarium Instagram)." },
+    { platform: "Instagram", name: "@sunfloweracresconcord", hub: "Sunflower Acres", runs: ["dried cardoon flowers listing weekly episodes", "dried cardoon flowers listing short videos"], note: "Email: info@accessiblefarms.com (existing mailbox). @sunfloweracres belongs to an Oregon garden center — do not use. Alt handle if taken: @driedcardoonflowers." },
+    { platform: "Instagram", name: "@sunfloweracresbeds", hub: "Sunflower Acres", runs: ["raised garden beds install bed styles", "raised garden beds install single posts"], note: "Email: info@accessiblefarms.com (existing mailbox)." },
+    { platform: "Instagram", name: "@aiforrealtors", hub: "AI Implementation", runs: ["ai real estate marketing consulting theme page"], note: "Email: realestate@aisystemimplementation.com (existing mailbox)." },
+    { platform: "Instagram", name: "@wordles", hub: "AI Implementation", runs: ["wordles"], note: "Email: info@aisystemimplementation.com (existing mailbox)." },
+    { platform: "Instagram", name: "@generalserviceshandyman", hub: "Home Services", runs: ["handyman concord service listings", "handyman concord service single posts", "handyman concord service single posts duplicate"], note: "Email: info@generalservices2020.com (existing mailbox)." },
+    { platform: "Instagram", name: "@outsidesessions", hub: "Surf Vacations", runs: ["surf camps affiliate"], note: "Email: info@outsidesessions.com (existing mailbox)." },
+    { platform: "Instagram", name: "@buildwatcher", hub: "Build Watcher", runs: ["construction project health check consulting single posts", "construction project health check consulting strategy"], note: "Email: new — proposed info@homestructionconsulting.com. First try to confirm/claim @buildwatcher (a public account exists but is unconfirmed as Evan's); if it is not his, use @buildwatcherhq." },
+    { platform: "Instagram", name: "@constructionpmhub", hub: "Construction Project Management", runs: ["construction inspector certifications guide", "construction inspector job search"], note: "Email: job@evraymond.com (existing mailbox, currently unassigned)." },
+    { platform: "Instagram", name: "@thecaregapcommunity", hub: "The Care Gap", runs: ["caregiver care coordination consulting single posts", "caregiver care coordination consulting strategy"], note: "Email: info@stablehomefoundation.com (existing mailbox). @thecaregap is a third party's handle — do not use." },
+    { platform: "YouTube", name: "Caregiver Stories", hub: "The Care Gap", runs: ["caregiver stories youtube"], note: "Email: info@stablehomefoundation.com (existing mailbox — the Google account would be registered on it)." },
+    { platform: "YouTube", name: "Medicare Basics Explained", hub: "Medicare Services Consulting", runs: ["medicare basics youtube"], note: "Email: none yet — this hub has no domain on record, so no hub address can be proposed; a domain pick (or an evraymond.com mailbox) comes first." }
+  ]
+};
+var lgPlanBusy = false;
+
+function lgPlanNorm(s) {
+  return String(s || "").toLowerCase().trim().replace(/^https?:\/\//, "").replace(/\/+$/, "").replace(/^www\./, "");
+}
+function lgPlanHubByName(name) {
+  return lgHubs.filter(function (h) { return h.name === name; })[0] || null;
+}
+function lgPlanFindLogins(platform, candidates) {
+  var want = (candidates || []).map(lgPlanNorm);
+  return lgLogins.filter(function (l) {
+    return l.platform === platform
+      && (want.indexOf(lgPlanNorm(l.name)) >= 0 || want.indexOf(lgPlanNorm(l.handle)) >= 0);
+  });
+}
+// Resolve one hub + run-name list to live ids. Returns {hubId, runIds,
+// missing:[run names]} — missing is non-empty when a name did not resolve.
+function lgPlanResolveRuns(hubName, runNames) {
+  var hub = lgPlanHubByName(hubName);
+  if (!hub) return { hubId: "", runIds: [], missing: (runNames || []).slice(), noHub: true };
+  var ids = [], missing = [];
+  (runNames || []).forEach(function (rn) {
+    var run = lgRunsForHub(hub.id).filter(function (r) { return r.name === rn; })[0];
+    if (run) ids.push(run.id); else missing.push(rn);
+  });
+  return { hubId: hub.id, runIds: ids, missing: missing, noHub: false };
+}
+// Turn the payload into a work list against the currently loaded data.
+// Items: {kind:"place"|"create"|"problem", ...}. Problems are shown and
+// counted but never executed.
+function lgPlanResolve() {
+  var items = [];
+  LG_PLAN.placements.forEach(function (p) {
+    var label = p.platform + " " + (p.match[0] || "");
+    var hits = lgPlanFindLogins(p.platform, p.match);
+    if (hits.length === 0) { items.push({ kind: "problem", hubName: p.hub || "Unassigned", label: label, why: "not found in the loaded Logins — skipped, nothing guessed" }); return; }
+    if (hits.length > 1) { items.push({ kind: "problem", hubName: p.hub || "Unassigned", label: label, why: "matches " + hits.length + " Logins rows — ambiguous, not touched" }); return; }
+    var login = hits[0];
+    if (lgIsNeverUse(login)) { items.push({ kind: "problem", hubName: p.hub || "Unassigned", label: label, why: "marked NEVER USE — left alone" }); return; }
+    if (p.hub === null) {
+      items.push({ kind: "place", hubName: "Unassigned", label: label + " → Unassigned (plan default)", login: login, hubIds: [], runIds: [] });
+      return;
+    }
+    var rr = lgPlanResolveRuns(p.hub, p.runs);
+    if (rr.noHub) { items.push({ kind: "problem", hubName: p.hub, label: label, why: "hub “" + p.hub + "” not found in the loaded hubs" }); return; }
+    if (rr.missing.length) { items.push({ kind: "problem", hubName: p.hub, label: label, why: "run(s) not found under " + p.hub + ": " + rr.missing.join(", ") }); return; }
+    items.push({ kind: "place", hubName: p.hub, label: label, login: login, hubIds: [rr.hubId], runIds: rr.runIds, runNames: p.runs.slice() });
+  });
+  LG_PLAN.planning.forEach(function (p) {
+    var label = p.platform + " " + p.name + " (planning)";
+    var rr = lgPlanResolveRuns(p.hub, p.runs);
+    if (rr.noHub) { items.push({ kind: "problem", hubName: p.hub, label: label, why: "hub “" + p.hub + "” not found in the loaded hubs" }); return; }
+    if (rr.missing.length) { items.push({ kind: "problem", hubName: p.hub, label: label, why: "run(s) not found under " + p.hub + ": " + rr.missing.join(", ") }); return; }
+    var existing = lgPlanFindLogins(p.platform, [p.name]);
+    if (existing.length === 1 && (existing[0].hub || []).indexOf(rr.hubId) >= 0) {
+      items.push({ kind: "place", hubName: p.hub, label: label + " — already created; runs set to the full group", login: existing[0], hubIds: [rr.hubId], runIds: rr.runIds, runNames: p.runs.slice(), alreadyThere: true });
+      return;
+    }
+    if (existing.length) { items.push({ kind: "problem", hubName: p.hub, label: label, why: "a " + p.platform + " with this name already exists under a different hub — createLogin would refuse it; not touched" }); return; }
+    items.push({ kind: "create", hubName: p.hub, label: label, platform: p.platform, name: p.name, hubId: rr.hubId, runIds: rr.runIds, runNames: p.runs.slice(), note: p.note || "" });
+  });
+  return items;
+}
+function lgPlanCounts(items) {
+  var per = {};
+  LG_PLAN.hubOrder.forEach(function (h) { per[h] = { place: 0, runs: {}, create: 0 }; });
+  per["Unassigned"] = { place: 0, runs: {}, create: 0 };
+  var problems = [];
+  items.forEach(function (it) {
+    if (it.kind === "problem") { problems.push(it); return; }
+    var bucket = per[it.hubName] || (per[it.hubName] = { place: 0, runs: {}, create: 0 });
+    if (it.kind === "create") bucket.create++;
+    else bucket.place++;
+    (it.runIds || []).forEach(function (id) { bucket.runs[id] = true; });
+  });
+  return { per: per, problems: problems };
+}
+function lgPlanOpen() {
+  if (lgPlanBusy || lgSaving) return;
+  if (!lgHubs.length || !lgLogins.length) {
+    lgStatus("Load the logins first — enter your PIN, let the table fill, then tap Apply login plan.", true);
+    return;
+  }
+  var items = lgPlanResolve();
+  var counts = lgPlanCounts(items);
+  var html = '<p style="margin:0">Applying <strong>writes to the Logins database</strong>: it sets the Hub and Runs on the accounts below and creates the planning logins as real records, each tracked to every run in its group. There is no undo button — a wrong placement is fixed afterwards by dragging the chip. Accounts the plan does not name are not touched.</p>';
+  html += '<table><thead><tr><th>Hub</th><th>Accounts to place</th><th>Runs to fill</th><th>Planning logins to create</th></tr></thead><tbody>';
+  LG_PLAN.hubOrder.concat(["Unassigned"]).forEach(function (h) {
+    var b = counts.per[h];
+    if (!b || (b.place === 0 && b.create === 0)) return;
+    html += '<tr><td>' + esc(h) + '</td><td>' + b.place + '</td><td>' + Object.keys(b.runs).length + '</td><td>' + b.create + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  html += '<p style="margin:8px 0 2px"><strong>The plan\u2019s three defaults ride along:</strong></p><ul>'
+    + LG_PLAN.assumptions.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join("") + '</ul>';
+  if (counts.problems.length) {
+    html += '<p style="margin:8px 0 2px"><strong>' + counts.problems.length + ' item(s) cannot be applied and will only be reported:</strong></p><ul>'
+      + counts.problems.map(function (p) { return '<li>' + esc(p.label) + ' — ' + esc(p.why) + '</li>'; }).join("") + '</ul>';
+  }
+  document.getElementById('lgPlanBody').innerHTML = html;
+  document.getElementById('lgPlanResults').innerHTML = "";
+  document.getElementById('lgPlanProgress').textContent = "";
+  document.getElementById('lgPlanGo').style.display = "";
+  document.getElementById('lgPlanCancel').style.display = "";
+  document.getElementById('lgPlanClose').style.display = "none";
+  var panel = document.getElementById('lgPlanPanel');
+  panel.style.display = "";
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function lgPlanLine(text, cls) {
+  var box = document.getElementById('lgPlanResults');
+  if (!box) return;
+  var div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+async function lgPlanRun() {
+  if (lgPlanBusy || lgSaving) return;
+  var items = lgPlanResolve();
+  var actionable = items.filter(function (it) { return it.kind !== "problem"; });
+  var problems = items.filter(function (it) { return it.kind === "problem"; });
+  lgPlanBusy = true; lgSaving = true;
+  var goBtn = document.getElementById('lgPlanGo'), cancelBtn = document.getElementById('lgPlanCancel');
+  if (goBtn) goBtn.disabled = true;
+  if (cancelBtn) cancelBtn.disabled = true;
+  var results = document.getElementById('lgPlanResults');
+  results.innerHTML = "";
+  var progress = document.getElementById('lgPlanProgress');
+  var done = 0, placed = 0, created = 0, already = 0, failed = [];
+  problems.forEach(function (p) { lgPlanLine("Not applied — " + p.label + ": " + p.why, "lg-plan-skip"); });
+  for (var i = 0; i < actionable.length; i++) {
+    var it = actionable[i];
+    progress.textContent = "Applying " + (done + 1) + " of " + actionable.length + " — " + it.hubName + ": " + it.label;
+    try {
+      if (it.kind === "place") {
+        if (lgSameSet(it.login.hub || [], it.hubIds) && lgSameSet(it.login.runs || [], it.runIds)) {
+          already++;
+          lgPlanLine((it.alreadyThere ? "Already there — " : "Already placed — ") + it.label, "lg-plan-skip");
+        } else {
+          var res = await workerCallWithPin("updateLoginHub", { loginId: it.login.id, hubIds: it.hubIds, runIds: it.runIds });
+          if (!lgSameSet(res.hubIds || [], it.hubIds) || !lgSameSet(res.runIds || [], it.runIds)) throw new Error("the saved hub/run did not read back");
+          it.login.hub = (res.hubIds || []).slice(); it.login.runs = (res.runIds || []).slice();
+          placed++;
+          lgPlanLine("Placed " + it.label + (it.runIds.length ? " → " + it.hubName + " / " + it.runNames.join(", ") : (it.hubIds.length ? " → " + it.hubName + " (hub-wide)" : " → Unassigned")));
+        }
+      } else { // create
+        var cres = await workerCallWithPin("createLogin", { platform: it.platform, name: it.name, url: "", hubId: it.hubId, runId: it.runIds[0] || "", planning: true, note: it.note });
+        if (!cres.login || cres.login.name !== it.name || cres.login.platform !== it.platform) throw new Error("the created login did not read back");
+        if (!lgIsPlanning(cres.login)) throw new Error("the created login is missing its planning marker");
+        if (it.note && (cres.login.notes || "").indexOf(it.note) < 0) throw new Error("the created login is missing its email note");
+        lgLogins.push(cres.login);
+        checklistLogins = lgLogins;
+        if (!lgSameSet(cres.login.runs || [], it.runIds)) {
+          var ures = await workerCallWithPin("updateLoginHub", { loginId: cres.login.id, hubIds: [it.hubId], runIds: it.runIds });
+          if (!lgSameSet(ures.hubIds || [], [it.hubId]) || !lgSameSet(ures.runIds || [], it.runIds)) throw new Error("the planning login's full run list did not read back");
+          cres.login.hub = (ures.hubIds || []).slice(); cres.login.runs = (ures.runIds || []).slice();
+        }
+        created++;
+        lgPlanLine("Created planning login " + it.label + " → " + it.hubName + " / " + it.runNames.join(", "));
+      }
+    } catch (e) {
+      var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
+      failed.push({ label: it.label, msg: msg });
+      lgPlanLine("FAILED — " + it.label + ": " + msg, "lg-plan-fail");
+    }
+    done++;
+  }
+  // Re-read and verify against the database, not the local copy.
+  var verifyNote = "";
+  try {
+    var fresh = await workerCallWithPin("getLogins", {});
+    lgLogins = fresh.logins || [];
+    lgApplyPlatforms(fresh.platforms);
+    checklistLogins = lgLogins;
+    var perHub = [];
+    LG_PLAN.hubOrder.forEach(function (h) {
+      var hub = lgPlanHubByName(h);
+      if (!hub) return;
+      var n = lgLogins.filter(function (l) { return (l.hub || []).indexOf(hub.id) >= 0 && (l.runs || []).length > 0; }).length;
+      perHub.push(h + ": " + n);
+    });
+    var totalWithRuns = lgLogins.filter(function (l) { return (l.runs || []).length > 0; }).length;
+    var planOk = 0, planBad = [];
+    LG_PLAN.planning.forEach(function (p) {
+      var rr = lgPlanResolveRuns(p.hub, p.runs);
+      var found = lgPlanFindLogins(p.platform, [p.name]).filter(function (l) { return lgIsPlanning(l); })[0];
+      if (found && !rr.missing.length && lgSameSet(found.runs || [], rr.runIds)) planOk++;
+      else planBad.push(p.platform + " " + p.name);
+    });
+    verifyNote = "Verification (read back from Logins): " + totalWithRuns + " accounts now carry run assignments — " + perHub.join(" · ")
+      + ". Planning records: " + planOk + " of " + LG_PLAN.planning.length + " present with their group's full run list"
+      + (planBad.length ? "; not fully tracked: " + planBad.join(", ") : "") + ".";
+  } catch (e) {
+    verifyNote = "Verification re-read failed: " + ((e && e.message) || "worker error") + " — check the table after a Refresh.";
+  }
+  renderLogins();
+  progress.textContent = "Done. Placed " + placed + " · created " + created + " · already in place " + already + " · failed " + failed.length + " · not applied " + problems.length + ".";
+  lgPlanLine(verifyNote);
+  lgStatus("Login plan applied: " + placed + " placed, " + created + " planning logins created, " + already + " already in place, " + failed.length + " failed.", failed.length > 0);
+  lgPlanBusy = false; lgSaving = false;
+  if (goBtn) { goBtn.disabled = false; goBtn.style.display = "none"; }
+  if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.style.display = "none"; }
+  document.getElementById('lgPlanClose').style.display = "";
+}
+// --- end apply login plan ---------------------------------------------------
+
 // --- end logins tab -----------------------------------------------------------
 
 // --- checklist tab --------------------------------------------------------------
@@ -10965,6 +11456,10 @@ document.getElementById('tabBtnResearch').addEventListener('click', function () 
 document.getElementById('tabBtnWriting').addEventListener('click', function () { showDashTab("writing"); });
 document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
+document.getElementById('loginsApplyPlan').addEventListener('click', function () { lgPlanOpen(); });
+document.getElementById('lgPlanGo').addEventListener('click', function () { lgPlanRun(); });
+document.getElementById('lgPlanCancel').addEventListener('click', function () { if (!lgPlanBusy) document.getElementById('lgPlanPanel').style.display = "none"; });
+document.getElementById('lgPlanClose').addEventListener('click', function () { document.getElementById('lgPlanPanel').style.display = "none"; });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
 document.getElementById('lgAddHub').addEventListener('change', function () { lgFillRunOptions(); });
 document.getElementById('lgModalSave').addEventListener('click', function () { lgModalSave(); });
@@ -11180,6 +11675,45 @@ function maybeOpenHashPost() {
   console.info("deep link: no post with id " + want);
 }
 window.addEventListener('hashchange', maybeOpenHashPost);
+
+// --- Deep link: #run=<run page id> filters All Output to that run --------
+// (Evan, Dec 21 2026: each run row in the Logins table links here.) The
+// counterpart of #post= above: dashed or undashed id, compared
+// dash-stripped. Applying means switching to the Content tab and setting
+// the tab's NORMAL filter stack to the single Run (is) filter — the
+// readout shows "Run (is) <run name>", and clearing the filter in the
+// dialog returns the full table; nothing is a special frozen view. Runs
+// the same way past the gate as #post=: loadAll calls it after the data
+// is in (so a gated load applies it after unlock), a hashchange calls it
+// directly, and the Logins run links call it with force=true so a
+// re-click re-applies even when the hash did not change. An id that
+// matches no run is marked handled and otherwise ignored — the table
+// stays unfiltered, no error.
+var hashRunHandled = "";
+function hashRunId() {
+  var m = /[#&]run=([0-9a-fA-F-]{32,36})/.exec(location.hash || "");
+  return m ? m[1].replace(/-/g, "").toLowerCase() : "";
+}
+function maybeApplyHashRun(force) {
+  var want = hashRunId();
+  if (!want) return;
+  if (!force && want === hashRunHandled) return;
+  if (!allRows.length) return; // data not in yet — loadAll calls again
+  var runId = "";
+  Object.keys(runNames).forEach(function (id) {
+    if (String(id).replace(/-/g, "").toLowerCase() === want) runId = id;
+  });
+  hashRunHandled = want;
+  if (!runId) { console.info("deep link: no run with id " + want); return; }
+  // ctFilters is edited in place only (the filter dialog holds the same
+  // array reference), then the dialog's own render refreshes the readout.
+  ctFilters.length = 0;
+  ctFilters.push({ key: "run", value: runNames[runId], op: "is" });
+  ctFilterUI.render();
+  showDashTab("content");
+  render();
+}
+window.addEventListener('hashchange', function () { maybeApplyHashRun(); });
 
 pinRender();
 bootSession();
