@@ -415,6 +415,8 @@
   .ct-drill-card-body { padding: 12px; }
   .ct-drill-card-title { font-size: 15px; color: #e8ece9; }
   .ct-drill-card-type { font-size: 13px; color: #8a978d; margin-top: 4px; }
+  .ct-drill-copy { display: inline-block; margin-top: 8px; padding: 6px 8px 4px 0; background: none; border: none; color: #8a978d; font-size: 12.5px; cursor: pointer; text-align: left; }
+  .ct-drill-copy:hover { color: #cfe3d4; text-decoration: underline; }
   .write-addnew { display: flex; gap: 8px; margin-top: 6px; }
   .write-addnew input { flex: 1; }
   .write-addnew-toggle, .kw-newpost-add { font-size: 12px; padding: 1px 7px; margin-left: 8px; }
@@ -603,6 +605,7 @@
     <div class="row">
       <button id="bulkApply">Apply to selected rows</button>
       <button id="bulkCopyPublish">Copy publish list</button>
+      <button id="bulkCopyIds">Copy ids</button>
       <button id="bulkDelete" class="ghost" style="color:#e08a8a">Bulk delete</button>
       <button id="bulkClearSel" class="ghost">Clear selection</button>
       <span id="bulkStatus" class="live-note" style="margin:0"></span>
@@ -2571,6 +2574,17 @@ function ctDrillCheckHtml(row) {
     + '<input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + (selected[row.id] ? ' checked' : '') + '></label>';
 }
 
+// Copy link on a drill card (Evan, Dec 21 2026): copies the post's
+// Notion URL so he can paste it into a chat. The click stops at the
+// button — it never opens the post — and the label flips to "Copied"
+// for a moment as the confirmation.
+async function ctCopyCardLink(btn, id) {
+  var ok = await ctCopyText(ctNotionUrl(id));
+  if (!btn) return;
+  btn.textContent = ok ? "Copied" : "Copy failed";
+  setTimeout(function () { btn.textContent = "Copy link"; }, 1600);
+}
+
 function renderDrill() {
   if (!ctDrill) return;
   var byId = {};
@@ -2584,7 +2598,8 @@ function renderDrill() {
       + ctDrillThumbHtml(row)
       + '<div class="ct-drill-card-body">'
       + '<div class="ct-drill-card-title">' + esc(row.name || "") + '</div>'
-      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div></div></div>';
+      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div>'
+      + '<button type="button" class="ct-drill-copy" onclick="event.stopPropagation();ctCopyCardLink(this,\'' + row.id + '\')">Copy link</button></div></div>';
   }).join('');
 }
 
@@ -3611,7 +3626,7 @@ async function bulkDeletePosts() {
   var list = shown.map(function (n) { return "• " + n; }).join("\n")
     + (ids.length > shown.length ? "\n… and " + (ids.length - shown.length) + " more" : "");
   if (!window.confirm("Delete " + ids.length + " selected post" + (ids.length === 1 ? "" : "s") + "?\n\n" + list + "\n\nPosts only — runs, topics and clusters stay. They go to the Notion trash (recoverable).")) return;
-  var controls = ['bulkApply', 'bulkDelete', 'bulkCopyPublish', 'bulkClearSel', 'bulkField'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+  var controls = ['bulkApply', 'bulkDelete', 'bulkCopyPublish', 'bulkCopyIds', 'bulkClearSel', 'bulkField'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
   controls.forEach(function (c) { c.disabled = true; });
   var done = 0, failed = [];
   try {
@@ -3669,6 +3684,31 @@ async function copyTextToClipboard(text) {
   return false;
 }
 
+// A post's Notion URL, from the page id the row data already carries
+// (dashed UUID -> the undashed form notion.so links use).
+function ctNotionUrl(id) {
+  return "https://www.notion.so/" + String(id || "").replace(/-/g, "");
+}
+
+// Copy with the older textarea + execCommand route as a fallback when
+// the clipboard API is unavailable or refuses (older browsers /
+// non-secure contexts). Resolves true only when something took it.
+async function ctCopyText(text) {
+  if (await copyTextToClipboard(text)) return true;
+  try {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = !!document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    return ok;
+  } catch (e) { return false; }
+}
+
 async function copyPublishList() {
   var statusEl = document.getElementById('bulkStatus');
   var ids = publishListIds();
@@ -3691,6 +3731,36 @@ async function copyPublishList() {
     statusEl.className = "live-note";
   }
   liftNotesFab(); // the bar may have grown; keep the Notes button clear of it
+}
+
+// Copy ids (bulk bar, Evan Dec 21 2026): the selected posts as plain
+// Notion URLs, one per line, in the order they appear — so he can
+// paste the list into a chat and talk about those posts. Same
+// ordering as Copy publish list (publishListIds: view order first).
+async function copySelectedIds() {
+  var statusEl = document.getElementById('bulkStatus');
+  var ids = publishListIds();
+  if (!ids.length) { statusEl.textContent = "No rows selected."; statusEl.className = "live-note err"; return; }
+  var text = ids.map(ctNotionUrl).join("\n");
+  var copied = await ctCopyText(text);
+  var copyRow = document.getElementById('bulkCopyRow');
+  if (copied) {
+    copyRow.style.display = "none";
+    statusEl.textContent = "Copied " + ids.length + " Notion link" + (ids.length === 1 ? "" : "s") + " — paste them into a chat";
+    statusEl.className = "live-note";
+    var btn = document.getElementById('bulkCopyIds');
+    if (btn) { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy ids"; }, 1600); }
+  } else {
+    // The clipboard is unavailable or refused: show the list for manual
+    // copying rather than losing it.
+    var ta = document.getElementById('bulkCopyText');
+    ta.value = text;
+    copyRow.style.display = "";
+    if (ta.select) { try { ta.select(); } catch (e) {} }
+    statusEl.textContent = "Clipboard unavailable — copy the list below";
+    statusEl.className = "live-note";
+  }
+  liftNotesFab();
 }
 
 // --- copy post ID (Write modal header) ---------------------------------------
@@ -10766,6 +10836,7 @@ document.getElementById('bulkClear').addEventListener('change', function () {
 document.getElementById('bulkApply').addEventListener('click', applyBulk);
 document.getElementById('bulkDelete').addEventListener('click', bulkDeletePosts);
 document.getElementById('bulkCopyPublish').addEventListener('click', copyPublishList);
+document.getElementById('bulkCopyIds').addEventListener('click', copySelectedIds);
 document.getElementById('bulkClearSel').addEventListener('click', function () {
   selected = {};
   bulkResultHold = false;
