@@ -405,8 +405,11 @@
   .ct-drill-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
   .ct-drill-title { font-size: 15px; color: #e8ece9; }
   .ct-drill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-  .ct-drill-card { border: 1px solid #2a332d; border-radius: 10px; padding: 12px; background: #141a15; cursor: pointer; }
+  .ct-drill-card { border: 1px solid #2a332d; border-radius: 10px; padding: 0; overflow: hidden; background: #141a15; cursor: pointer; }
   .ct-drill-card:hover { background: #1a211c; }
+  .ct-drill-card-banner { aspect-ratio: 16 / 9; background: #1a211c; border-bottom: 1px solid #2a332d; }
+  .ct-drill-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ct-drill-card-body { padding: 12px; }
   .ct-drill-card-title { font-size: 15px; color: #e8ece9; }
   .ct-drill-card-type { font-size: 13px; color: #8a978d; margin-top: 4px; }
   .write-addnew { display: flex; gap: 8px; margin-top: 6px; }
@@ -2541,6 +2544,17 @@ function ctCardMeta(row, typeCol) {
   return parts.join(" · ");
 }
 
+// The banner strip at the top of a drill card: the record's
+// Background / Post Image, cropped to 16:9. The banner div itself is
+// the quiet placeholder — a record with no image shows the empty
+// strip, and a dead image URL removes itself (onerror) leaving the
+// same empty strip, exactly like the table-row thumbnails.
+function ctDrillThumbHtml(row) {
+  var img = (row.backgroundImage || "").trim();
+  if (!img) return '<div class="ct-drill-card-banner"></div>';
+  return '<div class="ct-drill-card-banner"><img class="ct-drill-card-img" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.remove()"></div>';
+}
+
 function renderDrill() {
   if (!ctDrill) return;
   var byId = {};
@@ -2550,8 +2564,10 @@ function renderDrill() {
   document.getElementById('ctDrillTitle').textContent = ctDrill.label + " — " + rows.length + " post" + (rows.length === 1 ? "" : "s");
   document.getElementById('ctDrillCards').innerHTML = rows.map(function (row) {
     return '<div class="ct-drill-card" onclick="openWriteModal(\'' + row.id + '\')">'
+      + ctDrillThumbHtml(row)
+      + '<div class="ct-drill-card-body">'
       + '<div class="ct-drill-card-title">' + esc(row.name || "") + '</div>'
-      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div></div>';
+      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div></div></div>';
   }).join('');
 }
 
