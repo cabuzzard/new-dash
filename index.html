@@ -1648,7 +1648,7 @@ var sortAddDir = 1; // direction for the next sort level added from the panel
 // Levels default to header: true (today's behavior); the sort panel's
 // per-level checkbox can turn a level's headers off while its ordering
 // stays in force.
-function defaultSortLevels() { return [{ key: "hub", dir: 1, header: true, xc: true }, { key: "topic", dir: 1, header: true, xc: true }, { key: "niche", dir: 1, header: true, xc: true }, { key: "run", dir: 1, header: true, xc: true }]; }
+function defaultSortLevels() { return [{ key: "status", dir: 1, header: true, xc: true }, { key: "hub", dir: 1, header: true, xc: true }, { key: "type", dir: 1, header: true, xc: true }, { key: "created", dir: 1, header: true, xc: true }]; }
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
