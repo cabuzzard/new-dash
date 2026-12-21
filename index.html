@@ -674,7 +674,7 @@
 
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
-    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. This table needs your PIN: email and phone are never an open read.</p>
+    <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Each hub has a hub-wide row (accounts for the whole hub) and one row per run (accounts for that run only). Drag an account by its ⠿ handle onto a hub-wide row or a run row — it only lands in its own column — or onto Unassigned to unassign it. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, run, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). Drag a column border in the header to resize it; widths are remembered on this device. This table needs your PIN: email and phone are never an open read.</p>
     <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
     <div class="lg-add">
       <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
@@ -684,9 +684,51 @@
       <select id="lgAddRun" aria-label="Run"><option value="">— hub-wide —</option></select>
       <button id="lgAddBtn" type="button">+ Add</button>
     </div>
+    <div id="lgModal" style="display:none">
+      <div class="lg-modal-panel">
+        <h2 id="lgModalTitle">New login</h2>
+        <label>Platform
+          <select id="lgModalPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
+        </label>
+        <label>Name / handle
+          <input id="lgModalName" type="text" placeholder="Name, handle — or, for a planning login, what is intended" aria-label="Name or handle">
+        </label>
+        <label>URL (optional)
+          <input id="lgModalUrl" type="url" placeholder="URL (optional)" aria-label="URL (optional)">
+        </label>
+        <label>Hub
+          <select id="lgModalHub" aria-label="Hub"><option value="">Unassigned</option></select>
+        </label>
+        <label>Run
+          <select id="lgModalRun" aria-label="Run"><option value="">— hub-wide —</option></select>
+        </label>
+        <label class="lg-modal-plan"><input id="lgModalPlanning" type="checkbox"> Planning — not created yet</label>
+        <p class="live-note" style="margin:0">A planning login saves a placeholder for an account that does not exist yet. It shows in the table with a Planned tag on a muted chip, so it never reads as a real account.</p>
+        <div class="lg-modal-btns">
+          <button id="lgModalSave" type="button">+ Add login</button>
+          <button id="lgModalCancel" class="ghost" type="button">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div id="loginsTopScroll" style="overflow-x:auto;overflow-y:hidden;height:16px"><div id="loginsTopInner" style="height:1px"></div></div>
     <div id="loginsWrap" style="overflow-x:auto"></div>
     <style>
-      #loginsTab .lg-table { border-collapse:collapse; width:100%; min-width:1720px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
+      #loginsTab .lg-table { border-collapse:collapse; table-layout:fixed; width:100%; min-width:1720px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
+      #loginsTab .lg-table th { position:relative; }
+      #loginsTab .lg-resize { position:absolute; top:0; right:-5px; width:10px; height:100%; cursor:col-resize; z-index:3; touch-action:none; }
+      #loginsTab .lg-resize:hover, #loginsTab .lg-resize.lg-resizing { background:rgba(47,174,95,.35); }
+      #loginsTab .lg-cell.lg-empty { cursor:pointer; }
+      #loginsTab .lg-cell.lg-empty:hover { background:#1d2a1f; }
+      #loginsTab .lg-chip.lg-planned { border-style:dashed; border-color:#43524a; background:#141815; color:#8a978d; }
+      #loginsTab .lg-chip.lg-planned a { color:#8a978d; }
+      #loginsTab .lg-tag-planned { border-color:#5a6b8a; color:#9db4d5; }
+      #lgModal { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:2000; align-items:center; justify-content:center; }
+      #lgModal .lg-modal-panel { background:#1a211c; border:1px solid #2a332d; border-radius:12px; padding:20px 22px; width:min(480px,92vw); max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+      #lgModal .lg-modal-panel h2 { font-size:17px; margin:0; }
+      #lgModal .lg-modal-panel label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:#8a978d; }
+      #lgModal .lg-modal-panel select, #lgModal .lg-modal-panel input[type="text"], #lgModal .lg-modal-panel input[type="url"] { font-family:inherit; font-size:14px; padding:8px 10px; background:#12160f; color:#e8ece9; border:1px solid #2a332d; border-radius:8px; }
+      #lgModal .lg-modal-panel label.lg-modal-plan { flex-direction:row; align-items:center; gap:8px; font-size:14px; color:#e8ece9; }
+      #lgModal .lg-modal-btns { display:flex; gap:8px; margin-top:4px; }
       #loginsTab .lg-table th, #loginsTab .lg-table td { border-bottom:1px solid #2a332d; padding:8px 9px; text-align:left; vertical-align:top; }
       #loginsTab .lg-table th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#8a978d; white-space:nowrap; }
       #loginsTab .lg-hub { font-weight:600; white-space:nowrap; width:210px; }
@@ -6187,9 +6229,30 @@ function showDashTab(name) {
 // and puts the chip back, never silent. An account whose Notes say NEVER
 // USE has no handle and can never be dropped on a hub (the worker refuses
 // it too). Primary accounts sort first in a cell; Repurpose needed /
-// Verify access show as tags.
+// Verify access show as tags. Header borders drag to resize columns
+// (widths persist in localStorage); a mirrored scrollbar sits above the
+// table. Clicking an empty cell opens the new-login modal prefilled with
+// that cell's hub/run/platform; its Planning checkbox saves a planning
+// login (worker writes the "Planning — not created yet" Notes marker),
+// which renders as a muted dashed chip with a Planned tag.
 var lgHubs = [], lgRuns = [], lgLogins = [], lgDrag = null, lgSaving = false;
 var LG_PLATFORMS = ["Domain", "Facebook", "Instagram", "Email", "Phone", "YouTube"];
+// Column widths (Hub, Run, then the six platforms) for the fixed-layout
+// table. Dragging a header border resizes; widths persist in localStorage
+// on this device, the same pattern as the other tables' column order.
+var LG_COL_KEY = "newDashLoginsColWidths";
+var lgColWidths = [210, 230, 214, 214, 214, 214, 214, 214];
+try {
+  var lgSavedWidths = JSON.parse(localStorage.getItem(LG_COL_KEY) || "null");
+  if (Array.isArray(lgSavedWidths) && lgSavedWidths.length === 8
+      && lgSavedWidths.every(function (n) { return typeof n === "number" && n >= 60 && n <= 1600; })) {
+    lgColWidths = lgSavedWidths;
+  }
+} catch (e) {}
+function lgSaveColWidths() {
+  try { localStorage.setItem(LG_COL_KEY, JSON.stringify(lgColWidths)); } catch (e) {}
+}
+function lgIsPlanning(l) { return /^Planning\b/.test(l.notes || ""); }
 
 function lgStatus(msg, isErr) {
   var el = document.getElementById('loginsStatus');
@@ -6256,6 +6319,7 @@ function lgChipHtml(l) {
   if (/Repurpose needed/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Repurpose needed</span>';
   if (/verify access/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Verify access</span>';
   if (/^Candidate only/i.test(n)) tags += '<span class="lg-tag lg-tag-warn">Candidate</span>';
+  if (lgIsPlanning(l)) tags += '<span class="lg-tag lg-tag-planned">Planned</span>';
   var name = esc(l.name || l.handle || "(unnamed)");
   var href = /^https?:\/\//.test(l.url || "") ? l.url
     : (l.platform === "Email" && /^[^\s@]+@[^\s@]+$/.test(l.name || "") ? "mailto:" + l.name
@@ -6265,7 +6329,7 @@ function lgChipHtml(l) {
     : name;
   var handle = lgIsNeverUse(l) ? ""
     : '<span class="lg-drag" draggable="true" data-lgdrag="' + esc(l.id) + '" title="Drag this account to a hub, or to Unassigned">⠿</span>';
-  return '<span class="lg-chip' + (lgIsNeverUse(l) ? ' lg-never' : '') + '" data-lgchip="' + esc(l.id) + '"'
+  return '<span class="lg-chip' + (lgIsNeverUse(l) ? ' lg-never' : '') + (lgIsPlanning(l) ? ' lg-planned' : '') + '" data-lgchip="' + esc(l.id) + '"'
     + (n ? ' title="' + esc(n) + '"' : '') + '>' + handle + label + tags + '</span>';
 }
 function lgCellHtml(platform, hubId, runId) {
@@ -6274,14 +6338,20 @@ function lgCellHtml(platform, hubId, runId) {
   if (list.length) inner = list.map(lgChipHtml).join("");
   else if (runId) inner = '<span class="lg-gap">—</span>';
   else inner = '<span class="lg-gap">' + (hubId ? "No " + platform : "No unassigned " + platform) + '</span>';
-  return '<td class="lg-cell" data-lgdrop="1" data-lgplatform="' + esc(platform)
+  return '<td class="lg-cell' + (list.length ? '' : ' lg-empty') + '" data-lgdrop="1" data-lgplatform="' + esc(platform)
     + '" data-lghub="' + esc(hubId || "") + '" data-lgrun="' + esc(runId || "") + '">' + inner + '</td>';
 }
 function renderLogins() {
   var wrap = document.getElementById('loginsWrap');
   if (!wrap) return;
-  var html = '<table class="lg-table"><thead><tr><th>Hub</th><th>Run</th>'
-    + LG_PLATFORMS.map(function (pl) { return '<th>' + esc(pl) + '</th>'; }).join("") + '</tr></thead><tbody>';
+  var heads = ["Hub", "Run"].concat(LG_PLATFORMS);
+  var totalW = lgColWidths.reduce(function (a, b) { return a + b; }, 0);
+  var html = '<table class="lg-table" style="width:' + totalW + 'px"><colgroup>'
+    + lgColWidths.map(function (w) { return '<col style="width:' + w + 'px">'; }).join("")
+    + '</colgroup><thead><tr>'
+    + heads.map(function (hd, i) {
+        return '<th>' + esc(hd) + '<span class="lg-resize" data-lgresize="' + i + '" title="Drag to resize this column"></span></th>';
+      }).join("") + '</tr></thead><tbody>';
   lgHubs.forEach(function (h) {
     html += '<tr><td class="lg-hub">' + esc(h.name) + '</td><td class="lg-run lg-wide">— hub-wide —</td>'
       + LG_PLATFORMS.map(function (pl) { return lgCellHtml(pl, h.id, ""); }).join("") + '</tr>';
@@ -6300,6 +6370,153 @@ function renderLogins() {
   }
   wrap.innerHTML = html;
   lgBind(wrap);
+  lgSyncTopScroll();
+}
+// Mirrored horizontal scrollbar above the table: the top bar's inner div is
+// as wide as the table, and the two scrollers keep each other's scrollLeft
+// (a guard flag stops the scroll events from chasing each other). The bar
+// hides itself when the table fits without scrolling.
+var lgScrollBound = false, lgScrollSyncing = false;
+function lgSyncTopScroll() {
+  var wrap = document.getElementById('loginsWrap');
+  var top = document.getElementById('loginsTopScroll');
+  var inner = document.getElementById('loginsTopInner');
+  if (!wrap || !top || !inner) return;
+  if (!lgScrollBound) {
+    lgScrollBound = true;
+    wrap.addEventListener('scroll', function () {
+      if (lgScrollSyncing) return;
+      lgScrollSyncing = true;
+      top.scrollLeft = wrap.scrollLeft;
+      lgScrollSyncing = false;
+    });
+    top.addEventListener('scroll', function () {
+      if (lgScrollSyncing) return;
+      lgScrollSyncing = true;
+      wrap.scrollLeft = top.scrollLeft;
+      lgScrollSyncing = false;
+    });
+    window.addEventListener('resize', lgSyncTopScroll);
+  }
+  var table = wrap.querySelector ? wrap.querySelector('table.lg-table') : null;
+  var w = table ? table.offsetWidth : wrap.scrollWidth;
+  inner.style.width = w + 'px';
+  top.style.display = (w > wrap.clientWidth + 1) ? '' : 'none';
+  if (top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft;
+}
+// Header-border drag resizing. Live-updates the colgroup col, the table
+// width, and the top scrollbar; persists on release. Mouse events only —
+// the handles are spans in the header, well away from the chip drag handle.
+function lgBindResize(wrap) {
+  var table = wrap.querySelector ? wrap.querySelector('table.lg-table') : null;
+  if (!table) return;
+  var cols = table.querySelectorAll('col');
+  wrap.querySelectorAll('[data-lgresize]').forEach(function (h) {
+    h.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var idx = Number(h.getAttribute('data-lgresize'));
+      var startX = e.clientX, startW = lgColWidths[idx];
+      h.classList.add('lg-resizing');
+      function onMove(ev) {
+        var w = Math.max(70, Math.min(1600, startW + (ev.clientX - startX)));
+        lgColWidths[idx] = w;
+        if (cols[idx]) cols[idx].style.width = w + 'px';
+        table.style.width = lgColWidths.reduce(function (a, b) { return a + b; }, 0) + 'px';
+        lgSyncTopScroll();
+      }
+      function onUp() {
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        h.classList.remove('lg-resizing');
+        lgSaveColWidths();
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+}
+// --- new-login modal -------------------------------------------------------
+// Opened by clicking an empty table cell (prefilled with that cell's hub,
+// run, and platform) or used standalone. Saves through the same PIN-gated
+// createLogin as the inline add form; the Planning checkbox sends
+// planning:true, and the worker writes the "Planning — not created yet"
+// marker into the row's Notes, which is what makes the chip render muted
+// with a Planned tag.
+function lgModalFillRuns() {
+  var runSel = document.getElementById('lgModalRun');
+  var hubSel = document.getElementById('lgModalHub');
+  if (!runSel || !hubSel) return;
+  var hubId = hubSel.value || "";
+  var runs = hubId ? lgRunsForHub(hubId) : [];
+  runSel.innerHTML = '<option value="">— hub-wide —</option>' + runs.map(function (r) {
+    return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
+  }).join("");
+  runSel.disabled = !hubId;
+}
+function lgOpenModal(platform, hubId, runId) {
+  var modal = document.getElementById('lgModal');
+  if (!modal) return;
+  var hubSel = document.getElementById('lgModalHub');
+  hubSel.innerHTML = '<option value="">Unassigned</option>' + lgHubs.map(function (h) {
+    return '<option value="' + esc(h.id) + '">' + esc(h.name) + '</option>';
+  }).join("");
+  hubSel.value = hubId || "";
+  lgModalFillRuns();
+  var runSel = document.getElementById('lgModalRun');
+  if (runId && lgRunsForHub(hubId || "").some(function (r) { return r.id === runId; })) runSel.value = runId;
+  document.getElementById('lgModalPlatform').value = platform;
+  document.getElementById('lgModalName').value = "";
+  document.getElementById('lgModalUrl').value = "";
+  document.getElementById('lgModalPlanning').checked = false;
+  var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned";
+  document.getElementById('lgModalTitle').textContent = "New " + platform + " login — " + where;
+  modal.style.display = "flex";
+  var nameEl = document.getElementById('lgModalName');
+  if (nameEl) nameEl.focus();
+}
+function lgCloseModal() {
+  var modal = document.getElementById('lgModal');
+  if (modal) modal.style.display = "none";
+}
+async function lgModalSave() {
+  if (lgSaving) return;
+  var platform = document.getElementById('lgModalPlatform').value;
+  var nameEl = document.getElementById('lgModalName'), urlEl = document.getElementById('lgModalUrl');
+  var name = nameEl.value.trim(), url = urlEl.value.trim();
+  var hubId = document.getElementById('lgModalHub').value || "";
+  var runSel = document.getElementById('lgModalRun');
+  var runId = hubId && runSel ? (runSel.value || "") : "";
+  var planning = document.getElementById('lgModalPlanning').checked;
+  if (!name) {
+    lgStatus(planning
+      ? "Type what's planned (a name or a note about what's intended) first — nothing was created."
+      : "Type a domain, name, handle, email, or number first — nothing was created.", true);
+    nameEl.focus();
+    return;
+  }
+  var btn = document.getElementById('lgModalSave');
+  lgSaving = true; if (btn) btn.disabled = true;
+  lgStatus("Adding " + platform + " " + name + "…");
+  try {
+    var res = await workerCallWithPin("createLogin", { platform: platform, name: name, url: url, hubId: hubId, runId: runId, planning: planning });
+    if (!res.login || res.login.name !== name || res.login.platform !== platform) throw new Error("the created login did not read back");
+    if (hubId && (res.login.hub || []).indexOf(hubId) < 0) throw new Error("the created login did not read back");
+    if (runId && (res.login.runs || []).indexOf(runId) < 0) throw new Error("the created login did not read back");
+    if (planning && !lgIsPlanning(res.login)) throw new Error("the created login did not read back");
+    lgLogins.push(res.login);
+    checklistLogins = lgLogins;
+    lgSaving = false; if (btn) btn.disabled = false;
+    lgCloseModal();
+    renderLogins();
+    var where = hubId ? (lgHubName(hubId) + (runId ? " / " + lgRunName(runId) : " (hub-wide)")) : "Unassigned";
+    lgStatus("Added " + platform + " " + name + " → " + where + (planning ? " (planning — not created yet)" : "") + " (read back from Logins).");
+  } catch (e) {
+    lgSaving = false; if (btn) btn.disabled = false;
+    var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
+    lgStatus("Not added: " + msg, true);
+    window.alert("That login was NOT added.\n\n" + msg);
+  }
 }
 function lgSameSet(a, b) {
   var x = a.slice().sort(), y = b.slice().sort();
@@ -6397,7 +6614,15 @@ function lgBind(wrap) {
       lgDrag = null;
       if (id) lgDrop(id, platform, hubId, runId);
     });
+    // Clicking an EMPTY cell (no chip in it) opens the new-login modal
+    // prefilled with this cell's hub, run, and platform. A cell with a
+    // chip never opens it — chips keep their drag/click behavior.
+    cell.addEventListener('click', function () {
+      if (cell.querySelector('[data-lgchip]')) return;
+      lgOpenModal(platform, hubId, runId);
+    });
   });
+  lgBindResize(wrap);
 }
 function lgFillRunOptions() {
   var runSel = document.getElementById('lgAddRun');
@@ -10742,6 +10967,14 @@ document.getElementById('rfWritingLink').addEventListener('click', function (e) 
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
 document.getElementById('lgAddHub').addEventListener('change', function () { lgFillRunOptions(); });
+document.getElementById('lgModalSave').addEventListener('click', function () { lgModalSave(); });
+document.getElementById('lgModalCancel').addEventListener('click', function () { lgCloseModal(); });
+document.getElementById('lgModalHub').addEventListener('change', function () { lgModalFillRuns(); });
+document.getElementById('lgModal').addEventListener('click', function (e) { if (e.target === this) lgCloseModal(); });
+document.addEventListener('keydown', function (e) {
+  var modal = document.getElementById('lgModal');
+  if (e.key === 'Escape' && modal && modal.style.display !== 'none') lgCloseModal();
+});
 document.getElementById('lgAddName').addEventListener('keydown', function (e) { if (e.key === 'Enter') lgAdd(); });
 document.getElementById('hubSubBtnBuild').addEventListener('click', function () { showHubSub("build"); });
 document.getElementById('hubSubBtnKw').addEventListener('click', function () { showHubSub("kw"); });
