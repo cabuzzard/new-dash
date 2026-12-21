@@ -1650,6 +1650,7 @@ var COLUMNS = [
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
   { key: "niche", label: "Niche", kind: "relation", rel: "niches" },
   { key: "run", label: "Run", kind: "relation", rel: "runs" },
+  { key: "theme", label: "Theme", kind: "text" },
   { key: "type", label: "Type", kind: "relation", rel: "types" },
   { key: "style", label: "Style", kind: "relation", rel: "styles" },
   { key: "audience", label: "Audience", kind: "text" },
@@ -1928,7 +1929,12 @@ async function loadAll() {
 
 function buildBulkFieldOptions() {
   document.getElementById('bulkField').innerHTML =
-    '<option value="">— pick a field —</option>' + COLUMNS.map(function (col) {
+    '<option value="">— pick a field —</option>' + COLUMNS.filter(function (col) {
+      // Theme is NOT bulk-editable: it lives on the run, not the post
+      // (Evan, Dec 21 2026). It sorts, filters and heads groups like
+      // any field, but no bulk write may stamp it onto post records.
+      return col.key !== "theme";
+    }).map(function (col) {
       return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
     }).join('');
 }
@@ -1937,6 +1943,14 @@ function buildBulkFieldOptions() {
 function displayValue(row, col) {
   if (col.key === "hub") return (row.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
   if (col.key === "run") return (row.run || []).map(function (id) { return runNames[id] || id; }).join(", ");
+  // Theme lives on the RUN (a run-level design kit, Evan Dec 21 2026),
+  // never on the post: a post's Theme is its run's Theme. getContent
+  // resolves it server-side onto the row; the runRows join is the
+  // fallback for an older worker whose rows don't carry it yet.
+  if (col.key === "theme") {
+    if (row.theme) return row.theme;
+    return (row.run || []).map(function (id) { return (runRows[id] && runRows[id].theme) || ""; }).filter(Boolean).join(", ");
+  }
   if (col.key === "parentAsset") return (row.parentAsset || []).map(function (id) { return rowNames[id] || id; }).join(", ");
   if (col.key === "style") return (row.style || []).map(function (id) { return styleNames[id] || id; }).join(", ");
   if (col.key === "niche") return (row.niche || []).map(function (id) { return nicheNames[id] || id; }).join(", ");
@@ -2762,7 +2776,8 @@ var CAT_FIELD_SPECS = {
     { k: "format", prop: "Format", label: "Format", input: "text" },
     { k: "title", prop: "Title", label: "Title", input: "text" },
     { k: "product", prop: "Product", label: "Product", input: "text" },
-    { k: "specOverride", prop: "Spec Override", label: "Spec Override", input: "area" }
+    { k: "specOverride", prop: "Spec Override", label: "Spec Override", input: "area" },
+    { k: "theme", prop: "Theme", label: "Theme", input: "text" }
   ],
   niche: [
     { k: "name", prop: "Name", label: "Name", input: "text" },
@@ -3311,7 +3326,7 @@ syncCtTblSortDialog();
 // filter is active, and the button reads Done while the list is
 // open. Same component shape as createSortDialog, so sort and
 // filter feel like one interface.
-var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "topic", "niche", "style", "assetType", "created", "deadline"];
+var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
   var col = columnByKey(key);
