@@ -496,6 +496,7 @@
       .dsort-clear { color:#d6b25e; font-size:15px; }
       .dsort-group { padding:12px 14px 4px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; }
       .dsort-op { flex:0 0 auto; min-height:40px; padding:6px 12px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; text-align:center; cursor:pointer; }
+      .dsort-active { flex:0 1 auto; color:#8a978d; font-size:13.5px; text-align:right; }
       /* Content tab phone post cards: one card per post, face shows only
          the post's Title and its Type; tap the card to open the post. */
       .ct-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
@@ -3170,18 +3171,24 @@ syncCtTblSortDialog();
 // --- content table filter dialog ----------------------------------------------
 // The filter gets the same interface as the sort (Evan, Dec 19 2026):
 // a Filter button in the filter bar, a plain-words readout beside it,
-// and an in-flow vertical list — never an overlay — of the values of
-// the filterable fields, grouped under their field names as headings.
-// Tap a value to add that filter; tap it again to take it out; the
-// table re-filters live on every tap. Every filter carries an operator
-// (Evan, Dec 19 2026): a new filter starts as "is", and an active value
-// shows its operator as a pill on its row (and in the readout) — tap
-// the pill to cycle to the next operator. Text, select and relation
-// fields offer: is, is not, contains. Date fields (Created, Deadline)
-// offer: is, is not, is <, is >. A Clear filters row sits at the
-// bottom of the list while any filter is active, and the button reads
-// Done while the list is open. Same component shape as
-// createSortDialog, so sort and filter feel like one interface.
+// and an in-flow vertical list — never an overlay. The list is TWO
+// LEVELS (Evan, Dec 21 2026): level 1 is the table's columns — the
+// same column list, in the same form, as the Sort dialog — NOT a
+// wall of values; a column carrying active filters shows them on
+// its row, muted. Tapping a column opens its own level: the
+// OPERATOR is picked first (rows at the top, the chosen one lit),
+// then the value — tapping a value adds the filter with the chosen
+// operator, tapping an active value takes it back out, and a
+// "‹ Back" row returns to the column list. Every filter is a
+// "column (operator) value" triple (Evan, Dec 21 2026), and it is
+// displayed in that shape everywhere: the readout beside the button
+// and the marker on the column's level-1 row, joined with " · ".
+// Text, select and relation fields offer: is, is not, contains.
+// Date fields (Created, Deadline) offer: is, is not, is <, is >.
+// A Clear filters row sits at the bottom of level 1 while any
+// filter is active, and the button reads Done while the list is
+// open. Same component shape as createSortDialog, so sort and
+// filter feel like one interface.
 var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
@@ -3210,9 +3217,24 @@ function ctFilterValues(key) {
 function createValueFilterDialog(opts) {
   var filters = ctFilters; // the shared stack — edited in place, never reassigned
   var open = false;
+  var level = null;        // null = the column list; a key = that column's own level
+  var pendingOps = {};     // column key -> the operator chosen in its level
   var readoutEl = document.getElementById(opts.readoutId);
   var btnEl = document.getElementById(opts.btnId);
   var listEl = document.getElementById(opts.listId);
+
+  // Every filter, everywhere it is shown, in Evan's shape (Dec 21
+  // 2026): "Column (operator) value".
+  function filterText(f) {
+    return columnByKey(f.key).label + " (" + f.op + ") " + f.value;
+  }
+  // The operator a column's level opens with: the one last chosen
+  // there, else the operator of its first active filter, else "is".
+  function pendingOp(key) {
+    if (pendingOps[key]) return pendingOps[key];
+    for (var i = 0; i < filters.length; i++) if (filters[i].key === key) return filters[i].op;
+    return "is";
+  }
 
   function render() {
     if (readoutEl) {
@@ -3221,59 +3243,69 @@ function createValueFilterDialog(opts) {
         readoutEl.classList.add("none");
       } else {
         readoutEl.classList.remove("none");
-        readoutEl.textContent = filters.map(function (f) {
-          return columnByKey(f.key).label + " " + f.op + " " + f.value;
-        }).join(" · ");
+        readoutEl.textContent = filters.map(filterText).join(" · ");
       }
     }
     if (btnEl) btnEl.textContent = open ? "Done" : "Filter";
     if (!listEl) return;
     if (!open) { listEl.style.display = "none"; listEl.innerHTML = ""; return; }
     var html = "";
-    CT_FILTER_FIELDS.forEach(function (key) {
-      var col = columnByKey(key);
-      var values = ctFilterValues(key);
-      if (!values.length) return;
+    if (level === null) {
+      // Level 1: the table's columns, one per row — the same list,
+      // in the same form, as the Sort dialog shows. No wall of
+      // values. A column carrying active filters shows them on its
+      // row, muted, in the same "Column (operator) value" shape.
+      CT_FILTER_FIELDS.forEach(function (key) {
+        var col = columnByKey(key);
+        if (!ctFilterValues(key).length) return;
+        var mine = filters.filter(function (f) { return f.key === key; });
+        html += '<button type="button" class="dsort-row' + (mine.length ? " on" : "") + '" data-ctf-col="' + esc(key) + '"><span class="dsort-name">' + esc(col.label) + '</span>'
+          + (mine.length ? '<span class="dsort-active">' + esc(mine.map(filterText).join(" · ")) + '</span>' : "")
+          + '<span class="dsort-plus">›</span></button>';
+      });
+      if (filters.length) html += '<button type="button" class="dsort-row dsort-clear" data-ctf-clear="1"><span class="dsort-name">Clear filters</span></button>';
+    } else {
+      // Level 2: one column only. The operator is picked FIRST —
+      // its rows sit at the top, the chosen one lit — then the
+      // value: tapping a value adds the filter with the chosen
+      // operator; tapping an active value takes it back out.
+      var key = level, col = columnByKey(key), op = pendingOp(key);
+      html += '<button type="button" class="dsort-row" data-ctf-back="1"><span class="dsort-name">‹ Back</span></button>';
       html += '<div class="dsort-group">' + esc(col.label) + '</div>';
-      html += values.map(function (v) {
+      html += ctFilterOps(key).map(function (o) {
+        return '<button type="button" class="dsort-row' + (o === op ? " on" : "") + '" data-ctf-setop="' + esc(o) + '"><span class="dsort-name">' + esc(o) + '</span>' + (o === op ? '<span class="dsort-num">✓</span>' : "") + '</button>';
+      }).join("");
+      html += '<div class="dsort-group">Values</div>';
+      html += ctFilterValues(key).map(function (v) {
         var at = -1;
         filters.forEach(function (f, i) { if (f.key === key && f.value === v) at = i; });
         if (at === -1) {
-          return '<button type="button" class="dsort-row" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-plus">\uff0b</span></button>';
+          return '<button type="button" class="dsort-row" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-plus">＋</span></button>';
         }
-        var f = filters[at];
-        return '<button type="button" class="dsort-row on" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-op" data-ctf-op="' + esc(key) + '" data-ctf-opval="' + esc(v) + '" title="Tap to change the operator">' + esc(f.op) + '</span></button>';
+        return '<button type="button" class="dsort-row on" data-ctf-key="' + esc(key) + '" data-ctf-value="' + esc(v) + '"><span class="dsort-name">' + esc(v) + '</span><span class="dsort-active">(' + esc(filters[at].op) + ')</span></button>';
       }).join("");
-    });
-    if (filters.length) html += '<button type="button" class="dsort-row dsort-clear" data-ctf-clear="1"><span class="dsort-name">Clear filters</span></button>';
+    }
     listEl.innerHTML = html;
     listEl.style.display = "";
   }
   function changed() { render(); if (opts.onChange) opts.onChange(); }
-  if (btnEl) btnEl.addEventListener("click", function () { open = !open; render(); });
+  if (btnEl) btnEl.addEventListener("click", function () { open = !open; level = null; render(); });
   if (listEl) listEl.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
-    var opEl = t.closest("[data-ctf-op]");
-    if (opEl) {
-      var ok = opEl.getAttribute("data-ctf-op"), ov = opEl.getAttribute("data-ctf-opval");
-      filters.forEach(function (f) {
-        if (f.key === ok && f.value === ov) {
-          var ops = ctFilterOps(ok);
-          f.op = ops[(ops.indexOf(f.op) + 1) % ops.length];
-        }
-      });
-      changed();
-      return;
-    }
-    if (t.closest("[data-ctf-clear]")) { filters.length = 0; changed(); return; }
+    if (t.closest("[data-ctf-back]")) { level = null; render(); return; }
+    var opEl = t.closest("[data-ctf-setop]");
+    if (opEl) { pendingOps[level] = opEl.getAttribute("data-ctf-setop"); render(); return; }
+    if (t.closest("[data-ctf-clear]")) { filters.length = 0; level = null; changed(); return; }
+    var colEl = t.closest("[data-ctf-col]");
+    if (colEl) { level = colEl.getAttribute("data-ctf-col"); render(); return; }
     var rowEl = t.closest("[data-ctf-key]");
     if (!rowEl) return;
     var key = rowEl.getAttribute("data-ctf-key");
     var value = rowEl.getAttribute("data-ctf-value");
     var at = -1;
     filters.forEach(function (f, i) { if (f.key === key && f.value === value) at = i; });
-    if (at === -1) filters.push({ key: key, value: value, op: "is" });
+    if (at === -1) filters.push({ key: key, value: value, op: pendingOp(key) });
     else filters.splice(at, 1);
     changed();
   });
