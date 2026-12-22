@@ -697,18 +697,7 @@
   <div id="loginsTab" style="display:none">
     <h1>logins</h1>
     <p class="lede">Which domain, Facebook page, Instagram account, email, phone, and YouTube channel belong to which hub and run. Rows are grouped by run theme: each hub has a hub-wide row (accounts for the whole hub), then one block per Theme its runs carry — the theme's accounts shown once on the theme row, with the theme's runs listed under it. The themes are read live from the runs, so editing a run's Theme regroups this table on the next Refresh. Click a run's name to jump to All Output filtered to just that run's posts. Drag an account by its ⠿ handle onto a hub-wide row (the whole hub), a theme row (all of that theme's runs in the hub), or Unassigned to unassign it — it only lands in its own column. Every drop saves to the Logins database and is read back; a failed save says so and puts the account back. Primary accounts come first in a cell. Click an account name to open it. Click an empty cell to add a login for that exact hub, theme, and platform — tick “Planning — not created yet” in the box to save a placeholder for an account that does not exist yet (it shows with a Planned tag). If a login needs a platform that is not a column yet, creating it with that platform adds the platform as a new column. Each run row ends with a Notes field — click it to write or edit a note for that run; the note lives on the run's own record and saves through your PIN. Drag a column border in the header to resize it; widths are remembered on this device. This table needs your PIN: email and phone are never an open read.</p>
-    <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <button id="lgRouteBtn" class="ghost" type="button">Apply theme routing (3 changes)</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
-    <div id="lgRoutePanel" class="lg-route-panel" style="display:none">
-      <h2>Apply theme routing</h2>
-      <p class="live-note" style="margin:0">The Dec 21, 2026 theme routing (the login-routing-by-theme sheet) calls for the account moves below, and the Logins database does not match them yet. Nothing is saved until you press “Apply these changes” — each move then saves through your PIN and is read back before the next one starts.</p>
-      <ul id="lgRouteList"></ul>
-      <p class="live-note">Kept split, on purpose — your ruling: Garden Offerings keeps two Instagram accounts, @sunfloweracresconcord (cardoon) and @sunfloweracresbeds (raised beds); Business Apps keeps two, @leadstofreedom and @aiforrealtors. Neither theme is collapsed to one account, and this apply does not touch them.</p>
-      <div class="lg-modal-btns">
-        <button id="lgRouteApply" type="button">Apply these changes</button>
-        <button id="lgRouteCancel" class="ghost" type="button">Not now</button>
-      </div>
-      <p id="lgRouteNote" class="live-note" style="margin:6px 0 0"></p>
-    </div>
+    <p><button id="loginsRefresh" class="ghost" type="button">↺ Refresh</button> <span id="loginsStatus" class="live-note" style="margin:0"></span></p>
     <div class="lg-add">
       <select id="lgAddPlatform" aria-label="Platform"><option>Domain</option><option>Facebook</option><option>Instagram</option><option>Email</option><option>Phone</option><option>YouTube</option></select>
       <input id="lgAddName" type="text" placeholder="Domain / name / handle / email / number" aria-label="Name or handle">
@@ -746,10 +735,6 @@
     <div id="loginsTopScroll" style="overflow-x:auto;overflow-y:hidden;height:16px"><div id="loginsTopInner" style="height:1px"></div></div>
     <div id="loginsWrap" style="overflow-x:auto"></div>
     <style>
-      #loginsTab .lg-route-panel { border:1px solid #2a332d; border-radius:12px; padding:14px 16px; background:#171e18; margin:0 0 12px; max-width:880px; }
-      #loginsTab .lg-route-panel h2 { font-size:16px; margin:0 0 6px; }
-      #loginsTab .lg-route-panel ul { margin:8px 0; padding-left:20px; }
-      #loginsTab .lg-route-panel li { margin:5px 0; }
       #loginsTab .lg-table { border-collapse:collapse; table-layout:fixed; width:100%; min-width:1720px; font-size:13.5px; user-select:none; -webkit-user-select:none; }
       #loginsTab .lg-table th { position:relative; }
       #loginsTab .lg-resize { position:absolute; top:0; right:-5px; width:10px; height:100%; cursor:col-resize; z-index:3; touch-action:none; }
@@ -6685,7 +6670,6 @@ function renderLogins() {
   wrap.innerHTML = html;
   lgBind(wrap);
   lgSyncTopScroll();
-  lgRouteSync();
 }
 // Mirrored horizontal scrollbar above the table: the top bar's inner div is
 // as wide as the table, and the two scrollers keep each other's scrollLeft
@@ -7132,105 +7116,6 @@ async function lgAdd() {
     lgStatus("Not added: " + msg, true);
     window.alert("That account was NOT added.\n\n" + msg);
   }
-}
-
-// --- apply theme routing ------------------------------------------------------
-// The theme routing of Dec 21, 2026 (login-routing-by-theme sheet, with
-// Evan's keep-the-split ruling) staged as data: the account moves the
-// sheet calls for that the Logins database did not match when this was
-// built. The button opens a confirm panel listing the moves in plain
-// words; Apply runs them one at a time through the same PIN-gated
-// updateLoginHub every drag uses, verifying each read-back before the
-// next starts, and stops at the first failure saying exactly which moves
-// landed. Moves already matching the database are skipped, so re-running
-// after a partial apply only does what is left. This block is removable
-// once the routing is applied and confirmed.
-var LG_ROUTE_DELTAS = [
-  { loginId: "43d1f7d3-a4bb-8145-aa53-fd6b1217af7c", name: "@outsidesessions", platform: "Instagram", hubIds: ["42c1f7d3-a4bb-81eb-998d-f0a262b49be6"], runIds: ["4321f7d3-a4bb-8122-86e6-c81f3fe79631", "4321f7d3-a4bb-8183-b498-dce064544947", "4321f7d3-a4bb-81f3-8aef-c18912bd5843", "4321f7d3-a4bb-8105-8582-ceab3c68e3ba"],
-    text: "@outsidesessions (Instagram — Surf Vacations): it sits on the surf camps run only today. It gains the other 3 Surf runs, so it covers all 4 Surf runs — the whole Surf theme." },
-  { loginId: "4301f7d3-a4bb-81d5-954e-fc832cde2960", name: "@mountainwize", platform: "Instagram", hubIds: ["42c1f7d3-a4bb-8136-a324-e2de65b6a22d"], runIds: [],
-    text: "@mountainwize (Instagram — Mountainwize): it sits on the 2 Internal Energy runs today. Its run assignments are cleared, so it becomes hub-wide — one account serving both Mountainwize themes, Internal Energy and Coaching Psychology, the way the hub's Facebook Page already does." },
-  { loginId: "4321f7d3-a4bb-8127-9ff5-f7fa69be3d0b", name: "Mountainwize Coaching", platform: "YouTube", hubIds: ["42c1f7d3-a4bb-8136-a324-e2de65b6a22d"], runIds: [],
-    text: "Mountainwize Coaching (YouTube — Mountainwize): it sits on the 2 Internal Energy runs today. Its run assignments are cleared, so it becomes hub-wide — one account serving both Mountainwize themes, Internal Energy and Coaching Psychology, the way the hub's Facebook Page already does." }
-];
-var lgRouteBusy = false;
-function lgRoutePending() {
-  return LG_ROUTE_DELTAS.filter(function (d) {
-    var l = lgLogins.filter(function (x) { return x.id === d.loginId; })[0];
-    if (!l) return true; // not loaded yet — still counts as staged
-    return !(lgSameSet(l.hub || [], d.hubIds) && lgSameSet(l.runs || [], d.runIds));
-  });
-}
-function lgRouteSync() {
-  var btn = document.getElementById('lgRouteBtn');
-  if (!btn) return;
-  var n = lgRoutePending().length;
-  btn.textContent = n ? ("Apply theme routing (" + n + (n === 1 ? " change" : " changes") + ")") : "Theme routing applied";
-  var list = document.getElementById('lgRouteList');
-  if (list) {
-    list.innerHTML = LG_ROUTE_DELTAS.map(function (d) {
-      var l = lgLogins.filter(function (x) { return x.id === d.loginId; })[0];
-      var done = l && lgSameSet(l.hub || [], d.hubIds) && lgSameSet(l.runs || [], d.runIds);
-      return '<li>' + esc(d.text) + (done ? ' <span class="lg-tag">Already applied</span>' : '') + '</li>';
-    }).join("");
-  }
-  var applyBtn = document.getElementById('lgRouteApply');
-  if (applyBtn) applyBtn.textContent = n ? ("Apply these " + n + (n === 1 ? " change" : " changes")) : "Nothing to apply";
-}
-function lgRouteToggle(force) {
-  var panel = document.getElementById('lgRoutePanel');
-  if (!panel) return;
-  var show = typeof force === "boolean" ? force : panel.style.display === "none";
-  if (show) lgRouteSync();
-  panel.style.display = show ? "" : "none";
-}
-async function lgRouteApply() {
-  if (lgRouteBusy || lgSaving) return;
-  var note = document.getElementById('lgRouteNote');
-  var pending = lgRoutePending();
-  if (!pending.length) {
-    if (note) note.textContent = "Nothing to apply — the Logins database already matches the theme routing.";
-    lgRouteSync();
-    return;
-  }
-  lgRouteBusy = true;
-  var btn = document.getElementById('lgRouteApply');
-  if (btn) btn.disabled = true;
-  var done = [];
-  for (var i = 0; i < pending.length; i++) {
-    var d = pending[i];
-    var l = lgLogins.filter(function (x) { return x.id === d.loginId; })[0];
-    if (!l) {
-      lgRouteBusy = false; if (btn) btn.disabled = false;
-      if (note) note.textContent = "Stopped: " + d.name + " is not in the loaded logins — Refresh the table and try again." + (done.length ? " Already applied: " + done.join(", ") + "." : "");
-      lgStatus("Theme routing stopped — " + d.name + " was not loaded.", true);
-      return;
-    }
-    lgStatus("Applying theme routing " + (i + 1) + " of " + pending.length + ": " + d.name + "…");
-    try {
-      var res = await workerCallWithPin("updateLoginHub", { loginId: d.loginId, hubIds: d.hubIds, runIds: d.runIds });
-      if (!lgSameSet(res.hubIds || [], d.hubIds) || !lgSameSet(res.runIds || [], d.runIds)) {
-        throw new Error("the saved hub/run did not read back");
-      }
-      l.hub = (res.hubIds || []).slice();
-      l.runs = (res.runIds || []).slice();
-      done.push(d.name);
-    } catch (e) {
-      lgRouteBusy = false; if (btn) btn.disabled = false;
-      var msg = (e && e.status === 403) ? "Wrong PIN — reload the page and enter your PIN at the gate." : ((e && e.message) || "worker error");
-      renderLogins();
-      lgRouteSync();
-      if (note) note.textContent = "Stopped at " + d.name + ": " + msg + (done.length ? " Already applied and read back: " + done.join(", ") + ". The rest were not attempted." : " Nothing was applied.");
-      lgStatus("Theme routing NOT fully applied — stopped at " + d.name + ".", true);
-      window.alert("Theme routing stopped at " + d.name + ".\n\n" + msg + (done.length ? "\n\nAlready applied and read back: " + done.join(", ") + "." : "\n\nNothing was applied."));
-      return;
-    }
-  }
-  lgRouteBusy = false; if (btn) btn.disabled = false;
-  renderLogins();
-  lgRouteSync();
-  if (note) note.textContent = "Applied and read back: " + done.join(", ") + ". The Logins database now matches the theme routing.";
-  lgStatus("Theme routing applied — " + done.length + (done.length === 1 ? " change" : " changes") + " read back from Logins.");
 }
 
 // --- end logins tab -----------------------------------------------------------
@@ -11507,9 +11392,6 @@ document.getElementById('tabBtnResearch').addEventListener('click', function () 
 document.getElementById('tabBtnWriting').addEventListener('click', function () { showDashTab("writing"); });
 document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
-document.getElementById('lgRouteBtn').addEventListener('click', function () { lgRouteToggle(); });
-document.getElementById('lgRouteApply').addEventListener('click', function () { lgRouteApply(); });
-document.getElementById('lgRouteCancel').addEventListener('click', function () { lgRouteToggle(false); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
 document.getElementById('lgAddHub').addEventListener('change', function () { lgFillRunOptions(); });
 document.getElementById('lgModalSave').addEventListener('click', function () { lgModalSave(); });
