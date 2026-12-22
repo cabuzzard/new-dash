@@ -522,6 +522,11 @@
       #ctTblSortList .dsort-clear, #ctFilterList .dsort-clear { font-size:14px; }
       #ctTblSortList .dsort-group, #ctFilterList .dsort-group { padding:5px 12px 1px; }
       #ctTblSortList .dsort-active, #ctFilterList .dsort-active { font-size:12.5px; }
+      /* All Output Sort dialog presets (Evan, Dec 21 2026): two pill
+         buttons at the top of the open list set the whole stack in one
+         tap; same pill metrics as the compressed rows. */
+      #ctTblSortList .dsort-presets { display:flex; flex-wrap:wrap; gap:6px; padding:2px 12px 6px; }
+      #ctTblSortList .dsort-preset { min-height:26px; padding:1px 10px; border:1px solid #2fae5f; border-radius:999px; background:transparent; color:#7fb98a; font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent; }
       /* Content tab phone post cards: one card per post, face shows only
          the post's Title and its Type; tap the card to open the post. */
       .ct-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
@@ -3278,12 +3283,22 @@ function render() {
 // renders no headings at all. The stack is the one source of truth:
 // header clicks write the same header-carrying levels, and render()
 // mirrors whatever sortLevels holds back into the dialog, so readout,
-// headers and headings never disagree. View state only — nothing
-// here writes.
+// headers and headings never disagree. Two preset pills at the top of
+// the dialog (Evan, Dec 21 2026) replace the stack in one tap — the
+// default hierarchy, or Hub → Topic → Niche → Run — all ascending,
+// Heading on; the stack stays editable afterwards. View state only —
+// nothing here writes.
 var ctTblSortUI = createSortDialog({
   readoutId: "ctTblSortReadout", btnId: "sortBtn", listId: "ctTblSortList",
   naturalLabel: "No sort — rows in database order",
   headingToggle: true,
+  // Two one-tap presets at the top of the dialog (Evan, Dec 21 2026):
+  // the default hierarchy, and the placement hierarchy. Each replaces
+  // the stack, all ascending, Heading on — then edits proceed as usual.
+  presets: [
+    { label: "Status \u00b7 Hub \u00b7 Type \u00b7 Created", keys: ["status", "hub", "type", "created"] },
+    { label: "Hub \u00b7 Topic \u00b7 Niche \u00b7 Run", keys: ["hub", "topic", "niche", "run"] }
+  ],
   fields: function () {
     return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
   },
@@ -5259,6 +5274,13 @@ async function saveWrite() {
 // flips whether that level makes group headings on its surface. The
 // level keeps sorting either way. Surfaces that do not opt in never see
 // the pill and their criteria never carry the flag.
+// A surface may also opt into preset buttons (opts.presets — again only
+// the All Output table): [{label, keys}] rendered as pills at the top
+// of the open list; tapping one REPLACES the stack with the preset's
+// keys, all ascending, Heading on where the surface opted into that
+// toggle. The stack stays freely editable afterwards — a preset is a
+// starting point, not a mode. Surfaces that do not opt in never see
+// the pills.
 function deckSortValueCmp(va, vb) {
   if (/^\d{4}-\d{2}-\d{2}/.test(va) && /^\d{4}-\d{2}-\d{2}/.test(vb)) {
     var da = new Date(va), db = new Date(vb);
@@ -5303,7 +5325,14 @@ function createSortDialog(opts) {
     if (btnEl) btnEl.textContent = open ? "Done" : "Sort";
     if (!listEl) return;
     if (!open) { listEl.style.display = "none"; listEl.innerHTML = ""; return; }
-    var html = fields.map(function (f) {
+    var html = "";
+    if (opts.presets && opts.presets.length) {
+      html += '<div class="dsort-group">Presets</div><div class="dsort-presets">'
+        + opts.presets.map(function (p, i) {
+          return '<button type="button" class="dsort-preset" data-dsort-preset="' + i + '">' + esc(p.label) + '</button>';
+        }).join("") + '</div>';
+    }
+    html += fields.map(function (f) {
       var at = -1;
       criteria.forEach(function (c, i) { if (c.key === f.key) at = i; });
       if (at === -1) {
@@ -5326,6 +5355,23 @@ function createSortDialog(opts) {
   if (listEl) listEl.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var presetEl = t.closest("[data-dsort-preset]");
+    if (presetEl && opts.presets) {
+      var p = opts.presets[Number(presetEl.getAttribute("data-dsort-preset"))];
+      if (p) {
+        var valid = {};
+        liveFields().forEach(function (f) { valid[f.key] = true; });
+        criteria.length = 0;
+        p.keys.forEach(function (k) {
+          if (!valid[k]) return;
+          var nc = { key: k, dir: 1 };
+          if (opts.headingToggle) nc.header = true; // preset levels make headings, like any new level
+          criteria.push(nc);
+        });
+        changed();
+      }
+      return;
+    }
     var hdrEl = t.closest("[data-dsort-hdr]");
     if (hdrEl) {
       var hk = hdrEl.getAttribute("data-dsort-hdr");
