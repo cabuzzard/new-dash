@@ -1654,6 +1654,7 @@ var PIN_KEY = "newDashPin";
 var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
+  { key: "readiness", label: "Readiness", kind: "select", opts: "readinessOptions" },
   { key: "toDo", label: "To Do", kind: "longtext" },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
@@ -1684,7 +1685,7 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Asset",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status", toDo: "To Do",
+  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
@@ -1722,7 +1723,7 @@ var MODAL_FIELDS = [
 ];
 
 var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
-var assetTypeOptions = [], statusOptions = [];
+var assetTypeOptions = [], statusOptions = [], readinessOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
 // The default sort: Hub, then Topic, then Niche, then Run — the full
@@ -1898,6 +1899,7 @@ async function loadAll() {
     allRows = data.content || [];
     assetTypeOptions = data.assetTypeOptions || [];
     statusOptions = data.statusOptions || [];
+    readinessOptions = data.readinessOptions || [];
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
     runRows = {}; (runs.runs || []).forEach(function (r) { runRows[r.id] = r; });
@@ -1942,7 +1944,10 @@ function buildBulkFieldOptions() {
       // Theme is NOT bulk-editable: it lives on the run, not the post
       // (Evan, Dec 21 2026). It sorts, filters and heads groups like
       // any field, but no bulk write may stamp it onto post records.
-      return col.key !== "theme";
+      // Readiness is NOT bulk-editable either: it is computed from the
+      // seven completeness fields (Evan, Dec 21 2026), so stamping a
+      // grade directly would desync it from the fields it grades.
+      return col.key !== "theme" && col.key !== "readiness";
     }).map(function (col) {
       return '<option value="' + col.key + '">' + esc(col.label) + '</option>';
     }).join('');
@@ -3284,7 +3289,7 @@ syncCtTblSortDialog();
 // filter is active, and the button reads Done while the list is
 // open. Same component shape as createSortDialog, so sort and
 // filter feel like one interface.
-var CT_FILTER_FIELDS = ["hub", "status", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
+var CT_FILTER_FIELDS = ["hub", "status", "readiness", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
   var col = columnByKey(key);
