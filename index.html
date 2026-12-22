@@ -404,18 +404,7 @@
   .grp-go { opacity: .55; margin-left: 6px; }
   .ct-drill-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
   .ct-drill-title { font-size: 15px; color: #e8ece9; }
-  .ct-drill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-  .ct-drill-card { position: relative; border: 1px solid #2a332d; border-radius: 10px; padding: 0; overflow: hidden; background: #141a15; cursor: pointer; }
-  .ct-drill-card:hover { background: #1a211c; }
-  .ct-drill-card-sel { border-color: #4caf7d; box-shadow: 0 0 0 1px #4caf7d inset; }
-  .ct-drill-check { position: absolute; top: 0; left: 0; z-index: 2; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 11, 0.72); border-radius: 0 0 12px 0; cursor: pointer; }
-  .ct-drill-check input { width: 20px; height: 20px; margin: 0; accent-color: #4caf7d; cursor: pointer; }
-  .ct-drill-card-banner { aspect-ratio: 16 / 9; background: #1a211c; border-bottom: 1px solid #2a332d; }
-  .ct-drill-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .ct-drill-card-body { padding: 12px; }
-  .ct-drill-card-title { font-size: 15px; color: #e8ece9; }
-  .ct-drill-card-type { font-size: 13px; color: #8a978d; margin-top: 4px; }
-  .ct-drill-copy { display: inline-block; margin-top: 8px; padding: 6px 8px 4px 0; background: none; border: none; color: #8a978d; font-size: 12.5px; cursor: pointer; text-align: left; }
+  .ct-drill-copy { display: inline-block; padding: 6px 8px 4px 0; background: none; border: none; color: #8a978d; font-size: 12.5px; cursor: pointer; text-align: left; white-space: nowrap; }
   .ct-drill-copy:hover { color: #cfe3d4; text-decoration: underline; }
   .write-addnew { display: flex; gap: 8px; margin-top: 6px; }
   .write-addnew input { flex: 1; }
@@ -650,7 +639,7 @@
       <button id="ctDrillBack" class="ghost" type="button">‹ Back to table</button>
       <span id="ctDrillTitle" class="ct-drill-title"></span>
     </div>
-    <div id="ctDrillCards" class="ct-drill-cards"></div>
+    <div class="table-wrap"><table class="out"><tbody id="ctDrillBody"></tbody></table></div>
   </div>
   </div><!-- /contentTab -->
 
@@ -1749,7 +1738,7 @@ var expandedGroups = {}; // group path (JSON of the level values) -> true; group
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
 var groupRowIds = []; // render-time index -> the group's row ids (for the header select box); rebuilt with groupPaths
 var groupDrill = []; // render-time index -> {label} for FINAL-level headings only (their children are post rows, not sub-headings); rebuilt with groupPaths
-var ctDrill = null; // {ids: [...], label: "..."} while the drill-in card view is open, else null
+var ctDrill = null; // {ids: [...], label: "..."} while the drill-in row view is open, else null
 var ctDrillScroll = 0; // window scroll position when the drill-in opened, restored on Back
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
 var filtered = [];
@@ -2469,9 +2458,9 @@ function groupRowHtml(group) {
   groupPaths.push(JSON.stringify(group.path));
   groupRowIds.push(group.rows.map(function (r) { return r.id; }));
   // A FINAL-level heading (no sub-headings — its children are post
-  // rows) drills in instead of toggling: clicking it opens the card
-  // view of its posts (see openDrill). Headings with sub-headings
-  // keep the expand/collapse toggle.
+  // rows) drills in instead of toggling: clicking it opens the
+  // drill-in row view of its posts (see openDrill). Headings with
+  // sub-headings keep the expand/collapse toggle.
   var isFinal = !group.children;
   if (isFinal) groupDrill[idx] = { label: group.col.label + ": " + (group.value === "" ? "— (empty)" : group.value) };
   var expanded = !!expandedGroups[JSON.stringify(group.path)];
@@ -2502,7 +2491,7 @@ function groupRowHtml(group) {
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
     + (groupToDoCount(group) ? '<span class="grp-td-count">' + groupToDoCount(group) + '</span>' : '');
   if (isFinal) {
-    return '<tr class="grp grp-final"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="openDrill(' + idx + ')" title="See these posts as cards">' + text + '<span class="grp-go">›</span></td></tr>';
+    return '<tr class="grp grp-final"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="openDrill(' + idx + ')" title="See these posts as rows">' + text + '<span class="grp-go">›</span></td></tr>';
   }
   return '<tr class="grp"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="toggleGroup(' + idx + ')">' + text + '</td></tr>';
 }
@@ -2580,18 +2569,23 @@ function collapseAll() {
   render();
 }
 
-// --- drill-in card view ---------------------------------------------------------
+// --- drill-in row view ----------------------------------------------------------
 // Clicking a FINAL-level heading (its children are post rows, not
-// sub-headings) swaps the table for a card view of just that heading's
-// posts (Evan, Dec 19 2026): one card per post, Title + Type on the
-// face, tap a card to open the post in the writer, Back at the top
-// returns to the table. State preservation is the point: nothing here
-// touches the table's state — expandedGroups, sortLevels and
-// ctFilters live outside the DOM and are left exactly as they were;
-// the table is only hidden, never re-initialised or re-rendered by
-// the drill-in. (If a post is edited from a card, the save's own
-// render() refreshes the hidden table with the edited data under the
-// same state, and refreshes the cards too — see the end of render().)
+// sub-headings) swaps the table for a view of just that heading's
+// posts (Evan, Dec 19 2026). It first rendered as cards; Evan ruled
+// Dec 21 2026 that he prefers the table's rows-with-thumbnail and
+// could not predict which view he would get, so the drill-in now
+// renders the SAME rows as the main table (rowHtml: checkbox +
+// thumbnail · Title · Created · Type · Where published) — All Output
+// is rows everywhere. Tap a row to open the post in the writer, Back
+// at the top returns to the table. State preservation is the point:
+// nothing here touches the table's state — expandedGroups,
+// sortLevels and ctFilters live outside the DOM and are left exactly
+// as they were; the table is only hidden, never re-initialised or
+// re-rendered by the drill-in. (If a post is edited from a drill-in
+// row, the save's own render() refreshes the hidden table with the
+// edited data under the same state, and refreshes the drill-in rows
+// too — see the end of render().)
 function openDrill(idx) {
   var info = groupDrill[idx];
   if (!info) return;
@@ -2604,77 +2598,8 @@ function openDrill(idx) {
   window.scrollTo(0, 0);
 }
 
-// Where a post was posted / its platform, from the record's own
-// evidence only (Evan, Dec 19 2026): (1) a Platform value the record
-// itself carries; (2) for a Published record, a plain label from the
-// host of a live URL the record carries (facebook.com → Facebook, the
-// hub's own blog domain → Blog). If the record carries neither, this
-// returns "" and the card line simply omits the part — a platform is
-// never invented. (Today's content data carries no Platform property
-// and no live-URL field — the Call to Action link is a CTA, not where
-// the post lives — so the part stays empty until the data has it.)
-function ctCardWhere(row) {
-  var p = row.platform || "";
-  if (p) return String(p);
-  if (row.status === "Published") {
-    var u = row.liveUrl || row.postUrl || "";
-    if (u) {
-      var host = "";
-      try { host = new URL(u).hostname.replace(/^www\./, ""); } catch (e) {}
-      if (host === "facebook.com" || host === "m.facebook.com") return "Facebook";
-      if (host === "instagram.com") return "Instagram";
-      if (host === "youtube.com" || host === "youtu.be") return "YouTube";
-      if (host === "x.com" || host === "twitter.com") return "X";
-      if (host === "linkedin.com") return "LinkedIn";
-      if (host === "threads.net") return "Threads";
-      if (host === "tiktok.com") return "TikTok";
-      if (host === "etsy.com") return "Etsy";
-      if (host) return "Blog";
-    }
-  }
-  return "";
-}
-
-// The muted line under a drill card's title: Type · Created <date> ·
-// where posted/platform — each part shown only when the record has it,
-// so a card with no Type still shows its Created date (Evan, Dec 19
-// 2026: "put date created and where posted or platform under the title
-// next to type").
-function ctCardMeta(row, typeCol) {
-  var parts = [];
-  var t = displayValue(row, typeCol);
-  if (t) parts.push(t);
-  if (row.created) parts.push("Created " + row.created);
-  var w = ctCardWhere(row);
-  if (w) parts.push(w);
-  return parts.join(" · ");
-}
-
-// The banner strip at the top of a drill card: the record's
-// Background / Post Image, cropped to 16:9. The banner div itself is
-// the quiet placeholder — a record with no image shows the empty
-// strip, and a dead image URL removes itself (onerror) leaving the
-// same empty strip, exactly like the table-row thumbnails.
-function ctDrillThumbHtml(row) {
-  var img = (row.backgroundImage || "").trim();
-  if (!img) return '<div class="ct-drill-card-banner"></div>';
-  return '<div class="ct-drill-card-banner"><img class="ct-drill-card-img" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.remove()"></div>';
-}
-
-// The multi-select checkbox on a drill card (Evan, Dec 21 2026: "ye
-// but those cards are the rows now"). It sits in a 44px corner zone
-// over the banner's top-left and wires into the SAME selection the
-// table rows use — the global `selected` set via toggleRow — so a
-// post checked here shows checked back in the table and vice versa,
-// and the bulk bar counts it either way. The zone stops the click
-// from bubbling to the card, so checking a card never opens the post;
-// the rest of the card still does.
-function ctDrillCheckHtml(row) {
-  return '<label class="ct-drill-check" title="Select this post" onclick="event.stopPropagation()">'
-    + '<input type="checkbox" onchange="toggleRow(\'' + row.id + '\', this.checked)"' + (selected[row.id] ? ' checked' : '') + '></label>';
-}
-
-// Copy link on a drill card (Evan, Dec 21 2026): copies the post's
+// Copy link on a drill-in row (Evan, Dec 21 2026; born on the drill
+// cards and kept when the drill-in became rows): copies the post's
 // Notion URL so he can paste it into a chat. The click stops at the
 // button — it never opens the post — and the label flips to "Copied"
 // for a moment as the confirmation.
@@ -2685,29 +2610,31 @@ async function ctCopyCardLink(btn, id) {
   setTimeout(function () { btn.textContent = "Copy link"; }, 1600);
 }
 
+// One drill-in post row: the table's own rowHtml — the same
+// checkbox, the same slots (thumbnail · Title · Created · Type ·
+// Where published), the same ctRowTap → writer — with the Copy link
+// kept as a trailing cell so that Dec 21 feature survives the switch
+// from cards to rows. (ctRowTap ignores taps on buttons, so the Copy
+// link never falls through to opening the post.)
+function ctDrillRowHtml(row) {
+  return rowHtml(row).replace('</tr>',
+    '<td><button type="button" class="ct-drill-copy" onclick="event.stopPropagation();ctCopyCardLink(this,\'' + row.id + '\')">Copy link</button></td></tr>');
+}
+
 function renderDrill() {
   if (!ctDrill) return;
   var byId = {};
   allRows.forEach(function (r) { byId[r.id] = r; });
   var rows = ctDrill.ids.map(function (id) { return byId[id]; }).filter(function (r) { return !!r; });
-  var typeCol = columnByKey('type');
   document.getElementById('ctDrillTitle').textContent = ctDrill.label + " — " + rows.length + " post" + (rows.length === 1 ? "" : "s");
-  document.getElementById('ctDrillCards').innerHTML = rows.map(function (row) {
-    return '<div class="ct-drill-card' + (selected[row.id] ? ' ct-drill-card-sel' : '') + '" onclick="openWriteModal(\'' + row.id + '\')">'
-      + ctDrillCheckHtml(row)
-      + ctDrillThumbHtml(row)
-      + '<div class="ct-drill-card-body">'
-      + '<div class="ct-drill-card-title">' + esc(row.name || "") + '</div>'
-      + '<div class="ct-drill-card-type">' + esc(ctCardMeta(row, typeCol)) + '</div>'
-      + '<button type="button" class="ct-drill-copy" onclick="event.stopPropagation();ctCopyCardLink(this,\'' + row.id + '\')">Copy link</button></div></div>';
-  }).join('');
+  document.getElementById('ctDrillBody').innerHTML = rows.map(ctDrillRowHtml).join('');
 }
 
 function closeDrill() {
   if (!ctDrill) return;
   ctDrill = null;
   document.getElementById('ctDrillView').style.display = "none";
-  document.getElementById('ctDrillCards').innerHTML = "";
+  document.getElementById('ctDrillBody').innerHTML = "";
   document.getElementById('tableWrap').style.display = "";
   document.getElementById('topScroll').style.display = "";
   syncTopScrollWidth();
@@ -3255,9 +3182,10 @@ function render() {
   syncTopScrollWidth();
   syncCtTblSortDialog();
   if (typeof ctFilterUI !== "undefined" && ctFilterUI) ctFilterUI.render();
-  // While the drill-in card view is open, the table above re-rendered
-  // hidden (e.g. a post was just edited from a card) — refresh the
-  // cards from the same fresh data so both views carry the edit.
+  // While the drill-in row view is open, the table above re-rendered
+  // hidden (e.g. a post was just edited from a drill-in row) — refresh
+  // the drill-in rows from the same fresh data so both views carry
+  // the edit.
   if (ctDrill) renderDrill();
 }
 
