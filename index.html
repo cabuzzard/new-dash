@@ -507,6 +507,21 @@
       .dsort-group { padding:12px 14px 4px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#8a978d; }
       .dsort-op { flex:0 0 auto; min-height:40px; padding:6px 12px; border:1px solid #2fae5f; border-radius:999px; color:#7fb98a; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; text-align:center; cursor:pointer; }
       .dsort-active { flex:0 1 auto; color:#8a978d; font-size:13.5px; text-align:right; }
+      /* All Output's two dialogs only (Evan, Dec 21 2026): the same rows,
+         compressed — tighter padding and smaller pills so the Sort stack
+         (25 fields) and the Filter column/operator/value lists fit on one
+         screen without scrolling inside the list. Metrics only, no
+         behavior change; the shared .dsort rules above still govern the
+         Research Flow / Writing Ideas dialogs, which keep the tall rows. */
+      #ctTblSortList .dsort-row, #ctFilterList .dsort-row { min-height:34px; padding:4px 12px; gap:8px; font-size:15px; }
+      #ctTblSortList .dsort-num, #ctFilterList .dsort-num { width:20px; height:20px; font-size:12px; }
+      #ctTblSortList .dsort-arrow, #ctFilterList .dsort-arrow { min-width:46px; min-height:26px; padding:1px 8px; font-size:14px; }
+      #ctTblSortList .dsort-hdr, #ctFilterList .dsort-hdr { min-height:26px; padding:1px 8px; font-size:12.5px; }
+      #ctTblSortList .dsort-op, #ctFilterList .dsort-op { min-height:26px; padding:1px 10px; font-size:13.5px; }
+      #ctTblSortList .dsort-plus, #ctFilterList .dsort-plus { font-size:15px; padding:0 4px; }
+      #ctTblSortList .dsort-clear, #ctFilterList .dsort-clear { font-size:14px; }
+      #ctTblSortList .dsort-group, #ctFilterList .dsort-group { padding:5px 12px 1px; }
+      #ctTblSortList .dsort-active, #ctFilterList .dsort-active { font-size:12.5px; }
       /* Content tab phone post cards: one card per post, face shows only
          the post's Title and its Type; tap the card to open the post. */
       .ct-rowbar { display:flex; align-items:center; gap:10px; margin:4px 0 10px; }
