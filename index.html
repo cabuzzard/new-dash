@@ -511,9 +511,10 @@
       #ctTblSortList .dsort-clear, #ctFilterList .dsort-clear { font-size:14px; }
       #ctTblSortList .dsort-group, #ctFilterList .dsort-group { padding:5px 12px 1px; }
       #ctTblSortList .dsort-active, #ctFilterList .dsort-active { font-size:12.5px; }
-      /* All Output Sort dialog presets (Evan, Dec 21 2026): two pill
+      /* All Output Sort dialog presets (Evan, Dec 21 2026): pill
          buttons at the top of the open list set the whole stack in one
-         tap; same pill metrics as the compressed rows. */
+         tap (the third, Clear all, empties it — Dec 23 2026); same pill
+         metrics as the compressed rows. */
       #ctTblSortList .dsort-presets { display:flex; flex-wrap:wrap; gap:6px; padding:2px 12px 6px; }
       #ctTblSortList .dsort-preset { min-height:26px; padding:1px 10px; border:1px solid #2fae5f; border-radius:999px; background:transparent; color:#7fb98a; font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer; -webkit-tap-highlight-color:transparent; }
       /* Content tab phone post cards: one card per post, face shows only
@@ -3219,8 +3220,10 @@ function render() {
 // headers and headings never disagree. Two preset pills at the top of
 // the dialog (Evan, Dec 21 2026) replace the stack in one tap — the
 // default hierarchy, or Hub → Topic → Niche → Run — all ascending,
-// Heading on; the stack stays editable afterwards. View state only —
-// nothing here writes.
+// Heading on; the stack stays editable afterwards. A third pill,
+// Clear all (Evan, Dec 23 2026), empties the stack in one tap — the
+// same end state as removing every level by hand: no sort, rows in
+// database order. View state only — nothing here writes.
 var ctTblSortUI = createSortDialog({
   readoutId: "ctTblSortReadout", btnId: "sortBtn", listId: "ctTblSortList",
   naturalLabel: "No sort — rows in database order",
@@ -3228,9 +3231,15 @@ var ctTblSortUI = createSortDialog({
   // Two one-tap presets at the top of the dialog (Evan, Dec 21 2026):
   // the default hierarchy, and the placement hierarchy. Each replaces
   // the stack, all ascending, Heading on — then edits proceed as usual.
+  // Clear all (Evan, Dec 23 2026) rides the same preset path with an
+  // empty key list: the shared handler clears the stack, then applies
+  // no keys, so the table falls back to its unsorted database order —
+  // exactly the state removing every level by hand produces — and the
+  // dialog stays open, like the other pills.
   presets: [
     { label: "Status \u00b7 Hub \u00b7 Type \u00b7 Created", keys: ["status", "hub", "type", "created"] },
-    { label: "Hub \u00b7 Topic \u00b7 Niche \u00b7 Run", keys: ["hub", "topic", "niche", "run"] }
+    { label: "Hub \u00b7 Topic \u00b7 Niche \u00b7 Run", keys: ["hub", "topic", "niche", "run"] },
+    { label: "Clear all", keys: [] }
   ],
   fields: function () {
     return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
