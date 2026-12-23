@@ -212,6 +212,21 @@
     width: 100%; font-family: inherit; font-size: 14px; padding: 8px 10px;
     background: #141a15; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px;
   }
+  /* Empty-field highlight in the post writer (Evan, Dec 23 2026): every
+     field the writer shows wears a soft amber tint while it is empty —
+     on the control itself and on its label — and clears the moment the
+     field holds a value. markWriterEmpty() toggles .fld-empty on the
+     control and its .field wrapper. Display only: nothing is gated,
+     capped or blocked on it. */
+  #writeModal input.fld-empty, #writeModal select.fld-empty, #writeModal textarea.fld-empty, #writeModal .recipe-multi.fld-empty {
+    background: rgba(255, 169, 77, .13); border-color: #ffa94d;
+  }
+  #writeModal .field.fld-empty > label { color: #ffa94d; }
+  /* Writer recipe section (Evan, Dec 23 2026): the post's recipe picks. */
+  .write-recipe-head { font-size: 13px; font-weight: 700; letter-spacing: .03em; color: #b9c4bb; margin: 18px 0 8px; }
+  .recipe-multi { max-height: 168px; overflow-y: auto; background: #141a15; border: 1px solid #2a332d; border-radius: 8px; padding: 6px 10px; }
+  .recipe-multi label { display: flex; gap: 8px; align-items: baseline; font-size: 14px; color: #e8ece9; padding: 3px 0; cursor: pointer; margin: 0; }
+  .recipe-multi .recipe-none { font-size: 13px; color: #8a978d; padding: 4px 0; }
   .write-mode { display: flex; gap: 8px; margin-bottom: 12px; }
   .write-mode button { flex: 1; padding: 8px; border: 1px solid #2a332d; background: #141a15; color: #e8ece9; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
   .write-mode button.active { background: #0f7a3a; border-color: #0f7a3a; color: #fff; }
@@ -1543,6 +1558,43 @@
         <label for="writeCluster">Cluster</label>
         <select id="writeCluster"></select>
       </div>
+      <div class="write-recipe-head">Recipe — this post's picks</div>
+      <div class="field">
+        <label for="writeAudience">Audience</label>
+        <input id="writeAudience" type="text">
+      </div>
+      <div class="field">
+        <label for="writeArchetype">Archetype</label>
+        <select id="writeArchetype"></select>
+      </div>
+      <div class="field">
+        <label for="writeAngle">Angle</label>
+        <select id="writeAngle"></select>
+      </div>
+      <div class="field">
+        <label for="writeIdeaSource">Idea Source</label>
+        <select id="writeIdeaSource"></select>
+      </div>
+      <div class="field">
+        <label for="writeHook">Hook</label>
+        <select id="writeHook"></select>
+      </div>
+      <div class="field">
+        <label for="writeArcPick">Arc</label>
+        <select id="writeArcPick"></select>
+      </div>
+      <div class="field">
+        <label for="writeProof">Proof</label>
+        <select id="writeProof"></select>
+      </div>
+      <div class="field">
+        <label>Close Rule</label>
+        <div class="recipe-multi" id="writeCloseRule"></div>
+      </div>
+      <div class="field">
+        <label for="writeSpecificPain">Specific Pain</label>
+        <select id="writeSpecificPain"></select>
+      </div>
       <details id="writeAccess" class="write-access">
         <summary>Access — member emails</summary>
         <label for="writeAccessEmails">Access emails, comma separated</label>
@@ -1725,6 +1777,7 @@ var MODAL_FIELDS = [
 
 var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
 var assetTypeOptions = [], statusOptions = [], readinessOptions = [];
+var ideaSourceOptions = [], hookOptions = [], arcPickOptions = [], angleOptions = [], archetypeOptions = [], proofOptions = [], closeRuleOptions = [], specificPainOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
 // The default sort: Hub, then Topic, then Niche, then Run — the full
@@ -1901,6 +1954,14 @@ async function loadAll() {
     assetTypeOptions = data.assetTypeOptions || [];
     statusOptions = data.statusOptions || [];
     readinessOptions = data.readinessOptions || [];
+    ideaSourceOptions = data.ideaSourceOptions || [];
+    hookOptions = data.hookOptions || [];
+    arcPickOptions = data.arcPickOptions || [];
+    angleOptions = data.angleOptions || [];
+    archetypeOptions = data.archetypeOptions || [];
+    proofOptions = data.proofOptions || [];
+    closeRuleOptions = data.closeRuleOptions || [];
+    specificPainOptions = data.specificPainOptions || [];
     hubNames = {}; (hubs.hubs || []).forEach(function (h) { hubNames[h.id] = h.name; });
     runNames = {}; (runs.runs || []).forEach(function (r) { runNames[r.id] = r.name; });
     runRows = {}; (runs.runs || []).forEach(function (r) { runRows[r.id] = r; });
@@ -4524,6 +4585,7 @@ function renderWriteDraft() {
     return '<div class="field"><label for="write_f_' + i + '">' + esc(prop) + '</label>' + input + '</div>';
   }).join('');
   renderWriteImage();
+  markWriterEmpty();
 }
 // The image step appears once a draft exists. The generated image is only
 // a preview here — it reaches Notion when Evan clicks Save (saveRow gets
@@ -4798,6 +4860,7 @@ function openWriteModal(rowId) {
   writeRunId = (curRun && runNames[curRun]) ? curRun : "";
   buildWriteRunSelect();
   buildWriteClusterSelect();
+  buildWriteRecipe(row);
   document.getElementById('writeDelete').style.display = rowId ? '' : 'none';
   hideWriteAddNews();
   writeEssential = writeEssentialFor(writeTypeId);
@@ -4809,6 +4872,7 @@ function openWriteModal(rowId) {
   setWriteTab("write");
   loadWriteAccess(row);
   document.getElementById('writeModal').classList.add('open');
+  markWriterEmpty();
   var p = document.getElementById('writePrompt');
   if (p) p.focus();
 }
@@ -5080,7 +5144,129 @@ function writeClassChanged() {
     || writeStyleId !== cur(row.style)
     || writeNicheId !== cur(row.niche)
     || writeTopicId !== cur(row.topic)
-    || writeRunId !== cur(row.run);
+    || writeRunId !== cur(row.run)
+    || recipeChanged();
+}
+// --- writer recipe fields ---------------------------------------------------
+// The post's recipe picks (Evan, Dec 23 2026): Audience, Archetype,
+// Angle, Idea Source, Hook, Arc (the select bank — not the old Arc
+// relation), Proof, Close Rule (multi-pick) and Specific Pain. They sit
+// in the writer under the placement pickers, are read from getContent
+// and saved through updateContent — the same plain property editor the
+// classification picks use. Style is a recipe slot too; it keeps its
+// own picker above. Display + save plumbing only: no status, no
+// Readiness, no gating reads these fields.
+var RECIPE_SELECTS = [
+  { id: "writeArchetype", key: "archetype", prop: "Archetype", opts: "archetypeOptions", blank: "— no archetype —" },
+  { id: "writeAngle", key: "angle", prop: "Angle", opts: "angleOptions", blank: "— no angle —" },
+  { id: "writeIdeaSource", key: "ideaSource", prop: "Idea Source", opts: "ideaSourceOptions", blank: "— no idea source —" },
+  { id: "writeHook", key: "hook", prop: "Hook", opts: "hookOptions", blank: "— no hook —" },
+  { id: "writeArcPick", key: "arcPick", prop: "Arc", opts: "arcPickOptions", blank: "— no arc —" },
+  { id: "writeProof", key: "proof", prop: "Proof", opts: "proofOptions", blank: "— no proof —" },
+  { id: "writeSpecificPain", key: "specificPain", prop: "Specific Pain", opts: "specificPainOptions", blank: "— no specific pain —" }
+];
+function recipeOptsFor(f) {
+  var all = { ideaSourceOptions: ideaSourceOptions, hookOptions: hookOptions, arcPickOptions: arcPickOptions, angleOptions: angleOptions, archetypeOptions: archetypeOptions, proofOptions: proofOptions, specificPainOptions: specificPainOptions };
+  return all[f.opts] || [];
+}
+function buildWriteRecipe(row) {
+  document.getElementById('writeAudience').value = row.audience || "";
+  RECIPE_SELECTS.forEach(function (f) {
+    var sel = document.getElementById(f.id);
+    var cur = row[f.key] || "";
+    var opts = recipeOptsFor(f).slice();
+    if (cur && opts.indexOf(cur) === -1) opts.push(cur); // a saved value outside the bank still shows
+    sel.innerHTML = '<option value="">' + esc(f.blank) + '</option>' + opts.map(function (o) {
+      return '<option value="' + esc(o) + '">' + esc(o) + '</option>';
+    }).join('');
+    sel.value = cur;
+  });
+  var box = document.getElementById('writeCloseRule');
+  var picked = {};
+  (row.closeRule || []).forEach(function (n) { picked[n] = 1; });
+  var names = closeRuleOptions.slice();
+  (row.closeRule || []).forEach(function (n) { if (names.indexOf(n) === -1) names.push(n); });
+  box.innerHTML = names.length ? names.map(function (n) {
+    return '<label><input type="checkbox" class="write-cr" value="' + esc(n) + '"' + (picked[n] ? ' checked' : '') + '> ' + esc(n) + '</label>';
+  }).join('') : '<div class="recipe-none">No close rules in the bank yet.</div>';
+}
+function writeCloseRulePicked() {
+  var out = [];
+  var boxes = document.querySelectorAll('#writeCloseRule input.write-cr');
+  for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push(boxes[i].value);
+  return out;
+}
+function recipeChanged() {
+  if (writeMode !== "write" || !writeRowId) return false;
+  var row = writeRowObj();
+  if (!row) return false;
+  if ((document.getElementById('writeAudience').value || "").trim() !== (row.audience || "")) return true;
+  for (var i = 0; i < RECIPE_SELECTS.length; i++) {
+    var f = RECIPE_SELECTS[i];
+    if ((document.getElementById(f.id).value || "") !== (row[f.key] || "")) return true;
+  }
+  var now = writeCloseRulePicked(), was = row.closeRule || [];
+  if (now.length !== was.length) return true;
+  for (var j = 0; j < now.length; j++) if (was.indexOf(now[j]) === -1) return true;
+  return false;
+}
+// The recipe changes as updateContent properties (Notion property
+// names), compared against the open row's saved values. "" clears a
+// select; [] clears Close Rule.
+function readRecipeProps() {
+  var props = {};
+  var row = writeRowObj();
+  if (!row) return props;
+  var aud = (document.getElementById('writeAudience').value || "").trim();
+  if (aud !== (row.audience || "")) props.Audience = aud;
+  RECIPE_SELECTS.forEach(function (f) {
+    var v = document.getElementById(f.id).value || "";
+    if (v !== (row[f.key] || "")) props[f.prop] = v;
+  });
+  var now = writeCloseRulePicked(), was = row.closeRule || [];
+  var same = now.length === was.length && now.every(function (n) { return was.indexOf(n) !== -1; });
+  if (!same) props["Close Rule"] = now;
+  return props;
+}
+// --- writer empty-field highlight -------------------------------------------
+// Every field the writer shows wears .fld-empty (a soft amber tint on
+// the control, an amber label) while it holds no value; the class
+// clears the moment a value lands and returns when the value is
+// cleared (Evan, Dec 23 2026: "just highlight empty in the writer.
+// nothing else."). One sweep marks every control in the Write tab;
+// delegated input/change listeners re-mark a field as Evan edits it.
+// Display only — nothing is gated, capped or blocked on it.
+function markFieldEmpty(el) {
+  if (!el) return;
+  var empty;
+  if (el.id === 'writeCloseRule') {
+    empty = !document.querySelector('#writeCloseRule input.write-cr:checked');
+  } else if (el.type === 'checkbox') {
+    return; // individual Close Rule boxes are marked through their container
+  } else {
+    empty = (el.value || "") === "";
+  }
+  el.classList.toggle('fld-empty', empty);
+  var wrap = el.closest ? el.closest('.field') : null;
+  if (wrap) wrap.classList.toggle('fld-empty', empty);
+}
+function markWriterEmpty() {
+  var modal = document.getElementById('writeModal');
+  if (!modal) return;
+  var els = modal.querySelectorAll('#writeTabWrite input, #writeTabWrite select, #writeTabWrite textarea');
+  for (var i = 0; i < els.length; i++) {
+    if (els[i].closest && els[i].closest('.write-addnew')) continue; // transient add-new inputs are not record fields
+    markFieldEmpty(els[i]);
+  }
+  var cr = document.getElementById('writeCloseRule');
+  if (cr) markFieldEmpty(cr);
+}
+function onWriterFieldEvent(e) {
+  var t = e.target;
+  if (!t || !t.closest || !t.closest('#writeTabWrite')) return;
+  if (t.classList && t.classList.contains('write-cr')) markFieldEmpty(document.getElementById('writeCloseRule'));
+  else markFieldEmpty(t);
+  updateWriteGenerate();
 }
 function readWriteDraft() {
   var fields = {};
@@ -5146,6 +5332,8 @@ async function saveWrite() {
       if (writeNicheId !== cur(row.niche)) props.Niche = writeNicheId ? [writeNicheId] : "";
       if (writeTopicId !== cur(row.topic)) props.Topic = writeTopicId ? [writeTopicId] : "";
       if (writeRunId !== cur(row.run)) props.Run = writeRunId ? [writeRunId] : "";
+      var rprops = readRecipeProps();
+      Object.keys(rprops).forEach(function (k) { props[k] = rprops[k]; });
       var savedRowId = writeRowId;
       if (Object.keys(props).length) await workerCall("updateContent", { rowId: savedRowId, properties: props }, pin);
       await saveWriteCluster();
@@ -5175,6 +5363,11 @@ async function saveWrite() {
     if (writeRunId) payload.runId = writeRunId; // the picked run: Write moves the post; Repurpose lands the new row in it
     var res = await workerCall("saveRow", payload, pin);
     var savedId = res.rowId;
+    // Recipe picks ride the same save: saveRow writes the drafted
+    // fields; the recipe changes go through updateContent (the plain
+    // property editor) onto the saved row.
+    var rprops2 = readRecipeProps();
+    if (Object.keys(rprops2).length) await workerCall("updateContent", { rowId: savedId, properties: rprops2 }, pin);
     await saveWriteCluster();
     closeWriteModal();
     await loadAll();
@@ -8047,6 +8240,8 @@ document.getElementById('writeGenerate').addEventListener('click', generateWrite
 document.getElementById('writeGenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeRegenImage').addEventListener('click', generateWriteImage);
 document.getElementById('writeSave').addEventListener('click', saveWrite);
+document.getElementById('writeModal').addEventListener('input', onWriterFieldEvent);
+document.getElementById('writeModal').addEventListener('change', onWriterFieldEvent);
 document.getElementById('writeAccessSave').addEventListener('click', saveWriteAccess);
 document.getElementById('writeCancel').addEventListener('click', closeWriteModal);
 document.getElementById('writeCopyId').addEventListener('click', copyPostId);
