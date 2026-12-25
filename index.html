@@ -79,6 +79,27 @@
   button.ghost { background: transparent; border: 1px solid #2a332d; color: #e8ece9; }
   button:disabled { opacity: .5; cursor: default; }
   .counts { font-size: 14px; color: #8a978d; margin: 8px 0; }
+  .mx-section { margin: 10px 0; border: 1px solid #2a332d; border-radius: 10px; background: #141a15; overflow: hidden; }
+  .mx-toggle { display: block; width: 100%; box-sizing: border-box; padding: 10px 14px; background: transparent; border: 0; color: #e8ece9; font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+  .mx-toggle .mx-head-nums { color: #f6ad55; font-weight: 700; }
+  .mx-body { padding: 2px 14px 12px; }
+  .mx-pre { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 10px; font-size: 13.5px; color: #8a978d; }
+  .mx-pre select { background: #0f130f; color: #e8ece9; border: 1px solid #2a332d; border-radius: 8px; padding: 5px 8px; font-size: 13.5px; font-family: inherit; }
+  .mx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .mx-card { background: #0f130f; border: 1px solid #2a332d; border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; font-family: inherit; color: #e8ece9; }
+  .mx-card:hover { border-color: #2fae5f; }
+  .mx-card.on { border-color: #f6ad55; background: #1d2b20; }
+  .mx-card .n { font-size: 22px; font-weight: 700; line-height: 1.15; }
+  .mx-card.hot .n { color: #f6ad55; }
+  .mx-card .l { font-size: 11.5px; color: #8a978d; margin-top: 1px; }
+  .mx-frow { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 4px 2px; background: transparent; border: 0; color: #e8ece9; font-family: inherit; font-size: 13.5px; cursor: pointer; text-align: left; }
+  .mx-frow:hover .mx-fname { color: #f6ad55; }
+  .mx-frow.on .mx-fname { color: #f6ad55; }
+  .mx-fname { width: 170px; flex: none; }
+  .mx-bar { flex: 1; height: 8px; background: #232b24; border-radius: 4px; overflow: hidden; }
+  .mx-bar i { display: block; height: 100%; background: #f6ad55; }
+  .mx-fcnt { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .mx-fine { font-size: 12px; color: #8a978d; margin: 8px 0 0; }
   .counts b { color: #e8ece9; }
   .bulk-bar {
     display: none; margin: 12px 0; padding: 14px; border: 1px solid #2fae5f;
@@ -605,6 +626,21 @@
   <div id="ctTblSortList" class="dsort-list" style="display:none"></div>
   <div id="ctFilterList" class="dsort-list" style="display:none"></div>
   <div class="counts"><span id="outCount"></span> &nbsp;<b id="selCount"></b></div>
+
+  <div id="mxSection" class="mx-section">
+    <button type="button" id="mxToggle" class="mx-toggle" aria-expanded="false">\u25B8 Repurposing matrix <span class="mx-head-nums" id="mxHeadNums"></span></button>
+    <div id="mxBody" class="mx-body" style="display:none">
+      <div class="mx-pre">
+        <span>Pre-filter:</span>
+        <label>Hub <select id="mxHubSel"><option value="">All hubs</option></select></label>
+        <label>Run <select id="mxRunSel"><option value="">All runs</option></select></label>
+        <span>Every number counts this set only. Click a number or a field to see exactly those rows in the table below.</span>
+      </div>
+      <div class="mx-cards" id="mxCards"></div>
+      <div id="mxFields"></div>
+      <p class="mx-fine">A cell counts as open only when the post\u2019s Type requires that field; clicking a field shows every typed post missing it \u2014 a slightly wider net. Ready = all seven readiness fields filled and still Development. The clicks only filter and sort the table \u2014 nothing here writes.</p>
+    </div>
+  </div>
 
   <div id="bulkBarSlotContent">
   <div id="bulkBar" class="bulk-bar" style="display:none">
@@ -3248,6 +3284,7 @@ function render() {
   syncBulkBar();
   syncTopScrollWidth();
   syncCtTblSortDialog();
+  if (typeof mxRender === "function") mxRender();
   if (typeof ctFilterUI !== "undefined" && ctFilterUI) ctFilterUI.render();
   // While the drill-in row view is open, the table above re-rendered
   // hidden (e.g. a post was just edited from a drill-in row) — refresh
@@ -11783,6 +11820,128 @@ function maybeApplyHashRun(force) {
   render();
 }
 window.addEventListener('hashchange', function () { maybeApplyHashRun(); });
+
+// --- Repurposing matrix section (Evan, Dec 25 2026) ------------------
+// A collapsible section above the All Output table. It shows the
+// repurposing queue as data only \u2014 no grid of its own: the All Output
+// table below IS the output. Its own Hub / Run pre-filter scopes every
+// number (the matrix pulls its data from the pre-filtered set), and
+// clicking a card or a field bar sets the table's NORMAL filter stack
+// and sort to exactly those rows \u2014 the same in-place ctFilters edit
+// the #run= deep link makes, so the Filter readout shows the state and
+// clearing it there returns the full table. A cell counts as open only
+// when the post's Type requires the field (the Type's Content Fields,
+// the writer's own rule); a field click applies the wider net (every
+// typed post missing the field), which the section's fine print states.
+// Ready is the readiness rule, not the Type rule: all seven readiness
+// fields filled and Status still Development \u2014 so its count and its
+// click agree exactly. Nothing in this section writes.
+var MX_FIELDS = ["platformTitle", "body", "postCaption", "hashtags", "altText", "imageDirection", "backgroundImage", "description", "ctaLink", "audience"];
+var MX_READY7 = ["platformTitle", "body", "postCaption", "hashtags", "altText", "imageDirection", "backgroundImage"];
+var MX_PROP2KEY = {};
+Object.keys(PROP_NAME).forEach(function (k) { MX_PROP2KEY[PROP_NAME[k]] = k; });
+var mxHubId = "", mxRunId = "", mxActiveKey = "";
+
+function mxSetRows() {
+  return allRows.filter(function (r) {
+    if (mxHubId && (r.hub || [])[0] !== mxHubId) return false;
+    if (mxRunId && (r.run || [])[0] !== mxRunId) return false;
+    return true;
+  });
+}
+function mxFilled(row, key) {
+  var v = row[key];
+  return !!(v && String(v).trim());
+}
+function mxCounts(list) {
+  var c = { total: list.length, noType: 0, openCells: 0, ready: 0, live: 0, byField: {} };
+  MX_FIELDS.forEach(function (k) { c.byField[k] = 0; });
+  list.forEach(function (row) {
+    if (row.status === "Published") c.live++;
+    var tid = (row.type || [])[0];
+    var t = tid ? typeRows[tid] : null;
+    if (!t) { c.noType++; return; }
+    var req = {};
+    (t.contentFields || []).forEach(function (p) { var k = MX_PROP2KEY[p]; if (k) req[k] = 1; });
+    MX_FIELDS.forEach(function (k) {
+      if (req[k] && !mxFilled(row, k)) { c.byField[k]++; c.openCells++; }
+    });
+    if (row.status === "Development" && MX_READY7.every(function (k) { return mxFilled(row, k); })) c.ready++;
+  });
+  return c;
+}
+function mxRender() {
+  var cardsEl = document.getElementById("mxCards");
+  if (!cardsEl || typeof allRows === "undefined") return;
+  var hubSel = document.getElementById("mxHubSel"), runSel = document.getElementById("mxRunSel");
+  var hubIds = Object.keys(hubNames).sort(function (a, b) { return hubNames[a].localeCompare(hubNames[b]); });
+  hubSel.innerHTML = '<option value="">All hubs</option>' + hubIds.map(function (id) {
+    return '<option value="' + esc(id) + '"' + (id === mxHubId ? " selected" : "") + '>' + esc(hubNames[id]) + '</option>';
+  }).join("");
+  var runIds = Object.keys(runNames).filter(function (id) { return !mxHubId || runHubs[id] === mxHubId; })
+    .sort(function (a, b) { return runNames[a].localeCompare(runNames[b]); });
+  if (mxRunId && runIds.indexOf(mxRunId) === -1) mxRunId = "";
+  runSel.innerHTML = '<option value="">All runs</option>' + runIds.map(function (id) {
+    return '<option value="' + esc(id) + '"' + (id === mxRunId ? " selected" : "") + '>' + esc(runNames[id]) + '</option>';
+  }).join("");
+  var c = mxCounts(mxSetRows());
+  var head = document.getElementById("mxHeadNums");
+  if (head) head.textContent = allRows.length ? "\u2014 " + c.noType + " no Type \u00B7 " + c.openCells + " open cells \u00B7 " + c.ready + " ready" : "";
+  function card(key, num, label, hot) {
+    return '<button type="button" class="mx-card' + (hot ? " hot" : "") + (mxActiveKey === key ? " on" : "") + '" onclick="mxClick(\'' + key + '\')">'
+      + '<div class="n">' + num + '</div><div class="l">' + label + '</div></button>';
+  }
+  cardsEl.innerHTML =
+    card("notype", c.noType, "posts with no Type \u2014 platform decision first", true)
+    + card("cells", c.openCells, "required fields empty \u2014 agent-fillable cells", true)
+    + card("ready", c.ready, "complete but not published \u2014 your yes/no", false)
+    + card("live", c.live, "posts live in this set", false)
+    + card("all", c.total, "posts in this set \u2014 click to clear to it", false);
+  var maxN = 1;
+  MX_FIELDS.forEach(function (k) { if (c.byField[k] > maxN) maxN = c.byField[k]; });
+  var bars = MX_FIELDS.filter(function (k) { return c.byField[k] > 0; }).sort(function (a, b) { return c.byField[b] - c.byField[a]; });
+  document.getElementById("mxFields").innerHTML = bars.length ? bars.map(function (k) {
+    return '<button type="button" class="mx-frow' + (mxActiveKey === "f:" + k ? " on" : "") + '" onclick="mxClick(\'f:' + k + '\')">'
+      + '<span class="mx-fname">' + esc(PROP_NAME[k]) + '</span>'
+      + '<span class="mx-bar"><i style="width:' + Math.round(c.byField[k] / maxN * 100) + '%"></i></span>'
+      + '<span class="mx-fcnt">' + c.byField[k] + '</span></button>';
+  }).join("") : '<div class="mx-fine">No open cells in this set.</div>';
+}
+function mxApply(filters, sortKeys) {
+  ctFilters.length = 0;
+  if (mxHubId) ctFilters.push({ key: "hub", value: hubNames[mxHubId], op: "is" });
+  if (mxRunId) ctFilters.push({ key: "run", value: runNames[mxRunId], op: "is" });
+  filters.forEach(function (f) { ctFilters.push(f); });
+  sortLevels = sortKeys.map(function (s) { return { key: s[0], dir: s[1] || 1, header: true, xc: true }; });
+  if (typeof ctFilterUI !== "undefined" && ctFilterUI) ctFilterUI.render();
+  render();
+  var tw = document.getElementById("tableWrap");
+  if (tw) tw.scrollIntoView({ block: "start" });
+}
+function mxClick(key) {
+  mxActiveKey = key;
+  var HRC = [["hub", 1], ["run", 1], ["created", 1]];
+  if (key === "all") mxApply([], [["status", 1], ["hub", 1], ["type", 1], ["created", 1]]);
+  else if (key === "notype") mxApply([{ key: "type", value: "", op: "is" }], HRC);
+  else if (key === "cells") mxApply([{ key: "type", value: "", op: "is not" }], HRC);
+  else if (key === "ready") mxApply([{ key: "status", value: "Development", op: "is" }].concat(MX_READY7.map(function (k) { return { key: k, value: "", op: "is not" }; })), [["hub", 1], ["created", 1]]);
+  else if (key === "live") mxApply([{ key: "status", value: "Published", op: "is" }], [["deadline", -1], ["hub", 1]]);
+  else if (key.indexOf("f:") === 0) mxApply([{ key: "type", value: "", op: "is not" }, { key: key.slice(2), value: "", op: "is" }], HRC);
+  mxRender();
+}
+(function () {
+  var tog = document.getElementById("mxToggle"), body = document.getElementById("mxBody");
+  if (!tog || !body) return;
+  tog.addEventListener("click", function () {
+    var open = body.style.display !== "none";
+    body.style.display = open ? "none" : "";
+    tog.setAttribute("aria-expanded", open ? "false" : "true");
+    tog.firstChild.textContent = (open ? "\u25B8" : "\u25BC") + " Repurposing matrix ";
+    if (!open) mxRender();
+  });
+  document.getElementById("mxHubSel").addEventListener("change", function () { mxHubId = this.value; mxRunId = ""; mxActiveKey = ""; mxRender(); });
+  document.getElementById("mxRunSel").addEventListener("change", function () { mxRunId = this.value; mxActiveKey = ""; mxRender(); });
+})();
 
 pinRender();
 bootSession();
