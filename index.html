@@ -1763,7 +1763,7 @@ var COLUMNS = [
   { key: "textDirection", label: "Text Direction", kind: "longtext" },
   { key: "backgroundImage", label: "Background / Post Image", kind: "file" },
   { key: "ctaLink", label: "Call to Action", kind: "url" },
-  { key: "parentAsset", label: "Parent Asset", kind: "relation", rel: "content" },
+  { key: "parentAsset", label: "Parent Post", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
   { key: "deadline", label: "Deadline", kind: "date" },
   { key: "created", label: "Created", kind: "date" }
@@ -1773,7 +1773,7 @@ var PROP_NAME = {
   platformTitle: "Platform Title", body: "Body", postCaption: "Post Caption",
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
-  ctaLink: "Call to Action", parentAsset: "Parent Asset",
+  ctaLink: "Call to Action", parentAsset: "Parent Post",
   assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
@@ -1801,7 +1801,7 @@ var MODAL_FIELDS = [
   { key: "textDirection", label: "Text Direction", prop: "Text Direction", kind: "longtext" },
   { key: "backgroundImage", label: "Background / Post Image", prop: "Background / Post Image", kind: "file" },
   { key: "ctaLink", label: "Call to Action", prop: "Call to Action", kind: "url" },
-  { key: "parentAsset", label: "Parent Asset", prop: "Parent Asset", kind: "relation", rel: "content" },
+  { key: "parentAsset", label: "Parent Post", prop: "Parent Post", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", prop: "Asset Type", kind: "select", opts: "assetTypeOptions" },
   { key: "deadline", label: "Deadline", prop: "Deadline", kind: "date" },
   { key: "toDo", label: "To Do", prop: "To Do", kind: "longtext" },
@@ -3639,7 +3639,7 @@ function readBulkValue(col) {
 // picking it asks for a name, the worker creates the record (under the
 // hub every selected row shares, when they share exactly one), the
 // dropdown gains it already picked, and Apply then sets it on the rows.
-// Hub and Parent Asset are not offered here — a hub is a bigger record,
+// Hub and Parent Post are not offered here — a hub is a bigger record,
 // and a parent is a full row (the Add new row modal makes those).
 var BULK_ADDNEW = {
   run: { action: "createRun", label: "run", hub: true },
@@ -4179,7 +4179,7 @@ function addAcField(key) {
 // as new (shown with a + New badge) and the worker creates that value as
 // part of the same createContent call — except Style, Niche and Topic, whose flagged-new
 // names are created first through the createStyle / createNiche / createTopic actions (they have their
-// own databases and their own create routes). Parent Asset has no add-new: a non-matching
+// own databases and their own create routes). Parent Post has no add-new: a non-matching
 // value is left blank with a note. Audience is suggestions only.
 var addNewFlags = {}; // modal field key -> true when the value is flagged new
 var acNewValue = {}; // modal field key -> the flagged-new value
@@ -4208,7 +4208,7 @@ function addAcList(f) {
   return null;
 }
 function addAcAllowNew(f) {
-  // Hub, Run, Type, Style, Niche, Topic, Status, Asset Type can be created; Parent Asset
+  // Hub, Run, Type, Style, Niche, Topic, Status, Asset Type can be created; Parent Post
   // and Audience cannot (a stray parent row helps nobody; Audience is free text).
   if (f.kind === "select") return true;
   if (f.kind === "relation") return f.rel !== "content";
@@ -4381,7 +4381,7 @@ function readAddForm() {
     if (!el) return;
     var v = (el.value || "").trim();
     if (v === "") return;
-    // Parent Asset with no match is left blank (no stray parent rows) —
+    // Parent Post with no match is left blank (no stray parent rows) —
     // the note under the field says so.
     if (addAcIsParent(f) && !acExact(f, v)) {
       var note = document.getElementById('add_note_' + f.key);
@@ -4567,7 +4567,7 @@ function revealRow(id) {
 // the post as it stands (image on top, fields below) with the fields the
 // picked type still requires highlighted orange.
 // Write updates the existing row (fields + Type + Status Development).
-// Repurpose creates a new row (Name + Parent Asset + Type + Hub/Run +
+// Repurpose creates a new row (Name + Parent Post + Type + Hub/Run +
 // Status Development + fields) and leaves the original untouched.
 var writeRowId = null;
 var writeMode = "write"; // "write" | "repurpose"
@@ -4592,7 +4592,7 @@ function writeFieldKind(prop) {
 function writeEssentialFor(typeId) {
   var t = typeRows[typeId];
   if (!t || !t.contentFields) return [];
-  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Style": 1, "Niche": 1, "Topic": 1, "Arc": 1, "Parent Asset": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
+  var skip = { "Name": 1, "Hub": 1, "Run": 1, "Status": 1, "Deadline": 1, "Type": 1, "Style": 1, "Niche": 1, "Topic": 1, "Arc": 1, "Parent Post": 1, "Call to Action": 1, "Background / Post Image": 1, "To Do": 1 };
   return t.contentFields.filter(function (f) { return !skip[f]; });
 }
 function renderWriteEssential() {
@@ -4813,7 +4813,7 @@ function setWriteMode(mode) {
   document.getElementById('writeModeWrite').classList.toggle('active', mode === "write");
   document.getElementById('writeModeRepurpose').classList.toggle('active', mode === "repurpose");
   document.getElementById('writeModeNote').textContent = mode === "repurpose"
-    ? "Repurpose copies this row to a NEW row citing the original as Parent Asset. The original stays untouched."
+    ? "Repurpose copies this row to a NEW row citing the original as Parent Post. The original stays untouched."
     : "Write fills in this existing row to a publish level of completion.";
   updateWriteGenerate();
 }
