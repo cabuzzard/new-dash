@@ -2775,6 +2775,7 @@ function renderDrill() {
   var byId = {};
   allRows.forEach(function (r) { byId[r.id] = r; });
   var rows = ctDrill.ids.map(function (id) { return byId[id]; }).filter(function (r) { return !!r; });
+  rows.sort(compareRows); // the drill list follows the dynamic sort too
   document.getElementById('ctDrillTitle').textContent = ctDrill.label + " — " + rows.length + " post" + (rows.length === 1 ? "" : "s");
   document.getElementById('ctDrillBody').innerHTML = rows.map(ctDrillRowHtml).join('');
 }
@@ -3326,6 +3327,7 @@ function render() {
   document.getElementById('ctViewCards').classList.toggle('active', deckOn);
   if (deckOn) {
     body.innerHTML = "";
+    ctdFollowAnchor = true; // a data/sort refresh keeps the same card in view
     renderDeck();
   } else if (sortLevels.length === 0) {
     body.innerHTML = filtered.map(rowHtml).join('');
@@ -3357,7 +3359,7 @@ function render() {
 // title (its Name), blurb (Description), content (Body), hashtags. Flip
 // through with Prev / Next, the slider, or the arrow keys; Open post opens
 // the writer for the card on show. View state only — nothing here writes.
-var ctView = "table", ctCardIdx = 0, ctdDirty = false, ctDeckScopeIds = null;
+var ctView = "table", ctCardIdx = 0, ctdDirty = false, ctDeckScopeIds = null, ctdAnchorId = null, ctdFollowAnchor = false;
 // The deck's list: when opened from a drill-in group it is scoped to that
 // group's posts only (Evan, Dec 26 2026 — the deck was stuck at the top
 // level, showing all 1181 while he stood in a 5-post group); otherwise it
@@ -3366,7 +3368,11 @@ function deckRows() {
   if (ctDeckScopeIds) {
     var byId = {};
     allRows.forEach(function (r) { byId[r.id] = r; });
-    return ctDeckScopeIds.map(function (id) { return byId[id]; }).filter(function (r) { return !!r; });
+    var rows = ctDeckScopeIds.map(function (id) { return byId[id]; }).filter(function (r) { return !!r; });
+    // The sort is dynamic (Evan, Dec 26 2026): the scoped list re-orders
+    // with the current sort stack, same comparator as the table.
+    rows.sort(compareRows);
+    return rows;
   }
   return filtered;
 }
@@ -3420,9 +3426,14 @@ function renderDeck() {
     slider.max = 0; slider.value = 0;
     return;
   }
+  if (ctdFollowAnchor && ctdAnchorId) {
+    for (var ai = 0; ai < list.length; ai++) { if (list[ai].id === ctdAnchorId) { ctCardIdx = ai; break; } }
+  }
+  ctdFollowAnchor = false;
   if (ctCardIdx >= list.length) ctCardIdx = list.length - 1;
   if (ctCardIdx < 0) ctCardIdx = 0;
   var row = list[ctCardIdx];
+  ctdAnchorId = row.id;
   ctdDirty = false;
   count.textContent = (ctCardIdx + 1) + " of " + list.length;
   slider.max = list.length - 1; slider.value = ctCardIdx;
