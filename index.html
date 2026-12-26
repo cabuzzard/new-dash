@@ -3373,7 +3373,11 @@ function deckRows() {
 function ctSetView(v) {
   if (v !== ctView && ctdDirty && !window.confirm("Unsaved edits on this card — leave the card view anyway?")) return;
   ctView = v;
-  if (v === "cards" && typeof ctDrill !== "undefined" && ctDrill) closeDrill();
+  // No closeDrill here: render()'s display logic owns which of table /
+  // drill / deck is visible, and closing the drill would wipe the deck's
+  // drill scope (the bug that left the deck showing all 1181 from inside
+  // a 5-post group, Dec 26 2026). The drill stays open underneath; Table
+  // returns to it, and its own Back to table closes it.
   render();
 }
 function deckGo(i) {
