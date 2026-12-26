@@ -505,6 +505,11 @@
 .ctd-body{max-height:300px;overflow:auto}
 .ctd-miss{color:#5f6f63}
 .ctd-empty{max-width:600px;margin:24px auto;color:#8a978d;text-align:center}
+.ctd-f.ctd-incomplete{background:rgba(217,164,65,.10);border:1px solid rgba(217,164,65,.5);border-radius:8px;padding:7px 9px}
+.ctd-f.ctd-incomplete .ctd-fl{color:#d9a441}
+.ctd-f.ctd-incomplete .ctd-fv{color:#d9a441;font-style:italic}
+.ctd-pt.ctd-incomplete{color:#d9a441;border:1px solid rgba(217,164,65,.5);border-radius:8px;padding:7px 9px;background:rgba(217,164,65,.10)}
+.ctd-noimg{border:1px dashed rgba(217,164,65,.6);color:#d9a441}
 </style>
 </head>
 <body>
@@ -3368,12 +3373,14 @@ function renderDeck() {
     ? '<img class="ctd-img" src="' + esc(img) + '" alt="" onerror="this.outerHTML=\'<div class=&quot;ctd-img ctd-noimg&quot;>No thumbnail</div>\'">'
     : '<div class="ctd-img ctd-noimg">No thumbnail</div>';
   function fld(label, v, cls) {
-    return '<div class="ctd-f"><div class="ctd-fl">' + label + '</div><div class="ctd-fv' + (cls ? ' ' + cls : '') + '">' +
-      (v ? esc(v) : '<span class="ctd-miss">—</span>') + '</div></div>';
+    if (!v) return '<div class="ctd-f ctd-incomplete"><div class="ctd-fl">' + label + ' — incomplete</div><div class="ctd-fv">Empty</div></div>';
+    return '<div class="ctd-f"><div class="ctd-fl">' + label + '</div><div class="ctd-fv' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</div></div>';
   }
   stage.innerHTML =
     '<div class="ctd-card">' +
-      '<div class="ctd-pt">' + (row.platformTitle ? esc(row.platformTitle) : '<span class="ctd-miss">No platform title</span>') + '</div>' +
+      (row.platformTitle
+        ? '<div class="ctd-pt">' + esc(row.platformTitle) + '</div>'
+        : '<div class="ctd-pt ctd-incomplete">Platform Title — incomplete</div>') +
       imgHtml +
       '<div class="ctd-name">' + esc(row.name || "") + '</div>' +
       fld('Blurb', row.description) +
