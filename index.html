@@ -495,6 +495,8 @@
 .ctd-count{font-size:13px;color:#8a978d;white-space:nowrap}
 .ctd-nav input[type=range]{flex:1}
 .ctd-card{max-width:600px;margin:0 auto 24px;background:#141a16;border:1px solid #2a332d;border-radius:14px;padding:18px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.ctd-top{font-size:15px;font-weight:700;color:#e8ede9;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #2a332d}
+.ctd-inc{color:#f5b544;font-weight:600}
 .ctd-pt{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 12px}
 .ctd-img{display:block;width:100%;border-radius:10px;margin:0 0 12px}
 .ctd-noimg{display:flex;align-items:center;justify-content:center;height:180px;background:#1a211c;color:#8a978d;font-size:13px}
@@ -3450,8 +3452,15 @@ function renderDeck() {
     : hasParent
       ? '<button type="button" class="ghost" disabled title="This post already hangs off a pillar">Has a pillar</button>'
       : '<button type="button" id="ctdPillarBtn" onclick="ctdWritePillar();return false;" title="Create a pillar for this post, written from the research and information chain behind it, and hang this post off it">Write pillar</button>';
+  var hubTxt = (row.hub || []).map(function (id) { return hubNames[id] || ""; }).filter(Boolean).join(", ");
+  var runTxt = (row.run || []).map(function (id) { return runNames[id] || ""; }).filter(Boolean).join(", ");
+  var topLine =
+    (hubTxt ? esc(hubTxt) : '<span class="ctd-inc">(no hub)</span>') + ' · ' +
+    (runTxt ? esc(runTxt) : '<span class="ctd-inc">(no run)</span>') + ' · ' +
+    (row.platform ? esc(row.platform) : '<span class="ctd-inc">(no platform)</span>');
   stage.innerHTML =
     '<div class="ctd-card">' +
+      '<div class="ctd-top">' + topLine + '</div>' +
       (row.flag ? '<div class="ctd-banner">⚑ Flagged: ' + esc(row.flag) + '</div>' : '') +
       ctdEdFld('Platform Title', 'platformTitle', row.platformTitle, 2) +
       imgHtml +
