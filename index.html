@@ -439,6 +439,7 @@
   table.out tr.grp td input.grp-sel { width: 15px; height: 15px; accent-color: #2fae5f; cursor: pointer; vertical-align: -2px; margin-right: 7px; }
   .grp-go { opacity: .55; margin-left: 6px; }
   .ct-drill-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+  .ct-queue-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border: 1px solid #2fae5f; border-radius: 8px; font-weight: 600; }
   .ct-drill-title { font-size: 15px; color: #e8ece9; }
   .ct-drill-copy { display: inline-block; padding: 6px 8px 4px 0; background: none; border: none; color: #8a978d; font-size: 12.5px; cursor: pointer; text-align: left; white-space: nowrap; }
   .ct-drill-copy:hover { color: #cfe3d4; text-decoration: underline; }
@@ -711,6 +712,10 @@
   </div>
   </div>
 
+  <div id="ctQueueBar" class="ct-queue-bar" style="display:none">
+    <span id="ctQueueBarText"></span>
+    <button id="ctQueueClear" class="ghost" type="button">Show everything</button>
+  </div>
   <div id="topScroll" class="top-scroll"><div id="topScrollInner"></div></div>
   <div class="table-wrap" id="tableWrap">
     <table class="out">
@@ -1871,6 +1876,29 @@ var sortAddDir = 1; // direction for the next sort level added from the panel
 // stays in force.
 function defaultSortLevels() { return [{ key: "status", dir: 1, header: true, xc: true }, { key: "hub", dir: 1, header: true, xc: true }, { key: "type", dir: 1, header: true, xc: true }, { key: "created", dir: 1, header: true, xc: true }]; }
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
+var ctQueueScope = null;
+(function () {
+  try {
+    var q = new URLSearchParams(window.location.search);
+    var ids = (q.get("queue") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    if (ids.length) {
+      ctQueueScope = ids;
+      var sk = q.get("sort") || "deadline";
+      var valid = false;
+      for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === sk) valid = true;
+      if (!valid) sk = "deadline";
+      sortLevels = [{ key: sk, dir: 1, header: false, xc: false }];
+    }
+  } catch (e) {}
+})();
+(function () {
+  var qc = document.getElementById('ctQueueClear');
+  if (qc) qc.addEventListener('click', function () {
+    ctQueueScope = null;
+    try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
+    render();
+  });
+})();
 var expandedGroups = {}; // group path (JSON of the level values) -> true; groups start collapsed, state is keyed by value so it survives filter/sort
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
 var groupRowIds = []; // render-time index -> the group's row ids (for the header select box); rebuilt with groupPaths
@@ -2153,12 +2181,20 @@ function currentFiltered() {
   // The dialog filters are the only filter now (Evan, Dec 19 2026):
   // the old text-search input is gone from the bar, so nothing else
   // narrows the rows.
-  return allRows.filter(function (row) {
+  var rows = allRows.filter(function (row) {
     for (var i = 0; i < ctFilters.length; i++) {
       if (!ctFilterMatches(row, ctFilters[i])) return false;
     }
     return true;
   });
+  // Approval-queue scope (Evan, Dec 26 2026): a ?queue=<ids> link from the
+  // daily approval announcement narrows the table to exactly those posts.
+  if (ctQueueScope) {
+    var keep = {};
+    ctQueueScope.forEach(function (id) { keep[id] = true; });
+    rows = rows.filter(function (row) { return !!keep[row.id]; });
+  }
+  return rows;
 }
 
 function columnByKey(key) {
@@ -3321,6 +3357,11 @@ function render() {
   groupDrill = [];
   var body = document.getElementById('outBody');
   var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
+  var qb = document.getElementById('ctQueueBar');
+  if (qb) {
+    qb.style.display = ctQueueScope ? "" : "none";
+    if (ctQueueScope) document.getElementById('ctQueueBarText').textContent = "Approval queue — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + (sortLevels.length ? " · sorted by " + columnByKey(sortLevels[0].key).label + " ↑" : "");
+  }
   document.getElementById('tableWrap').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
   document.getElementById('topScroll').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
   document.getElementById('ctDrillView').style.display = deckOn ? "none" : (ctDrill ? "" : "none");
