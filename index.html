@@ -1744,6 +1744,7 @@ var COLUMNS = [
   { key: "name", label: "Name", kind: "text" },
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
   { key: "readiness", label: "Readiness", kind: "select", opts: "readinessOptions" },
+  { key: "platform", label: "Platform", kind: "select", opts: "platformOptions" },
   { key: "toDo", label: "To Do", kind: "longtext" },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
@@ -1774,7 +1775,7 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Post",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", toDo: "To Do",
+  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", platform: "Platform", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
@@ -1812,7 +1813,7 @@ var MODAL_FIELDS = [
 ];
 
 var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
-var assetTypeOptions = [], statusOptions = [], readinessOptions = [];
+var assetTypeOptions = [], statusOptions = [], readinessOptions = [], platformOptions = [];
 var ideaSourceOptions = [], hookOptions = [], arcPickOptions = [], angleOptions = [], archetypeOptions = [], proofOptions = [], closeRuleOptions = [], specificPainOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -1990,6 +1991,7 @@ async function loadAll() {
     assetTypeOptions = data.assetTypeOptions || [];
     statusOptions = data.statusOptions || [];
     readinessOptions = data.readinessOptions || [];
+    platformOptions = data.platformOptions || [];
     ideaSourceOptions = data.ideaSourceOptions || [];
     hookOptions = data.hookOptions || [];
     arcPickOptions = data.arcPickOptions || [];
@@ -3396,7 +3398,7 @@ syncCtTblSortDialog();
 // filter is active, and the button reads Done while the list is
 // open. Same component shape as createSortDialog, so sort and
 // filter feel like one interface.
-var CT_FILTER_FIELDS = ["hub", "status", "readiness", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
+var CT_FILTER_FIELDS = ["hub", "status", "readiness", "platform", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
   var col = columnByKey(key);
