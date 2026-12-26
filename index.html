@@ -491,6 +491,20 @@
 .pst-step.done span{color:#cfe6d2}
 .pst-arrow{align-self:center;color:#8a978d}
 @media(max-width:760px){.pst-week{grid-template-columns:repeat(2,1fr)}.pst-month{grid-template-columns:1fr}.pst-pipe{flex-wrap:wrap}}
+.ctd-nav{display:flex;align-items:center;gap:10px;max-width:600px;margin:14px auto 10px}
+.ctd-count{font-size:13px;color:#8a978d;white-space:nowrap}
+.ctd-nav input[type=range]{flex:1}
+.ctd-card{max-width:600px;margin:0 auto 24px;background:#141a16;border:1px solid #2a332d;border-radius:14px;padding:18px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.ctd-pt{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 12px}
+.ctd-img{display:block;width:100%;border-radius:10px;margin:0 0 12px}
+.ctd-noimg{display:flex;align-items:center;justify-content:center;height:180px;background:#1a211c;color:#8a978d;font-size:13px}
+.ctd-name{font-size:15px;font-weight:600;line-height:1.4;margin:0 0 10px;color:#d8e2da}
+.ctd-f{margin:10px 0}
+.ctd-fl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8a978d;margin:0 0 3px}
+.ctd-fv{font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.ctd-body{max-height:300px;overflow:auto}
+.ctd-miss{color:#5f6f63}
+.ctd-empty{max-width:600px;margin:24px auto;color:#8a978d;text-align:center}
 </style>
 </head>
 <body>
@@ -618,6 +632,8 @@
     <span id="ctTblSortReadout" class="dsort-readout"></span>
     <button id="fltBtn" class="ghost" title="Filter — tap a value to filter by it, tap it again to take it out, tap its operator pill to change the operator">Filter</button>
     <span id="ctFilterReadout" class="dsort-readout"></span>
+    <button id="ctViewTable" class="ghost active" type="button" title="The rows table">Table</button>
+    <button id="ctViewCards" class="ghost" type="button" title="The same posts as cards — flip through them one at a time">🂡 Cards</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
     <button id="colGroupAdd" class="ghost" style="display:none" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
@@ -685,6 +701,16 @@
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
+  </div>
+  <div id="ctDeck" style="display:none">
+    <div class="ctd-nav">
+      <button id="ctDeckPrev" class="ghost" type="button">‹ Prev</button>
+      <span id="ctDeckCount" class="ctd-count"></span>
+      <input id="ctDeckSlider" type="range" min="0" max="0" value="0" step="1" title="Scroll through the cards">
+      <button id="ctDeckNext" class="ghost" type="button">Next ›</button>
+      <button id="ctDeckOpen" type="button">Open post</button>
+    </div>
+    <div id="ctDeckStage"></div>
   </div>
   <div id="ctDrillView" style="display:none">
     <div class="ct-drill-bar">
@@ -3272,7 +3298,16 @@ function render() {
   groupRowIds = [];
   groupDrill = [];
   var body = document.getElementById('outBody');
-  if (sortLevels.length === 0) {
+  var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
+  document.getElementById('tableWrap').style.display = deckOn ? "none" : "";
+  document.getElementById('topScroll').style.display = deckOn ? "none" : "";
+  document.getElementById('ctDeck').style.display = deckOn ? "" : "none";
+  document.getElementById('ctViewTable').classList.toggle('active', !deckOn);
+  document.getElementById('ctViewCards').classList.toggle('active', deckOn);
+  if (deckOn) {
+    body.innerHTML = "";
+    renderDeck();
+  } else if (sortLevels.length === 0) {
     body.innerHTML = filtered.map(rowHtml).join('');
   } else {
     body.innerHTML = renderGroups(buildGroups(filtered, 0, [])).join('');
@@ -3294,6 +3329,73 @@ function render() {
   // the edit.
   if (ctDrill) renderDrill();
 }
+
+// --- all output card deck (Evan, Dec 26 2026) --------------------------------
+// The same filtered, sorted list as the table, shown one post per card.
+// The switch lives in the filter row; the table view is untouched. A card
+// shows, in Evan's order: Platform Title, thumbnail, the post's publishing
+// title (its Name), blurb (Description), content (Body), hashtags. Flip
+// through with Prev / Next, the slider, or the arrow keys; Open post opens
+// the writer for the card on show. View state only — nothing here writes.
+var ctView = "table", ctCardIdx = 0;
+function ctSetView(v) {
+  ctView = v;
+  if (v === "cards" && typeof ctDrill !== "undefined" && ctDrill) closeDrill();
+  render();
+}
+function deckGo(i) {
+  if (!filtered.length) return;
+  ctCardIdx = Math.max(0, Math.min(filtered.length - 1, i));
+  renderDeck();
+}
+function renderDeck() {
+  var stage = document.getElementById('ctDeckStage');
+  var count = document.getElementById('ctDeckCount');
+  var slider = document.getElementById('ctDeckSlider');
+  if (!filtered.length) {
+    stage.innerHTML = '<div class="ctd-empty">No posts in this view.</div>';
+    count.textContent = "0 of 0";
+    slider.max = 0; slider.value = 0;
+    return;
+  }
+  if (ctCardIdx >= filtered.length) ctCardIdx = filtered.length - 1;
+  if (ctCardIdx < 0) ctCardIdx = 0;
+  var row = filtered[ctCardIdx];
+  count.textContent = (ctCardIdx + 1) + " of " + filtered.length;
+  slider.max = filtered.length - 1; slider.value = ctCardIdx;
+  var img = (row.backgroundImage || "").trim();
+  var imgHtml = img
+    ? '<img class="ctd-img" src="' + esc(img) + '" alt="" onerror="this.outerHTML=\'<div class=&quot;ctd-img ctd-noimg&quot;>No thumbnail</div>\'">'
+    : '<div class="ctd-img ctd-noimg">No thumbnail</div>';
+  function fld(label, v, cls) {
+    return '<div class="ctd-f"><div class="ctd-fl">' + label + '</div><div class="ctd-fv' + (cls ? ' ' + cls : '') + '">' +
+      (v ? esc(v) : '<span class="ctd-miss">—</span>') + '</div></div>';
+  }
+  stage.innerHTML =
+    '<div class="ctd-card">' +
+      '<div class="ctd-pt">' + (row.platformTitle ? esc(row.platformTitle) : '<span class="ctd-miss">No platform title</span>') + '</div>' +
+      imgHtml +
+      '<div class="ctd-name">' + esc(row.name || "") + '</div>' +
+      fld('Blurb', row.description) +
+      fld('Content', row.body, 'ctd-body') +
+      fld('Hashtags', row.hashtags) +
+    '</div>';
+}
+document.getElementById('ctViewTable').addEventListener('click', function () { ctSetView("table"); });
+document.getElementById('ctViewCards').addEventListener('click', function () { ctSetView("cards"); });
+document.getElementById('ctDeckPrev').addEventListener('click', function () { deckGo(ctCardIdx - 1); });
+document.getElementById('ctDeckNext').addEventListener('click', function () { deckGo(ctCardIdx + 1); });
+document.getElementById('ctDeckSlider').addEventListener('input', function () { deckGo(parseInt(this.value, 10) || 0); });
+document.getElementById('ctDeckOpen').addEventListener('click', function () {
+  if (filtered.length && filtered[ctCardIdx]) openWriteModal(filtered[ctCardIdx].id);
+});
+document.addEventListener('keydown', function (e) {
+  if (ctView !== "cards") return;
+  var t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+  if (e.key === "ArrowLeft") deckGo(ctCardIdx - 1);
+  else if (e.key === "ArrowRight") deckGo(ctCardIdx + 1);
+});
 
 // --- content table sort dialog ------------------------------------------------
 // The posts TABLE is the only view now (Evan, Dec 19 2026: the Cards
