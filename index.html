@@ -510,6 +510,15 @@
 .ctd-f.ctd-incomplete .ctd-fv{color:#d9a441;font-style:italic}
 .ctd-pt.ctd-incomplete{color:#d9a441;border:1px solid rgba(217,164,65,.5);border-radius:8px;padding:7px 9px;background:rgba(217,164,65,.10)}
 .ctd-noimg{border:1px dashed rgba(217,164,65,.6);color:#d9a441}
+.ctd-edit{width:100%;box-sizing:border-box;background:#0e130f;border:1px solid #2a332d;border-radius:8px;color:#e6eee8;font:inherit;font-size:14px;line-height:1.5;padding:8px 10px;resize:vertical}
+.ctd-edit:focus{outline:none;border-color:#4a7a5c}
+.ctd-f.ctd-incomplete .ctd-edit{border-color:rgba(217,164,65,.5)}
+.ctd-banner{background:rgba(198,48,49,.16);border:1px solid rgba(198,48,49,.65);color:#ff9d9d;border-radius:8px;padding:7px 10px;font-size:13.5px;font-weight:600;margin:0 0 12px}
+.ctd-flags{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 4px}
+.ctd-flag{display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+.ctd-flag input{width:17px;height:17px;accent-color:#c63031}
+.ctd-actions{display:flex;align-items:center;gap:10px;margin:14px 0 2px;flex-wrap:wrap}
+.ctd-save-status{font-size:13px;color:#8a978d}
 </style>
 </head>
 <body>
@@ -1776,6 +1785,7 @@ var COLUMNS = [
   { key: "status", label: "Status", kind: "select", opts: "statusOptions" },
   { key: "readiness", label: "Readiness", kind: "select", opts: "readinessOptions" },
   { key: "platform", label: "Platform", kind: "select", opts: "platformOptions" },
+  { key: "flag", label: "Flag", kind: "select", opts: "flagOptions" },
   { key: "toDo", label: "To Do", kind: "longtext" },
   { key: "hub", label: "Hub", kind: "relation", rel: "hubs" },
   { key: "topic", label: "Topic", kind: "relation", rel: "topics" },
@@ -1806,7 +1816,7 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Post",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", platform: "Platform", toDo: "To Do",
+  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", platform: "Platform", flag: "Flag", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
@@ -1844,7 +1854,7 @@ var MODAL_FIELDS = [
 ];
 
 var allRows = [], hubNames = {}, runNames = {}, runRows = {}, runToDos = {}, runHubs = {}, runNiches = {}, rowNames = {}, typeNames = {}, typeRows = {}, styleNames = {}, styleRows = {}, nicheNames = {}, nicheRows = {}, topicNames = {}, topicRows = {};
-var assetTypeOptions = [], statusOptions = [], readinessOptions = [], platformOptions = [];
+var assetTypeOptions = [], statusOptions = [], readinessOptions = [], platformOptions = [], flagOptions = [];
 var ideaSourceOptions = [], hookOptions = [], arcPickOptions = [], angleOptions = [], archetypeOptions = [], proofOptions = [], closeRuleOptions = [], specificPainOptions = [];
 var newRowId = null; // id of the row just created, so render() can flash it
 var sortAddDir = 1; // direction for the next sort level added from the panel
@@ -2023,6 +2033,7 @@ async function loadAll() {
     statusOptions = data.statusOptions || [];
     readinessOptions = data.readinessOptions || [];
     platformOptions = data.platformOptions || [];
+    flagOptions = data.flagOptions || [];
     ideaSourceOptions = data.ideaSourceOptions || [];
     hookOptions = data.hookOptions || [];
     arcPickOptions = data.arcPickOptions || [];
@@ -3342,16 +3353,39 @@ function render() {
 // title (its Name), blurb (Description), content (Body), hashtags. Flip
 // through with Prev / Next, the slider, or the arrow keys; Open post opens
 // the writer for the card on show. View state only — nothing here writes.
-var ctView = "table", ctCardIdx = 0;
+var ctView = "table", ctCardIdx = 0, ctdDirty = false;
 function ctSetView(v) {
+  if (v !== ctView && ctdDirty && !window.confirm("Unsaved edits on this card — leave the card view anyway?")) return;
   ctView = v;
   if (v === "cards" && typeof ctDrill !== "undefined" && ctDrill) closeDrill();
   render();
 }
 function deckGo(i) {
   if (!filtered.length) return;
-  ctCardIdx = Math.max(0, Math.min(filtered.length - 1, i));
+  var n = Math.max(0, Math.min(filtered.length - 1, i));
+  if (n !== ctCardIdx && ctdDirty && !window.confirm("Unsaved edits on this card — move on without saving?")) {
+    var sl = document.getElementById('ctDeckSlider');
+    if (sl) sl.value = ctCardIdx;
+    return;
+  }
+  ctCardIdx = n;
   renderDeck();
+}
+function ctdMarkDirty() { ctdDirty = true; }
+function ctdFlagToggle(which) {
+  var rem = document.getElementById('ctdFlagRemove');
+  var rep = document.getElementById('ctdFlagRepost');
+  if (which === "remove" && rem && rem.checked && rep) rep.checked = false;
+  if (which === "repost" && rep && rep.checked && rem) rem.checked = false;
+  ctdDirty = true;
+}
+var CTD_PILLAR_TYPE_ID = "4411f7d3-a4bb-8180-81c9-dcdb0bc48684";
+function ctdEdFld(label, key, v, rows) {
+  var empty = !(v || "").trim();
+  var input = rows
+    ? '<textarea class="ctd-edit" data-f="' + key + '" rows="' + rows + '" oninput="ctdMarkDirty()">' + esc(v || "") + '</textarea>'
+    : '<input class="ctd-edit" type="text" data-f="' + key + '" value="' + esc(v || "") + '" oninput="ctdMarkDirty()">';
+  return '<div class="ctd-f' + (empty ? ' ctd-incomplete' : '') + '"><div class="ctd-fl">' + label + (empty ? ' — incomplete' : '') + '</div>' + input + '</div>';
 }
 function renderDeck() {
   var stage = document.getElementById('ctDeckStage');
@@ -3366,27 +3400,135 @@ function renderDeck() {
   if (ctCardIdx >= filtered.length) ctCardIdx = filtered.length - 1;
   if (ctCardIdx < 0) ctCardIdx = 0;
   var row = filtered[ctCardIdx];
+  ctdDirty = false;
   count.textContent = (ctCardIdx + 1) + " of " + filtered.length;
   slider.max = filtered.length - 1; slider.value = ctCardIdx;
   var img = (row.backgroundImage || "").trim();
   var imgHtml = img
     ? '<img class="ctd-img" src="' + esc(img) + '" alt="" onerror="this.outerHTML=\'<div class=&quot;ctd-img ctd-noimg&quot;>No thumbnail</div>\'">'
     : '<div class="ctd-img ctd-noimg">No thumbnail</div>';
-  function fld(label, v, cls) {
-    if (!v) return '<div class="ctd-f ctd-incomplete"><div class="ctd-fl">' + label + ' — incomplete</div><div class="ctd-fv">Empty</div></div>';
-    return '<div class="ctd-f"><div class="ctd-fl">' + label + '</div><div class="ctd-fv' + (cls ? ' ' + cls : '') + '">' + esc(v) + '</div></div>';
-  }
+  var flags = (row.flag || "").split(", ").filter(Boolean);
+  var isRepost = flags.indexOf("Remove and repost") >= 0;
+  var isRemove = !isRepost && flags.indexOf("Remove") >= 0;
+  var isPillar = (row.type || []).indexOf(CTD_PILLAR_TYPE_ID) >= 0;
+  var hasParent = (row.parentAsset || []).length > 0;
+  var pillarBtn = isPillar ? ''
+    : hasParent
+      ? '<button type="button" class="ghost" disabled title="This post already hangs off a pillar">Has a pillar</button>'
+      : '<button type="button" id="ctdPillarBtn" onclick="ctdWritePillar();return false;" title="Create a pillar for this post, written from the research and information chain behind it, and hang this post off it">Write pillar</button>';
   stage.innerHTML =
     '<div class="ctd-card">' +
-      (row.platformTitle
-        ? '<div class="ctd-pt">' + esc(row.platformTitle) + '</div>'
-        : '<div class="ctd-pt ctd-incomplete">Platform Title — incomplete</div>') +
+      (row.flag ? '<div class="ctd-banner">⚑ Flagged: ' + esc(row.flag) + '</div>' : '') +
+      ctdEdFld('Platform Title', 'platformTitle', row.platformTitle, 2) +
       imgHtml +
       '<div class="ctd-name">' + esc(row.name || "") + '</div>' +
-      fld('Blurb', row.description) +
-      fld('Content', row.body, 'ctd-body') +
-      fld('Hashtags', row.hashtags) +
+      ctdEdFld('Blurb', 'description', row.description, 2) +
+      ctdEdFld('Content', 'body', row.body, 10) +
+      ctdEdFld('Hashtags', 'hashtags', row.hashtags, 0) +
+      '<div class="ctd-flags">' +
+        '<label class="ctd-flag"><input type="checkbox" id="ctdFlagRemove"' + (isRemove ? ' checked' : '') + ' onchange="ctdFlagToggle(\'remove\')"> Remove</label>' +
+        '<label class="ctd-flag"><input type="checkbox" id="ctdFlagRepost"' + (isRepost ? ' checked' : '') + ' onchange="ctdFlagToggle(\'repost\')"> Remove and repost</label>' +
+      '</div>' +
+      '<div class="ctd-actions">' +
+        '<button type="button" onclick="ctdSave();return false;">Save changes</button>' +
+        pillarBtn +
+        '<span class="ctd-save-status" id="ctdSaveStatus"></span>' +
+      '</div>' +
     '</div>';
+}
+async function ctdSave() {
+  var row = filtered[ctCardIdx];
+  if (!row) return;
+  var stage = document.getElementById('ctDeckStage');
+  var status = document.getElementById('ctdSaveStatus');
+  var map = { platformTitle: "Platform Title", description: "Description", body: "Body", hashtags: "Hashtags" };
+  var props = {};
+  Object.keys(map).forEach(function (k) {
+    var el = stage.querySelector('[data-f="' + k + '"]');
+    if (el && el.value !== (row[k] || "")) props[map[k]] = el.value;
+  });
+  var rem = document.getElementById('ctdFlagRemove');
+  var rep = document.getElementById('ctdFlagRepost');
+  var flagArr = (rep && rep.checked) ? ["Remove and repost"] : ((rem && rem.checked) ? ["Remove"] : []);
+  if (flagArr.join(", ") !== (row.flag || "")) props["Flag"] = flagArr;
+  if (!Object.keys(props).length) { status.textContent = "Nothing to save."; return; }
+  status.textContent = "Saving…";
+  try {
+    await workerCallWithPin("updateContent", { rowId: row.id, properties: props });
+    Object.keys(map).forEach(function (k) { if (props[map[k]] != null) row[k] = props[map[k]]; });
+    if (props.Flag) row.flag = props.Flag.join(", ");
+    ctdDirty = false;
+    renderDeck();
+    document.getElementById('ctdSaveStatus').textContent = "Saved ✓";
+  } catch (e) {
+    status.textContent = "Save failed: " + e.message;
+  }
+}
+function ctdPillarBody(row) {
+  function names(ids, map) { return (ids || []).map(function (id) { return map[id] || ""; }).filter(Boolean).join(", "); }
+  var L = [];
+  L.push("PILLAR — the source document for: " + (row.name || ""));
+  L.push("");
+  L.push("THE IDEA");
+  L.push(row.description || row.platformTitle || row.name || "");
+  if (row.audience) { L.push(""); L.push("AUDIENCE"); L.push(row.audience); }
+  L.push(""); L.push("THE CHAIN THAT PRODUCED THIS POST");
+  var hub = names(row.hub, hubNames); if (hub) L.push("Hub: " + hub);
+  var topic = (row.topic && row.topic[0]) ? (topicRows[row.topic[0]] || {}) : {};
+  if (topic.name) L.push("Topic: " + topic.name + (topic.keywords ? " — keywords: " + topic.keywords : ""));
+  var niche = (row.niche && row.niche[0]) ? (nicheRows[row.niche[0]] || {}) : {};
+  if (niche.name) L.push("Niche: " + niche.name + (niche.keywords ? " — keywords: " + niche.keywords : "") + (niche.audience ? " — audience: " + niche.audience : ""));
+  var run = (row.run && row.run[0]) ? (runRows[row.run[0]] || {}) : {};
+  if (run.name) {
+    L.push("Run: " + run.name);
+    if (run.keywords) L.push("Run keywords: " + run.keywords);
+    if (run.method) L.push("Method: " + run.method);
+    if (run.brief) L.push("Brief: " + run.brief);
+  }
+  var recipe = [];
+  if (row.archetype) recipe.push("Archetype: " + row.archetype);
+  if (row.angle) recipe.push("Angle: " + row.angle);
+  if (row.ideaSource) recipe.push("Idea source: " + row.ideaSource);
+  if (row.hook) recipe.push("Hook: " + row.hook);
+  if (row.arcPick) recipe.push("Arc: " + row.arcPick);
+  if (row.proof) recipe.push("Proof: " + row.proof);
+  if ((row.closeRule || []).length) recipe.push("Close: " + row.closeRule.join(", "));
+  var style = names(row.style, styleNames); if (style) recipe.push("Style: " + style);
+  if (recipe.length) { L.push(""); L.push("THE RECIPE"); L.push(recipe.join("\n")); }
+  L.push(""); L.push("THE FIRST FORM — the post this pillar was written from");
+  if (row.platformTitle) L.push("Platform title: " + row.platformTitle);
+  if (row.body) L.push(row.body);
+  if (row.postCaption) { L.push(""); L.push("Post caption:"); L.push(row.postCaption); }
+  if (row.hashtags) L.push("Hashtags: " + row.hashtags);
+  if (row.location) L.push("Published at: " + row.location);
+  return L.join("\n");
+}
+async function ctdWritePillar() {
+  var row = filtered[ctCardIdx];
+  if (!row) return;
+  var status = document.getElementById('ctdSaveStatus');
+  var btn = document.getElementById('ctdPillarBtn');
+  if ((row.parentAsset || []).length) { status.textContent = "This post already hangs off a pillar."; return; }
+  if (btn) btn.disabled = true;
+  status.textContent = "Writing pillar…";
+  try {
+    var hubName = (row.hub || []).map(function (id) { return hubNames[id] || ""; }).filter(Boolean)[0] || "";
+    var runName = (row.run || []).map(function (id) { return runNames[id] || ""; }).filter(Boolean)[0] || "";
+    var res = await workerCallWithPin("createContent", { properties: {
+      "Name": row.name, "Status": "Development", "Type": "pillar",
+      "Hub": hubName, "Run": runName,
+      "Body": ctdPillarBody(row), "Description": row.description || ""
+    }, createNew: {} });
+    var pid = res && res.rowId;
+    if (!pid) throw new Error("the pillar was created but its id did not come back");
+    await workerCallWithPin("updateContent", { rowId: row.id, properties: { "Parent Post": [pid] } });
+    row.parentAsset = [pid];
+    renderDeck();
+    document.getElementById('ctdSaveStatus').textContent = "Pillar written ✓ — it sits in this run as Development; publish it in the dash to make it active.";
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    status.textContent = "Pillar failed: " + e.message;
+  }
 }
 document.getElementById('ctViewTable').addEventListener('click', function () { ctSetView("table"); });
 document.getElementById('ctViewCards').addEventListener('click', function () { ctSetView("cards"); });
@@ -3446,6 +3588,7 @@ var ctTblSortUI = createSortDialog({
   // exactly the state removing every level by hand produces — and the
   // dialog stays open, like the other pills.
   presets: [
+    { label: "Readiness · Status · Platform · Hub", keys: ["readiness", "status", "platform", "hub"] },
     { label: "Status \u00b7 Hub \u00b7 Type \u00b7 Created", keys: ["status", "hub", "type", "created"] },
     { label: "Hub \u00b7 Topic \u00b7 Niche \u00b7 Run", keys: ["hub", "topic", "niche", "run"] },
     { label: "Clear all", keys: [] }
@@ -3507,7 +3650,7 @@ syncCtTblSortDialog();
 // filter is active, and the button reads Done while the list is
 // open. Same component shape as createSortDialog, so sort and
 // filter feel like one interface.
-var CT_FILTER_FIELDS = ["hub", "status", "readiness", "platform", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
+var CT_FILTER_FIELDS = ["hub", "status", "readiness", "platform", "flag", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
   var col = columnByKey(key);
