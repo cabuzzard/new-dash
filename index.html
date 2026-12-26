@@ -718,6 +718,7 @@
   </div>
   <div id="ctDeck" style="display:none">
     <div class="ctd-nav">
+      <button id="ctDeckBack" class="ghost" type="button" style="display:none">‹ Back to group</button>
       <button id="ctDeckPrev" class="ghost" type="button">‹ Prev</button>
       <span id="ctDeckCount" class="ctd-count"></span>
       <input id="ctDeckSlider" type="range" min="0" max="0" value="0" step="1" title="Scroll through the cards">
@@ -729,6 +730,7 @@
   <div id="ctDrillView" style="display:none">
     <div class="ct-drill-bar">
       <button id="ctDrillBack" class="ghost" type="button">‹ Back to table</button>
+      <button id="ctDrillCards" class="ghost" type="button" title="Flip through just these posts as cards">🂡 Cards</button>
       <span id="ctDrillTitle" class="ct-drill-title"></span>
     </div>
     <div class="table-wrap"><table class="out"><tbody id="ctDrillBody"></tbody></table></div>
@@ -2780,6 +2782,7 @@ function renderDrill() {
 function closeDrill() {
   if (!ctDrill) return;
   ctDrill = null;
+  if (typeof ctDeckScopeIds !== "undefined") ctDeckScopeIds = null;
   document.getElementById('ctDrillView').style.display = "none";
   document.getElementById('ctDrillBody').innerHTML = "";
   document.getElementById('tableWrap').style.display = "";
@@ -3315,8 +3318,9 @@ function render() {
   groupDrill = [];
   var body = document.getElementById('outBody');
   var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
-  document.getElementById('tableWrap').style.display = deckOn ? "none" : "";
-  document.getElementById('topScroll').style.display = deckOn ? "none" : "";
+  document.getElementById('tableWrap').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
+  document.getElementById('topScroll').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
+  document.getElementById('ctDrillView').style.display = deckOn ? "none" : (ctDrill ? "" : "none");
   document.getElementById('ctDeck').style.display = deckOn ? "" : "none";
   document.getElementById('ctViewTable').classList.toggle('active', !deckOn);
   document.getElementById('ctViewCards').classList.toggle('active', deckOn);
@@ -3353,7 +3357,19 @@ function render() {
 // title (its Name), blurb (Description), content (Body), hashtags. Flip
 // through with Prev / Next, the slider, or the arrow keys; Open post opens
 // the writer for the card on show. View state only — nothing here writes.
-var ctView = "table", ctCardIdx = 0, ctdDirty = false;
+var ctView = "table", ctCardIdx = 0, ctdDirty = false, ctDeckScopeIds = null;
+// The deck's list: when opened from a drill-in group it is scoped to that
+// group's posts only (Evan, Dec 26 2026 — the deck was stuck at the top
+// level, showing all 1181 while he stood in a 5-post group); otherwise it
+// is the table's filtered list.
+function deckRows() {
+  if (ctDeckScopeIds) {
+    var byId = {};
+    allRows.forEach(function (r) { byId[r.id] = r; });
+    return ctDeckScopeIds.map(function (id) { return byId[id]; }).filter(function (r) { return !!r; });
+  }
+  return filtered;
+}
 function ctSetView(v) {
   if (v !== ctView && ctdDirty && !window.confirm("Unsaved edits on this card — leave the card view anyway?")) return;
   ctView = v;
@@ -3361,8 +3377,9 @@ function ctSetView(v) {
   render();
 }
 function deckGo(i) {
-  if (!filtered.length) return;
-  var n = Math.max(0, Math.min(filtered.length - 1, i));
+  var list = deckRows();
+  if (!list.length) return;
+  var n = Math.max(0, Math.min(list.length - 1, i));
   if (n !== ctCardIdx && ctdDirty && !window.confirm("Unsaved edits on this card — move on without saving?")) {
     var sl = document.getElementById('ctDeckSlider');
     if (sl) sl.value = ctCardIdx;
@@ -3391,18 +3408,20 @@ function renderDeck() {
   var stage = document.getElementById('ctDeckStage');
   var count = document.getElementById('ctDeckCount');
   var slider = document.getElementById('ctDeckSlider');
-  if (!filtered.length) {
+  document.getElementById('ctDeckBack').style.display = ctDeckScopeIds ? "" : "none";
+  var list = deckRows();
+  if (!list.length) {
     stage.innerHTML = '<div class="ctd-empty">No posts in this view.</div>';
     count.textContent = "0 of 0";
     slider.max = 0; slider.value = 0;
     return;
   }
-  if (ctCardIdx >= filtered.length) ctCardIdx = filtered.length - 1;
+  if (ctCardIdx >= list.length) ctCardIdx = list.length - 1;
   if (ctCardIdx < 0) ctCardIdx = 0;
-  var row = filtered[ctCardIdx];
+  var row = list[ctCardIdx];
   ctdDirty = false;
-  count.textContent = (ctCardIdx + 1) + " of " + filtered.length;
-  slider.max = filtered.length - 1; slider.value = ctCardIdx;
+  count.textContent = (ctCardIdx + 1) + " of " + list.length;
+  slider.max = list.length - 1; slider.value = ctCardIdx;
   var img = (row.backgroundImage || "").trim();
   var imgHtml = img
     ? '<img class="ctd-img" src="' + esc(img) + '" alt="" onerror="this.outerHTML=\'<div class=&quot;ctd-img ctd-noimg&quot;>No thumbnail</div>\'">'
@@ -3437,7 +3456,7 @@ function renderDeck() {
     '</div>';
 }
 async function ctdSave() {
-  var row = filtered[ctCardIdx];
+  var row = deckRows()[ctCardIdx];
   if (!row) return;
   var stage = document.getElementById('ctDeckStage');
   var status = document.getElementById('ctdSaveStatus');
@@ -3504,7 +3523,7 @@ function ctdPillarBody(row) {
   return L.join("\n");
 }
 async function ctdWritePillar() {
-  var row = filtered[ctCardIdx];
+  var row = deckRows()[ctCardIdx];
   if (!row) return;
   var status = document.getElementById('ctdSaveStatus');
   var btn = document.getElementById('ctdPillarBtn');
@@ -3531,12 +3550,20 @@ async function ctdWritePillar() {
   }
 }
 document.getElementById('ctViewTable').addEventListener('click', function () { ctSetView("table"); });
-document.getElementById('ctViewCards').addEventListener('click', function () { ctSetView("cards"); });
+document.getElementById('ctViewCards').addEventListener('click', function () { ctDeckScopeIds = null; ctCardIdx = 0; ctSetView("cards"); });
+document.getElementById('ctDrillCards').addEventListener('click', function () {
+  if (!ctDrill) return;
+  ctDeckScopeIds = ctDrill.ids.slice();
+  ctCardIdx = 0;
+  ctSetView("cards");
+});
+document.getElementById('ctDeckBack').addEventListener('click', function () { ctSetView("table"); });
 document.getElementById('ctDeckPrev').addEventListener('click', function () { deckGo(ctCardIdx - 1); });
 document.getElementById('ctDeckNext').addEventListener('click', function () { deckGo(ctCardIdx + 1); });
 document.getElementById('ctDeckSlider').addEventListener('input', function () { deckGo(parseInt(this.value, 10) || 0); });
 document.getElementById('ctDeckOpen').addEventListener('click', function () {
-  if (filtered.length && filtered[ctCardIdx]) openWriteModal(filtered[ctCardIdx].id);
+  var list = deckRows();
+  if (list.length && list[ctCardIdx]) openWriteModal(list[ctCardIdx].id);
 });
 document.addEventListener('keydown', function (e) {
   if (ctView !== "cards") return;
