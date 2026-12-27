@@ -1877,6 +1877,7 @@ var sortAddDir = 1; // direction for the next sort level added from the panel
 function defaultSortLevels() { return [{ key: "status", dir: 1, header: true, xc: true }, { key: "hub", dir: 1, header: true, xc: true }, { key: "type", dir: 1, header: true, xc: true }, { key: "created", dir: 1, header: true, xc: true }]; }
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var ctQueueScope = null;
+var ctWeekScope = false;
 (function () {
   try {
     var q = new URLSearchParams(window.location.search);
@@ -1889,12 +1890,17 @@ var ctQueueScope = null;
       if (!valid) sk = "deadline";
       sortLevels = [{ key: sk, dir: 1, header: false, xc: false }];
     }
+    if (q.get("week")) {
+      ctWeekScope = true;
+      sortLevels = [{ key: "deadline", dir: 1, header: true, xc: true }];
+    }
   } catch (e) {}
 })();
 (function () {
   var qc = document.getElementById('ctQueueClear');
   if (qc) qc.addEventListener('click', function () {
     ctQueueScope = null;
+    ctWeekScope = false;
     try { history.replaceState(null, "", window.location.pathname); } catch (e) {}
     render();
   });
@@ -2193,6 +2199,18 @@ function currentFiltered() {
     var keep = {};
     ctQueueScope.forEach(function (id) { keep[id] = true; });
     rows = rows.filter(function (row) { return !!keep[row.id]; });
+  }
+  // Week scope (Evan, Dec 26 2026): a ?week=1 link shows this week's
+  // approvals — Publish posts with a deadline from today through the next
+  // 6 days — arranged by day (the deadline sort groups them under dates).
+  if (ctWeekScope) {
+    var isoDay = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    var nowD = new Date();
+    var lo = isoDay(nowD), hi = isoDay(new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + 6));
+    rows = rows.filter(function (row) {
+      var dl = String(row.deadline || "").slice(0, 10);
+      return row.status === "Publish" && /^\d{4}-\d{2}-\d{2}$/.test(dl) && dl >= lo && dl <= hi;
+    });
   }
   return rows;
 }
@@ -3359,8 +3377,9 @@ function render() {
   var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
   var qb = document.getElementById('ctQueueBar');
   if (qb) {
-    qb.style.display = ctQueueScope ? "" : "none";
-    if (ctQueueScope) document.getElementById('ctQueueBarText').textContent = "Approval queue — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + (sortLevels.length ? " · sorted by " + columnByKey(sortLevels[0].key).label + " ↑" : "");
+    qb.style.display = (ctQueueScope || ctWeekScope) ? "" : "none";
+    if (ctWeekScope) document.getElementById('ctQueueBarText').textContent = "This week's approvals — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + " · arranged by day";
+    else if (ctQueueScope) document.getElementById('ctQueueBarText').textContent = "Approval queue — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + (sortLevels.length ? " · sorted by " + columnByKey(sortLevels[0].key).label + " ↑" : "");
   }
   document.getElementById('tableWrap').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
   document.getElementById('topScroll').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
