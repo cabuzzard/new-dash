@@ -638,6 +638,7 @@
 
   <div class="page-tabs">
     <button id="tabBtnContent" class="page-tab active" type="button">Content</button>
+    <button id="tabBtnApprovals" class="page-tab" type="button">Approvals</button>
     <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
     <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
     <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
@@ -3450,6 +3451,10 @@ function render() {
   document.getElementById('ctViewTable').classList.toggle('active', !deckOn && !ctApprovalsView);
   document.getElementById('ctViewCards').classList.toggle('active', deckOn);
   document.getElementById('ctViewApprovals').classList.toggle('active', ctApprovalsView);
+  var tabAppr = document.getElementById('tabBtnApprovals');
+  if (tabAppr) tabAppr.classList.toggle('active', ctApprovalsView);
+  var tabCont = document.getElementById('tabBtnContent');
+  if (tabCont && ctApprovalsView) tabCont.classList.remove('active');
   if (deckOn) {
     body.innerHTML = "";
     ctdFollowAnchor = true; // a data/sort refresh keeps the same card in view
@@ -3699,7 +3704,7 @@ async function ctdWritePillar() {
 document.getElementById('ctViewTable').addEventListener('click', function () { ctApprovalsView = false; ctSetView("table"); });
 document.getElementById('ctViewCards').addEventListener('click', function () { ctApprovalsView = false; ctDeckScopeIds = null; ctCardIdx = 0; ctSetView("cards"); });
 document.getElementById('ctViewApprovals').addEventListener('click', function () { ctApprovalsView = true; render(); });
-document.getElementById('ctApprovalsBack').addEventListener('click', function () { ctApprovalsView = false; render(); });
+document.getElementById('ctApprovalsBack').addEventListener('click', function () { ctApprovalsView = false; showDashTab("content"); render(); });
 document.getElementById('ctApprovalsBody').addEventListener('click', function (e) {
   var b = e.target && e.target.closest ? e.target.closest('[data-appr-open]') : null;
   if (!b) return;
@@ -11995,6 +12000,7 @@ document.getElementById('sdCopyBtn').addEventListener('click', function () {
 });
 
 document.getElementById('tabBtnContent').addEventListener('click', function () { showDashTab("content"); });
+document.getElementById('tabBtnApprovals').addEventListener('click', function () { showDashTab("content"); ctApprovalsView = true; render(); });
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
