@@ -440,13 +440,7 @@
   .grp-go { opacity: .55; margin-left: 6px; }
   .ct-drill-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
   .ct-queue-bar { display: flex; align-items: center; gap: 10px; margin: 12px 0; padding: 10px 12px; border: 1px solid #2fae5f; border-radius: 8px; font-weight: 600; }
-  .ct-appr-day { font-weight: 700; margin: 16px 0 6px; }
-  .ct-appr-pastdue { color: #e06c5a; }
-  .ct-appr-row { display: flex; align-items: baseline; gap: 10px; padding: 6px 4px; border-bottom: 1px solid rgba(128,128,128,.25); }
-  .ct-appr-name { background: none; border: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: inherit; text-align: left; }
-  .ct-appr-name:hover { text-decoration: underline; }
-  .ct-appr-meta { opacity: .75; font-size: .9em; }
-  .ct-appr-flag { color: #2fae5f; font-weight: 700; }
+
   .ct-drill-title { font-size: 15px; color: #e8ece9; }
   .ct-drill-copy { display: inline-block; padding: 6px 8px 4px 0; background: none; border: none; color: #8a978d; font-size: 12.5px; cursor: pointer; text-align: left; white-space: nowrap; }
   .ct-drill-copy:hover { color: #cfe3d4; text-decoration: underline; }
@@ -638,7 +632,6 @@
 
   <div class="page-tabs">
     <button id="tabBtnContent" class="page-tab active" type="button">Content</button>
-    <button id="tabBtnApprovals" class="page-tab" type="button">Approvals</button>
     <button id="tabBtnLinks" class="page-tab" type="button">Links</button>
     <button id="tabBtnToDo" class="page-tab" type="button">To Do</button>
     <button id="tabBtnChecklist" class="page-tab" type="button">Checklist</button>
@@ -659,7 +652,6 @@
     <span id="ctFilterReadout" class="dsort-readout"></span>
     <button id="ctViewTable" class="ghost active" type="button" title="The rows table">Table</button>
     <button id="ctViewCards" class="ghost" type="button" title="The same posts as cards — flip through them one at a time">🂡 Cards</button>
-    <button id="ctViewApprovals" class="ghost" type="button" title="Everything waiting on your approval — past due first, then this week by day">Approvals</button>
     <button id="grpExpand" class="ghost" title="Expand every group">Expand all</button>
     <button id="grpCollapse" class="ghost" title="Collapse every group">Collapse all</button>
     <button id="colGroupAdd" class="ghost" style="display:none" title="Create a column group — drag column headers into it, click it to hide or show its columns">+ Add group</button>
@@ -731,13 +723,6 @@
       <thead><tr id="outHead"></tr></thead>
       <tbody id="outBody"></tbody>
     </table>
-  </div>
-  <div id="ctApprovals" style="display:none">
-    <div class="ct-drill-bar">
-      <button id="ctApprovalsBack" class="ghost" type="button">‹ Back to table</button>
-      <span id="ctApprovalsTitle" class="ct-drill-title"></span>
-    </div>
-    <div id="ctApprovalsBody"></div>
   </div>
   <div id="ctDeck" style="display:none">
     <div class="ctd-nav">
@@ -1832,7 +1817,7 @@ var COLUMNS = [
   { key: "ctaLink", label: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Post", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", kind: "select", opts: "assetTypeOptions" },
-  { key: "deadline", label: "Deadline", kind: "date" },
+  { key: "deadline", label: "Due Date", kind: "date" },
   { key: "created", label: "Created", kind: "date" }
 ];
 var PROP_NAME = {
@@ -1841,7 +1826,7 @@ var PROP_NAME = {
   hashtags: "Hashtags", altText: "Alt Text", imageDirection: "Image Direction",
   description: "Description", textDirection: "Text Direction", backgroundImage: "Background / Post Image",
   ctaLink: "Call to Action", parentAsset: "Parent Post",
-  assetType: "Asset Type", deadline: "Deadline", status: "Status", readiness: "Readiness", platform: "Platform", flag: "Flag", toDo: "To Do",
+  assetType: "Asset Type", deadline: "Due Date", status: "Status", readiness: "Readiness", platform: "Platform", flag: "Flag", toDo: "To Do",
   style: "Style", niche: "Niche", topic: "Topic", type: "Type"
 };
 var VALUE_INPUTS = ["bulkText", "bulkLong", "bulkDate", "bulkUrl", "bulkHubSel", "bulkRunSel", "bulkParentSel", "bulkStyleSel", "bulkNicheSel", "bulkTypeSel", "bulkTopicSel", "bulkOptInput"];
@@ -1870,7 +1855,7 @@ var MODAL_FIELDS = [
   { key: "ctaLink", label: "Call to Action", prop: "Call to Action", kind: "url" },
   { key: "parentAsset", label: "Parent Post", prop: "Parent Post", kind: "relation", rel: "content" },
   { key: "assetType", label: "Asset Type", prop: "Asset Type", kind: "select", opts: "assetTypeOptions" },
-  { key: "deadline", label: "Deadline", prop: "Deadline", kind: "date" },
+  { key: "deadline", label: "Due Date", prop: "Deadline", kind: "date" },
   { key: "toDo", label: "To Do", prop: "To Do", kind: "longtext" },
   { key: "type", label: "Type", prop: "Type", kind: "relation", rel: "types" },
   { key: "style", label: "Style", prop: "Style", kind: "relation", rel: "styles" },
@@ -1894,7 +1879,6 @@ function defaultSortLevels() { return [{ key: "status", dir: 1, header: true, xc
 var sortLevels = defaultSortLevels(); // ordered sort levels; plain click replaces, Ctrl+click adds, Alt+click removes
 var ctQueueScope = null;
 var ctWeekScope = false;
-var ctApprovalsView = false;
 (function () {
   try {
     var q = new URLSearchParams(window.location.search);
@@ -1911,7 +1895,6 @@ var ctApprovalsView = false;
       ctWeekScope = true;
       sortLevels = [{ key: "deadline", dir: 1, header: true, xc: true }];
     }
-    if (q.get("approvals")) ctApprovalsView = true;
   } catch (e) {}
 })();
 (function () {
@@ -2199,49 +2182,6 @@ function ctFilterMatches(row, f) {
   if (f.op === "is <") return v !== "" && ctCompareScalar(v, t) < 0;
   if (f.op === "is >") return v !== "" && ctCompareScalar(v, t) > 0;
   return true;
-}
-
-// Approvals view (Evan, Dec 28 2026): everything waiting on his word —
-// Past due first (Publish, deadline before today), then this week grouped
-// by day. Clicking a post name opens that post alone in the table.
-function renderApprovals() {
-  var body = document.getElementById('ctApprovalsBody');
-  var title = document.getElementById('ctApprovalsTitle');
-  var isoDay = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-  var nowD = new Date();
-  var today = isoDay(nowD);
-  var days = [];
-  for (var i = 0; i < 7; i++) days.push(isoDay(new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate() + i)));
-  var dayLabel = function (iso) {
-    var p = iso.split("-");
-    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  };
-  var isAppr = function (r) { return String(r.flag || "").split(",").map(function (s) { return s.trim(); }).indexOf("Approved") >= 0; };
-  var rowHtml = function (r) {
-    var meta = [];
-    meta.push(r.platform || "no platform");
-    var hubs = (r.hub || []).map(function (id) { return hubNames[id] || id; }).join(", ");
-    if (hubs) meta.push(hubs);
-    if (!String(r.postCaption || "").trim()) meta.push("caption empty");
-    var flag = isAppr(r) ? ' <span class="ct-appr-flag">Approved</span>' : "";
-    return '<div class="ct-appr-row"><button type="button" class="ct-appr-name" data-appr-open="' + esc(r.id) + '">' + esc(r.name || "(untitled)") + '</button><span class="ct-appr-meta">' + esc(meta.join(" · ")) + '</span>' + flag + '</div>';
-  };
-  var hasDate = function (r) { return /^\d{4}-\d{2}-\d{2}$/.test(String(r.deadline || "").slice(0, 10)); };
-  var pub = allRows.filter(function (r) { return r.status === "Publish" && hasDate(r); });
-  var pastDue = pub.filter(function (r) { return String(r.deadline).slice(0, 10) < today; }).sort(function (a, b) { return a.deadline < b.deadline ? -1 : 1; });
-  var html = "";
-  var total = 0;
-  html += '<div class="ct-appr-day ct-appr-pastdue">Past due — ' + pastDue.length + '</div>';
-  html += pastDue.length ? pastDue.map(rowHtml).join("") : '<div class="ct-appr-meta">Nothing past due.</div>';
-  total += pastDue.length;
-  days.forEach(function (iso, i) {
-    var rows = pub.filter(function (r) { return String(r.deadline).slice(0, 10) === iso; }).sort(function (a, b) { return String(a.name || "") < String(b.name || "") ? -1 : 1; });
-    if (!rows.length) return;
-    html += '<div class="ct-appr-day">' + (i === 0 ? "Today — " : "") + esc(dayLabel(iso)) + ' — ' + rows.length + '</div>' + rows.map(rowHtml).join("");
-    total += rows.length;
-  });
-  body.innerHTML = html;
-  title.textContent = "Approvals — " + total + " waiting";
 }
 
 function currentFiltered() {
@@ -3435,26 +3375,19 @@ function render() {
   groupRowIds = [];
   groupDrill = [];
   var body = document.getElementById('outBody');
-  var deckOn = (typeof ctView !== "undefined" && ctView === "cards" && !ctApprovalsView);
+  var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
   var qb = document.getElementById('ctQueueBar');
   if (qb) {
-    qb.style.display = ((ctQueueScope || ctWeekScope) && !ctApprovalsView) ? "" : "none";
+    qb.style.display = (ctQueueScope || ctWeekScope) ? "" : "none";
     if (ctWeekScope) document.getElementById('ctQueueBarText').textContent = "This week's approvals — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + " · arranged by day";
     else if (ctQueueScope) document.getElementById('ctQueueBarText').textContent = "Approval queue — " + filtered.length + " post" + (filtered.length === 1 ? "" : "s") + (sortLevels.length ? " · sorted by " + columnByKey(sortLevels[0].key).label + " ↑" : "");
   }
-  document.getElementById('tableWrap').style.display = (deckOn || ctApprovalsView) ? "none" : (ctDrill ? "none" : "");
-  document.getElementById('topScroll').style.display = (deckOn || ctApprovalsView) ? "none" : (ctDrill ? "none" : "");
-  document.getElementById('ctDrillView').style.display = (deckOn || ctApprovalsView) ? "none" : (ctDrill ? "" : "none");
+  document.getElementById('tableWrap').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
+  document.getElementById('topScroll').style.display = deckOn ? "none" : (ctDrill ? "none" : "");
+  document.getElementById('ctDrillView').style.display = deckOn ? "none" : (ctDrill ? "" : "none");
   document.getElementById('ctDeck').style.display = deckOn ? "" : "none";
-  document.getElementById('ctApprovals').style.display = ctApprovalsView ? "" : "none";
-  if (ctApprovalsView) renderApprovals();
-  document.getElementById('ctViewTable').classList.toggle('active', !deckOn && !ctApprovalsView);
+  document.getElementById('ctViewTable').classList.toggle('active', !deckOn);
   document.getElementById('ctViewCards').classList.toggle('active', deckOn);
-  document.getElementById('ctViewApprovals').classList.toggle('active', ctApprovalsView);
-  var tabAppr = document.getElementById('tabBtnApprovals');
-  if (tabAppr) tabAppr.classList.toggle('active', ctApprovalsView);
-  var tabCont = document.getElementById('tabBtnContent');
-  if (tabCont && ctApprovalsView) tabCont.classList.remove('active');
   if (deckOn) {
     body.innerHTML = "";
     ctdFollowAnchor = true; // a data/sort refresh keeps the same card in view
@@ -3701,18 +3634,9 @@ async function ctdWritePillar() {
     status.textContent = "Pillar failed: " + e.message;
   }
 }
-document.getElementById('ctViewTable').addEventListener('click', function () { ctApprovalsView = false; ctSetView("table"); });
-document.getElementById('ctViewCards').addEventListener('click', function () { ctApprovalsView = false; ctDeckScopeIds = null; ctCardIdx = 0; ctSetView("cards"); });
-document.getElementById('ctViewApprovals').addEventListener('click', function () { ctApprovalsView = true; render(); });
-document.getElementById('ctApprovalsBack').addEventListener('click', function () { ctApprovalsView = false; showDashTab("content"); render(); });
-document.getElementById('ctApprovalsBody').addEventListener('click', function (e) {
-  var b = e.target && e.target.closest ? e.target.closest('[data-appr-open]') : null;
-  if (!b) return;
-  ctApprovalsView = false;
-  ctWeekScope = false;
-  ctQueueScope = [b.getAttribute('data-appr-open')];
-  render();
-});
+document.getElementById('ctViewTable').addEventListener('click', function () { ctSetView("table"); });
+document.getElementById('ctViewCards').addEventListener('click', function () { ctDeckScopeIds = null; ctCardIdx = 0; ctSetView("cards"); });
+
 document.getElementById('ctDrillCards').addEventListener('click', function () {
   if (!ctDrill) return;
   ctDeckScopeIds = ctDrill.ids.slice();
@@ -3777,6 +3701,7 @@ var ctTblSortUI = createSortDialog({
   // exactly the state removing every level by hand produces — and the
   // dialog stays open, like the other pills.
   presets: [
+    { label: "Due Date \u2191", keys: ["deadline"] },
     { label: "Readiness · Status · Platform · Hub", keys: ["readiness", "status", "platform", "hub"] },
     { label: "Status \u00b7 Hub \u00b7 Type \u00b7 Created", keys: ["status", "hub", "type", "created"] },
     { label: "Hub \u00b7 Topic \u00b7 Niche \u00b7 Run", keys: ["hub", "topic", "niche", "run"] },
@@ -12000,7 +11925,6 @@ document.getElementById('sdCopyBtn').addEventListener('click', function () {
 });
 
 document.getElementById('tabBtnContent').addEventListener('click', function () { showDashTab("content"); });
-document.getElementById('tabBtnApprovals').addEventListener('click', function () { showDashTab("content"); ctApprovalsView = true; render(); });
 document.getElementById('tabBtnLinks').addEventListener('click', function () { showDashTab("links"); });
 document.getElementById('tabBtnToDo').addEventListener('click', function () { showDashTab("todo"); });
 document.getElementById('tabBtnChecklist').addEventListener('click', function () { showDashTab("checklist"); });
