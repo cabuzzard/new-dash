@@ -764,6 +764,9 @@
 
   <div id="graphTab" style="display:none">
   <h1>asset graph</h1>
+  <h2 style="margin:14px 0 4px">funnels</h2>
+  <p class="lede" style="margin:0 0 6px">Every cluster funnel and the phone line it ends at. Click a funnel to draw it below.</p>
+  <div id="funnelList" style="margin:0 0 14px"></div>
   <p class="lede">One run drawn as a cluster: the pillar at the top, every post that hangs off it below, linked by Parent Post. Click any box to open that post in All Output.</p>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0">
     <label>Hub <select id="graphHubSel"></select></label>
@@ -6901,6 +6904,48 @@ function showDashTab(name) {
 var graphHub = null, graphRun = null;
 var GRAPH_PILLAR_TYPE = "4411f7d3-a4bb-8180-81c9-dcdb0bc48684";
 function graphIsPillar(r) { return (r.type || []).indexOf(GRAPH_PILLAR_TYPE) >= 0; }
+
+// --- funnel list (Evan, Dec 29 2026) ------------------------------------------
+// The Cluster Funnel type (Strategies DB): every run that holds a pillar is a
+// funnel. Its phone line is set by the Dec 29 2026 split — services and
+// coaching got their own Twilio numbers, marketing kept the original line.
+var FUNNEL_PHONES = {
+  "4301f7d3-a4bb-810b-a316-ec514a79df93": "(925) 590-2258", // handyman — services
+  "4341f7d3-a4bb-8123-8478-f48d0e2593b6": "(925) 590-2258", // property care — services
+  "4361f7d3-a4bb-81fe-b0f1-fb54a2c3a11e": "(925) 590-2258", // aquarium installs — services
+  "42d1f7d3-a4bb-8186-9023-ffcf813bec35": "(925) 590-2258", // woodworking — services
+  "43f1f7d3-a4bb-813b-a689-d38386db1c42": "(925) 567-1958", // coaching
+  "42d1f7d3-a4bb-8152-9d38-c09ed4aee442": "(925) 940-0014", // real estate marketing
+  "4311f7d3-a4bb-8172-b9c8-d9d32c343741": "(925) 940-0014"  // content production — marketing
+};
+function renderFunnels() {
+  var el = document.getElementById('funnelList');
+  if (!el) return;
+  var seen = {}, funnels = [];
+  allRows.forEach(function (r) {
+    if (!graphIsPillar(r)) return;
+    var runId = (r.run || [])[0]; if (!runId || seen[runId]) return;
+    seen[runId] = 1;
+    funnels.push({ name: String(r.name || '').split(' — Pillar')[0], runId: runId, hubId: (r.hub || [])[0] || null });
+  });
+  funnels.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  if (!funnels.length) { el.innerHTML = '<p class="live-note">No funnels yet — a funnel appears here when a run holds a pillar.</p>'; return; }
+  el.innerHTML = funnels.map(function (f) {
+    var phone = FUNNEL_PHONES[f.runId] || 'no line assigned';
+    var active = f.runId === graphRun;
+    return '<div data-funnel-run="' + f.runId + '" data-funnel-hub="' + (f.hubId || '') + '" style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 10px;margin:0 0 6px;border:1px solid ' + (active ? 'rgba(46,160,67,.7)' : 'rgba(128,128,128,.3)') + ';border-radius:8px;cursor:pointer">'
+      + '<strong>' + esc(f.name) + '</strong>'
+      + '<span class="live-note">' + esc(runNames[f.runId] || f.runId) + '</span>'
+      + '<span style="margin-left:auto">&#128222; ' + esc(phone) + '</span></div>';
+  }).join('');
+  Array.prototype.forEach.call(el.querySelectorAll('[data-funnel-run]'), function (row) {
+    row.addEventListener('click', function () {
+      graphRun = row.getAttribute('data-funnel-run');
+      graphHub = row.getAttribute('data-funnel-hub') || graphHub;
+      renderGraph();
+    });
+  });
+}
 function graphStatusRank(r) { return r.status === "Published" ? 0 : r.status === "Publish" ? 1 : r.status === "Idea" ? 2 : 3; }
 
 function renderGraph() {
@@ -6909,6 +6954,7 @@ function renderGraph() {
   var runSel = document.getElementById('graphRunSel');
   var countEl = document.getElementById('graphCount');
   if (!allRows.length) { wrap.innerHTML = '<p class="live-note">Content is still loading — try again in a moment.</p>'; return; }
+  renderFunnels();
   if (!graphRun) {
     for (var i = 0; i < allRows.length; i++) {
       if (graphIsPillar(allRows[i])) { graphRun = (allRows[i].run || [])[0] || null; graphHub = (allRows[i].hub || [])[0] || null; break; }
