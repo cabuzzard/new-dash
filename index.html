@@ -639,6 +639,7 @@
     <button id="tabBtnLogins" class="page-tab" type="button">Logins</button>
     <button id="tabBtnResearch" class="page-tab" type="button">Research Flow</button>
     <button id="tabBtnWriting" class="page-tab" type="button">Writing Ideas</button>
+    <button id="tabBtnGraph" class="page-tab" type="button">Graph</button>
   </div>
   <div id="contentTab">
   <h1>all output</h1>
@@ -761,6 +762,16 @@
     <div id="linksRows"></div>
   </div>
 
+  <div id="graphTab" style="display:none">
+  <h1>asset graph</h1>
+  <p class="lede">One run drawn as a cluster: the pillar at the top, every post that hangs off it below, linked by Parent Post. Click any box to open that post in All Output.</p>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0">
+    <label>Hub <select id="graphHubSel"></select></label>
+    <label>Run <select id="graphRunSel"></select></label>
+    <span id="graphCount" class="live-note"></span>
+  </div>
+  <div id="graphWrap" style="overflow:auto;border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:10px"></div>
+  </div>
   <div id="checklistTab" style="display:none">
     <h1>checklist</h1>
     <p class="lede">Every run against the hurdles to publication. (Hub build and the keyword checker now live in the Hubs tab.)</p>
@@ -6850,6 +6861,7 @@ function showDashTab(name) {
   document.getElementById('linksTab').style.display = name === "links" ? "" : "none";
   document.getElementById('todoTab').style.display = name === "todo" ? "" : "none";
   document.getElementById('checklistTab').style.display = name === "checklist" ? "" : "none";
+  document.getElementById('graphTab').style.display = name === "graph" ? "" : "none";
   document.getElementById('hubsTab').style.display = name === "hubs" ? "" : "none";
   document.getElementById('loginsTab').style.display = name === "logins" ? "" : "none";
   document.getElementById('researchTab').style.display = name === "research" ? "" : "none";
@@ -6859,6 +6871,7 @@ function showDashTab(name) {
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
   document.getElementById('tabBtnToDo').classList.toggle('active', name === "todo");
   document.getElementById('tabBtnChecklist').classList.toggle('active', name === "checklist");
+  document.getElementById('tabBtnGraph').classList.toggle('active', name === "graph");
   document.getElementById('tabBtnHubs').classList.toggle('active', name === "hubs");
   document.getElementById('tabBtnLogins').classList.toggle('active', name === "logins");
   document.getElementById('tabBtnResearch').classList.toggle('active', name === "research");
@@ -6869,6 +6882,7 @@ function showDashTab(name) {
   if (name === "research") { flushResearchSave(); loadResearchFlow(); }
   if (name === "writing") { flushWritingSave(); loadWritingIdeas(); }
   if (name === "checklist") loadChecklist();
+  if (name === "graph") renderGraph();
   if (name === "logins") loadLoginsTab();
   if (name === "hubs") { loadChecklist(); if (hubSubCurrent === "designer") loadSiteDesigner(); }
   if (name === "todo" && !todoTabLoaded) {
@@ -6878,6 +6892,114 @@ function showDashTab(name) {
   }
 }
 
+
+// --- asset graph tab (Evan, Dec 29 2026) --------------------------------------
+// A post clusters graph, like the old dash's graphing: one run drawn as
+// nodes and links. The pillar (Type = pillar) sits at the top; every post
+// whose Parent Post points at another post in the run hangs below it.
+// Clicking a node opens that post alone in All Output.
+var graphHub = null, graphRun = null;
+var GRAPH_PILLAR_TYPE = "4411f7d3-a4bb-8180-81c9-dcdb0bc48684";
+function graphIsPillar(r) { return (r.type || []).indexOf(GRAPH_PILLAR_TYPE) >= 0; }
+function graphStatusRank(r) { return r.status === "Published" ? 0 : r.status === "Publish" ? 1 : r.status === "Idea" ? 2 : 3; }
+
+function renderGraph() {
+  var wrap = document.getElementById('graphWrap');
+  var hubSel = document.getElementById('graphHubSel');
+  var runSel = document.getElementById('graphRunSel');
+  var countEl = document.getElementById('graphCount');
+  if (!allRows.length) { wrap.innerHTML = '<p class="live-note">Content is still loading — try again in a moment.</p>'; return; }
+  if (!graphRun) {
+    for (var i = 0; i < allRows.length; i++) {
+      if (graphIsPillar(allRows[i])) { graphRun = (allRows[i].run || [])[0] || null; graphHub = (allRows[i].hub || [])[0] || null; break; }
+    }
+  }
+  var hubIds = [];
+  allRows.forEach(function (r) { var h = (r.hub || [])[0]; if (h && hubIds.indexOf(h) < 0) hubIds.push(h); });
+  hubIds.sort(function (a, b) { return (hubNames[a] || "").localeCompare(hubNames[b] || ""); });
+  if (!graphHub || hubIds.indexOf(graphHub) < 0) graphHub = hubIds[0];
+  hubSel.innerHTML = hubIds.map(function (h) { return '<option value="' + h + '"' + (h === graphHub ? ' selected' : '') + '>' + esc(hubNames[h] || h) + '</option>'; }).join('');
+  var runIds = [];
+  allRows.forEach(function (r) { if ((r.hub || [])[0] === graphHub) { var rn = (r.run || [])[0]; if (rn && runIds.indexOf(rn) < 0) runIds.push(rn); } });
+  runIds.sort(function (a, b) { return (runNames[a] || "").localeCompare(runNames[b] || ""); });
+  if (!graphRun || runIds.indexOf(graphRun) < 0) graphRun = runIds[0];
+  runSel.innerHTML = runIds.map(function (rn) { return '<option value="' + rn + '"' + (rn === graphRun ? ' selected' : '') + '>' + esc(runNames[rn] || rn) + '</option>'; }).join('');
+  var rows = allRows.filter(function (r) { return (r.run || [])[0] === graphRun; });
+  countEl.textContent = rows.length + ' posts in this run';
+  if (!rows.length) { wrap.innerHTML = '<p class="live-note">No posts in this run yet.</p>'; return; }
+  var byId = {}; rows.forEach(function (r) { byId[r.id] = r; });
+  var children = {}, roots = [];
+  rows.forEach(function (r) {
+    var p = (r.parentAsset || [])[0];
+    if (p && byId[p] && p !== r.id) { (children[p] = children[p] || []).push(r); } else roots.push(r);
+  });
+  var byRankName = function (a, b) { return graphStatusRank(a) - graphStatusRank(b) || (a.name || "").localeCompare(b.name || ""); };
+  roots.sort(function (a, b) { return (graphIsPillar(b) ? 1 : 0) - (graphIsPillar(a) ? 1 : 0) || byRankName(a, b); });
+  Object.keys(children).forEach(function (k) { children[k].sort(byRankName); });
+  var NW = 232, NH = 68, GX = 18, GY = 118;
+  var pos = {}, maxDepth = 0;
+  function subtreeW(r, seen) {
+    if (seen[r.id]) return NW;
+    seen[r.id] = true;
+    var kids = children[r.id] || [];
+    if (!kids.length) return NW;
+    var w = 0; kids.forEach(function (k, i) { w += subtreeW(k, seen) + (i ? GX : 0); });
+    return Math.max(NW, w);
+  }
+  function place(r, x, depth, seen) {
+    if (seen[r.id]) return;
+    seen[r.id] = true;
+    var w = subtreeW(r, {});
+    pos[r.id] = { x: x + (w - NW) / 2, y: depth * GY };
+    if (depth > maxDepth) maxDepth = depth;
+    var cx = x;
+    (children[r.id] || []).forEach(function (k) { var kw = subtreeW(k, {}); place(k, cx, depth + 1, seen); cx += kw + GX; });
+  }
+  var seenAll = {}, totalW = 0;
+  roots.forEach(function (r, i) { var w = subtreeW(r, {}); place(r, totalW, 0, seenAll); totalW += w + (i < roots.length - 1 ? GX : 0); });
+  var W = Math.max(totalW, NW), H = (maxDepth + 1) * GY + 8;
+  var edges = '';
+  Object.keys(children).forEach(function (pid) {
+    var p = pos[pid]; if (!p) return;
+    var kids = children[pid].filter(function (k) { return pos[k.id]; });
+    if (!kids.length) return;
+    var px = p.x + NW / 2, py = p.y + NH, busY = py + (GY - NH) / 2;
+    edges += '<path d="M' + px + ' ' + py + ' L' + px + ' ' + busY + '" stroke="#999" stroke-width="2" fill="none"/>';
+    var xs = kids.map(function (k) { return pos[k.id].x + NW / 2; });
+    var minX = Math.min.apply(null, xs.concat([px])), maxX = Math.max.apply(null, xs.concat([px]));
+    edges += '<path d="M' + minX + ' ' + busY + ' L' + maxX + ' ' + busY + '" stroke="#999" stroke-width="2" fill="none"/>';
+    kids.forEach(function (k) { edges += '<path d="M' + (pos[k.id].x + NW / 2) + ' ' + busY + ' L' + (pos[k.id].x + NW / 2) + ' ' + pos[k.id].y + '" stroke="#999" stroke-width="2" fill="none"/>'; });
+  });
+  function wrapName(name) {
+    var words = (name || '').split(/\s+/), lines = [], cur = '';
+    words.forEach(function (w) { var t = (cur + ' ' + w).trim(); if (t.length > 27 && cur) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur);
+    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ').slice(0, 25) + '…'];
+    return lines.slice(0, 2);
+  }
+  var nodes = '';
+  rows.forEach(function (r) {
+    var p = pos[r.id]; if (!p) return;
+    var pillar = graphIsPillar(r);
+    var stroke = pillar ? '#0f7a3a' : r.status === 'Published' ? '#0f7a3a' : r.status === 'Publish' ? '#b57f17' : '#999999';
+    var fill = pillar ? '#0f7a3a' : '#ffffff';
+    var titleFill = pillar ? '#ffffff' : '#1a1a1a';
+    var metaFill = pillar ? '#dff2e6' : '#666666';
+    var titleSvg = wrapName(r.name).map(function (ln, i) { return '<text x="' + (p.x + NW / 2) + '" y="' + (p.y + 24 + i * 17) + '" text-anchor="middle" font-size="14" font-weight="bold" fill="' + titleFill + '">' + esc(ln) + '</text>'; }).join('');
+    var meta = (pillar ? 'PILLAR · ' : '') + (r.status || '') + (r.platform ? ' · ' + r.platform : '');
+    nodes += '<g data-graph-open="' + r.id + '" style="cursor:pointer"><rect x="' + p.x + '" y="' + p.y + '" width="' + NW + '" height="' + NH + '" rx="10" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5"/>' + titleSvg + '<text x="' + (p.x + NW / 2) + '" y="' + (p.y + 59) + '" text-anchor="middle" font-size="12" fill="' + metaFill + '">' + esc(meta) + '</text></g>';
+  });
+  wrap.innerHTML = '<svg width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg" style="font-family:inherit;display:block">' + edges + nodes + '</svg>';
+}
+document.getElementById('graphHubSel').addEventListener('change', function () { graphHub = this.value; graphRun = null; renderGraph(); });
+document.getElementById('graphRunSel').addEventListener('change', function () { graphRun = this.value; renderGraph(); });
+document.getElementById('graphWrap').addEventListener('click', function (ev) {
+  var g = ev.target && ev.target.closest ? ev.target.closest('[data-graph-open]') : null;
+  if (!g) return;
+  ctQueueScope = [g.getAttribute('data-graph-open')];
+  showDashTab("content");
+  render();
+});
 
 // --- logins tab (social media account mapper) --------------------------------
 // Rows are grouped by run theme group (Evan, Dec 21 2026: "we have to
@@ -11932,6 +12054,7 @@ document.getElementById('tabBtnHubs').addEventListener('click', function () { sh
 document.getElementById('tabBtnLogins').addEventListener('click', function () { showDashTab("logins"); });
 document.getElementById('tabBtnResearch').addEventListener('click', function () { showDashTab("research"); });
 document.getElementById('tabBtnWriting').addEventListener('click', function () { showDashTab("writing"); });
+document.getElementById('tabBtnGraph').addEventListener('click', function () { showDashTab("graph"); });
 document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
 document.getElementById('lgAddBtn').addEventListener('click', function () { lgAdd(); });
