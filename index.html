@@ -1449,6 +1449,12 @@
       #runSheetTab #rsPickPanel label.rs-opt { display:block; padding:5px 6px; font-size:14px; color:#e8ece9; cursor:pointer; border-radius:6px; }
       #runSheetTab #rsPickPanel label.rs-opt:hover { background:#1a211c; }
       #runSheetTab #rsPickPanel label.rs-opt input { margin-right:8px; }
+      #runSheetTab tr.rs-hubhead td { background:#1d2620; padding:8px 10px; }
+      #runSheetTab tr.rs-runhead td { background:#141a15; padding:6px 10px 6px 26px; }
+      #runSheetTab .rs-sectoggle { background:transparent; border:none; color:#e8ece9; font:inherit; font-weight:600; cursor:pointer; padding:0; text-align:left; }
+      #runSheetTab tr.rs-runhead .rs-sectoggle { font-weight:500; }
+      #runSheetTab .rs-sectoggle:hover { color:#7fb98a; }
+      #runSheetTab .rs-count { color:#8a978d; font-size:12px; font-weight:400; margin-left:6px; }
     </style>
   </div>
   <div id="hubsTab" style="display:none">
@@ -6773,6 +6779,12 @@ async function loadRunSheet() {
     var data = await workerCall("getRunSheet", {});
     rsTable = data.table;
     rsDirty = false;
+    if (!Object.keys(rsRunHub).length) {
+      try {
+        var rd = await workerCall("getRuns", {});
+        (rd.runs || []).forEach(function (r) { if (r.name) rsRunHub[r.name] = r.hub || ""; });
+      } catch (e) { /* grouping falls back to one section */ }
+    }
     renderRunSheet();
     rsStatus("Loaded — auto-save on as you type", false);
   } catch (e) {
@@ -6797,25 +6809,63 @@ function renderRsGrid() {
   html += '<colgroup><col' + (anyW ? ' style="width:44px"' : '') + '>';
   cols.forEach(function (cid) { html += '<col' + (anyW ? ' style="width:' + rsColW(cid) + 'px"' : '') + '>'; });
   html += '<col' + (anyW ? ' style="width:52px"' : '') + '></colgroup><tbody>';
-  rsTable.rows.forEach(function (row, ri) {
-    html += '<tr' + (ri === 0 ? ' class="rs-titles"' : '') + '>';
-    if (ri === 0) {
-      html += '<td class="rs-gutter">Titles</td>';
-    } else {
-      html += '<td class="rs-gutter">' + (ri + 1) + '<button type="button" class="rs-delrow" data-rs-delrow="' + ri + '" title="Take this row off the sheet — the run itself is untouched">✕</button></td>';
-    }
+  // Titles row first (always visible), then hub -> run sections,
+  // COLLAPSED by default — rsOpen holds the expanded keys. Counts sit
+  // on the section headers: lines per run, runs + lines per hub.
+  (function () {
+    var trow = rsTable.rows[0];
+    html += '<tr class="rs-titles">';
+    html += '<td class="rs-gutter">Titles</td>';
     cols.forEach(function (cid) {
-      if (ri === 0) {
-        html += '<td data-rs-coltd="' + esc(cid) + '"><span class="rs-draghandle" draggable="true" data-rs-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><button type="button" class="rs-delcol" data-rs-delcol="' + esc(cid) + '" title="Remove this column and everything typed in it">✕</button><textarea class="rs-cell" data-rs-row="0" data-rs-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea><span class="rs-resizer" data-rs-resize="' + esc(cid) + '" title="Drag to change this column width — double-click resets it"></span></td>';
-      } else {
+      html += '<td data-rs-coltd="' + esc(cid) + '"><span class="rs-draghandle" draggable="true" data-rs-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><button type="button" class="rs-delcol" data-rs-delcol="' + esc(cid) + '" title="Remove this column and everything typed in it">✕</button><textarea class="rs-cell" data-rs-row="0" data-rs-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(trow.cells[cid] || "") + '</textarea><span class="rs-resizer" data-rs-resize="' + esc(cid) + '" title="Drag to change this column width — double-click resets it"></span></td>';
+    });
+    html += '<td class="rs-addcol-th" data-rs-endth="1"><button type="button" class="ghost" data-rs-addcol="1" title="Add a column at the end">＋</button></td>';
+    html += '</tr>';
+    function runOf(row) { return String((row.cells || {})[cols[0]] || ""); }
+    function hubOf(row) { return rsRunHub[runOf(row)] || "Other runs"; }
+    var disp = [];
+    rsTable.rows.forEach(function (row, ri) { if (ri > 0) disp.push({ ri: ri, row: row }); });
+    disp.sort(function (a, b) {
+      var ha = hubOf(a.row), hb = hubOf(b.row);
+      if (ha !== hb) return ha < hb ? -1 : 1;
+      var ra = runOf(a.row), rb = runOf(b.row);
+      if (ra !== rb) return ra < rb ? -1 : 1;
+      return a.ri - b.ri;
+    });
+    var hubRuns = {}, hubLines = {}, runLines = {};
+    disp.forEach(function (d) {
+      var h = hubOf(d.row), r = runOf(d.row);
+      hubLines[h] = (hubLines[h] || 0) + 1;
+      if (!hubRuns[h]) hubRuns[h] = {};
+      hubRuns[h][r] = true;
+      runLines[r] = (runLines[r] || 0) + 1;
+    });
+    var span = cols.length + 2;
+    var curHub = null, curRun = null, runPos = 0;
+    disp.forEach(function (d) {
+      var row = d.row, ri = d.ri;
+      var h = hubOf(row), r = runOf(row);
+      if (h !== curHub) {
+        curHub = h; curRun = null;
+        html += '<tr class="rs-hubhead"><td colspan="' + span + '"><button type="button" class="rs-sectoggle" data-rs-hubtoggle="' + esc(h) + '">' + (rsOpen["hub:" + h] ? "▾" : "▸") + ' ' + esc(h) + '</button><span class="rs-count">' + Object.keys(hubRuns[h]).length + ' runs · ' + hubLines[h] + ' lines</span></td></tr>';
+      }
+      if (!rsOpen["hub:" + h]) return;
+      if (r !== curRun) {
+        curRun = r; runPos = 0;
+        html += '<tr class="rs-runhead"><td colspan="' + span + '"><button type="button" class="rs-sectoggle" data-rs-runtoggle="' + esc(r) + '">' + (rsOpen["run:" + r] ? "▾" : "▸") + ' ' + esc(r) + '</button><span class="rs-count">' + runLines[r] + ' lines</span></td></tr>';
+      }
+      if (!rsOpen["run:" + r]) return;
+      runPos += 1;
+      html += '<tr>';
+      html += '<td class="rs-gutter">' + runPos + '<button type="button" class="rs-delrow" data-rs-delrow="' + ri + '" title="Take this line off the sheet — the run itself is untouched">✕</button></td>';
+      cols.forEach(function (cid) {
         html += '<td><textarea class="rs-cell" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea>'
           + (rsOptionsFor(row.id, cid).length ? '<button type="button" class="rs-pickbtn" data-rs-pickbtn="' + ri + ':' + esc(cid) + '">▾ Pick from research</button>' : '')
           + '</td>';
-      }
+      });
+      html += '</tr>';
     });
-    if (ri === 0) html += '<td class="rs-addcol-th" data-rs-endth="1"><button type="button" class="ghost" data-rs-addcol="1" title="Add a column at the end">＋</button></td>';
-    html += '</tr>';
-  });
+  })();
   html += '</tbody></table>';
   wrap.innerHTML = html;
   Array.prototype.forEach.call(wrap.querySelectorAll('.rs-cell'), function (ta) {
@@ -6829,6 +6879,20 @@ function renderRsGrid() {
     b.addEventListener('click', function () {
       var parts = b.getAttribute('data-rs-pickbtn').split(':');
       rsOpenPicker(parseInt(parts[0], 10), parts[1]);
+    });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-hubtoggle]'), function (b) {
+    b.addEventListener('click', function () {
+      var k = "hub:" + b.getAttribute('data-rs-hubtoggle');
+      if (rsOpen[k]) delete rsOpen[k]; else rsOpen[k] = true;
+      renderRunSheet();
+    });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-runtoggle]'), function (b) {
+    b.addEventListener('click', function () {
+      var k = "run:" + b.getAttribute('data-rs-runtoggle');
+      if (rsOpen[k]) delete rsOpen[k]; else rsOpen[k] = true;
+      renderRunSheet();
     });
   });
   Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-delcol]'), function (b) {
@@ -7011,7 +7075,8 @@ function rsDeleteColumn(cid) {
 
 function rsDeleteRow(ri) {
   if (!rsTable || ri <= 0 || !rsTable.rows[ri]) return;
-  var name = String((rsTable.rows[ri].cells || {})[rsTable.columns[0]] || "").trim() || ("Row " + (ri + 1));
+  var dc = (rsTable.rows[ri].cells || {});
+  var name = String(dc["demo"] || dc[rsTable.columns[0]] || "").trim() || ("Row " + (ri + 1));
   if (!window.confirm("Take the row “" + name + "” off the sheet? The run itself is untouched.")) return;
   rsTable.rows.splice(ri, 1);
   rsDirty = true;
@@ -7032,9 +7097,11 @@ async function rsTogglePicker() {
   try {
     var data = await workerCall("getRuns", {});
     var onSheet = {};
-    rsTable.rows.forEach(function (r) { onSheet[r.id] = true; });
+    rsTable.rows.forEach(function (r) {
+      if (r.id.indexOf("run-") === 0) onSheet[r.id.slice(4, 40)] = true;
+    });
     var missing = (data.runs || []).filter(function (r) {
-      return (r.todo || "").trim() !== "" && !onSheet["run-" + r.id];
+      return (r.todo || "").trim() !== "" && !onSheet[r.id];
     });
     if (!missing.length) {
       pk.innerHTML = "<p>Every active run is already on the sheet.</p>";
@@ -7062,11 +7129,17 @@ function rsAddRunRow(run) {
   rsTable.columns.forEach(function (cid) { cells[cid] = ""; });
   var runCol = rsTable.columns.indexOf("run") >= 0 ? "run" : rsTable.columns[0];
   if (runCol) cells[runCol] = run.name || "";
-  rsTable.rows.push({ id: "run-" + run.id, cells: cells });
+  rsSeq += 1;
+  var nid = "run-" + run.id + "-dx-" + Date.now().toString(36) + "-" + rsSeq;
+  rsTable.rows.push({ id: nid, cells: cells });
+  if (run.name) {
+    if (rsRunHub[run.name]) rsOpen["hub:" + rsRunHub[run.name]] = true;
+    rsOpen["run:" + run.name] = true;
+  }
   rsDirty = true;
   scheduleRunSheetSave();
   renderRunSheet();
-  rsStatus("Run row added — saving…", false);
+  rsStatus("Line added under " + (run.name || "the run") + " — saving…", false);
 }
 
 // --- demographic / pain pickers ----------------------------------------------
@@ -7077,6 +7150,8 @@ function rsAddRunRow(run) {
 // per line — and lines that are not in the option list (typed by hand)
 // are preserved at the end whenever picks change.
 var rsPickCtx = null;    // {ri, cid} the open picker is editing
+var rsOpen = {};         // expanded worksheet sections: "hub:<name>" / "run:<name>" -> true (default: all collapsed)
+var rsRunHub = {};       // run name -> hub name, from getRuns, for the section grouping
 
 function rsOptionsFor(rowId, cid) {
   if (!rsTable || !rsTable.options) return [];
