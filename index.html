@@ -413,6 +413,13 @@
      groups) gives the rest more room. (Was min-width: 2600px, which forced
      the table past the screen no matter how many columns were hidden.) */
   table.out { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+  /* Mobile: fixed layout crushes every column into the screen width and
+     leaves nothing to scroll. Let columns take their natural width and
+     the wrapper scroll sideways instead (Evan, Dec 30 2026). */
+  @media (max-width: 720px) {
+    table.out { table-layout: auto; width: max-content; min-width: 100%; }
+    .table-wrap, .top-scroll { -webkit-overflow-scrolling: touch; }
+  }
   table.out th, table.out td {
     text-align: left; padding: 9px 10px; border-bottom: 1px solid #2a332d;
     vertical-align: top;
