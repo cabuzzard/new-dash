@@ -2670,24 +2670,45 @@ function buildGroups(rows, depth, pathValues) {
   return groups;
 }
 
-// The heading's TD count (Evan's rule, Dec 30 2026: a heading's total is
-// exactly what it unfolds into — the sum of its sub-headings' counts, so
-// counts follow their headers and never change on expand). A leaf heading
-// counts its rows with a To Do, plus the To Do of each distinct run its
-// rows belong to (a run's own To Do counts once per leaf heading it
-// appears under, and therefore once per appearance in every total above).
-function groupToDoCount(group) {
-  if (group.children) {
-    return group.children.reduce(function (sum, child) { return sum + groupToDoCount(child); }, 0);
-  }
-  var n = 0;
-  var runIds = {};
-  group.rows.forEach(function (row) {
-    if ((row.toDo || "").trim()) n++;
-    (row.run || []).forEach(function (id) { runIds[id] = true; });
+// To Do attribution (Evan's rules, Dec 30 2026): counts follow their
+// headers — a heading's count is exactly what it unfolds into, the sum of
+// its sub-headings' counts — AND each To Do lives at exactly one address:
+// a post's To Do belongs to its leaf heading, and a RUN's To Do belongs to
+// the first leaf heading, in display order, whose rows include that run.
+// A run whose posts spread over several headings is therefore counted
+// once in the whole table, never once per heading (the AI Implementation
+// redundancy Evan flagged). One pass over the built tree, before render,
+// stamps every group with tdItems (its attributed to dos, in order) and
+// tdCount (their number).
+function attributeToDos(groups, seen) {
+  seen = seen || {};
+  groups.forEach(function (g) {
+    if (g.children) {
+      attributeToDos(g.children, seen);
+      g.tdItems = [];
+      g.children.forEach(function (c) { g.tdItems = g.tdItems.concat(c.tdItems); });
+    } else {
+      var where = g.col.label + ": " + (g.value === "" ? "— (empty)" : g.value);
+      var items = [];
+      var runIds = {};
+      g.rows.forEach(function (row) {
+        if ((row.toDo || "").trim()) items.push({ kind: "row", id: row.id, name: row.name || row.id, text: row.toDo, where: where });
+        (row.run || []).forEach(function (id) { runIds[id] = true; });
+      });
+      Object.keys(runIds).forEach(function (id) {
+        if ((runToDos[id] || "").trim() && !seen[id]) {
+          seen[id] = true;
+          items.push({ kind: "run", id: id, name: runNames[id] || id, text: runToDos[id], where: where });
+        }
+      });
+      g.tdItems = items;
+    }
+    g.tdCount = g.tdItems.length;
   });
-  Object.keys(runIds).forEach(function (id) { if ((runToDos[id] || "").trim()) n++; });
-  return n;
+}
+
+function groupToDoCount(group) {
+  return group.tdCount || 0;
 }
 
 // The single run a group belongs to, when its rows agree on one —
@@ -2709,26 +2730,11 @@ function groupCatId(group, key) {
   return keys.length === 1 ? keys[0] : null;
 }
 
-// The exact items a heading's TD count counts, in count order: walk to
-// the leaf headings; each leaf contributes its rows' To Dos, then the
-// To Do of each distinct run its rows belong to. Mirrors groupToDoCount
-// term for term, so the flipper's length always equals the number shown.
-function collectToDoItems(group, out) {
-  out = out || [];
-  if (group.children) {
-    group.children.forEach(function (c) { collectToDoItems(c, out); });
-    return out;
-  }
-  var where = group.col.label + ": " + (group.value === "" ? "— (empty)" : group.value);
-  var runIds = {};
-  group.rows.forEach(function (row) {
-    if ((row.toDo || "").trim()) out.push({ kind: "row", id: row.id, name: row.name || row.id, text: row.toDo, where: where });
-    (row.run || []).forEach(function (id) { runIds[id] = true; });
-  });
-  Object.keys(runIds).forEach(function (id) {
-    if ((runToDos[id] || "").trim()) out.push({ kind: "run", id: id, name: runNames[id] || id, text: runToDos[id], where: where });
-  });
-  return out;
+// The exact items a heading's TD count counts, in count order — the
+// attributed list stamped by attributeToDos, so the flipper's length
+// always equals the number shown.
+function collectToDoItems(group) {
+  return group.tdItems || [];
 }
 
 function groupRowHtml(group) {
@@ -3552,7 +3558,9 @@ function render() {
   } else if (sortLevels.length === 0) {
     body.innerHTML = filtered.map(rowHtml).join('');
   } else {
-    body.innerHTML = renderGroups(buildGroups(filtered, 0, [])).join('');
+    var grpTree = buildGroups(filtered, 0, []);
+    attributeToDos(grpTree);
+    body.innerHTML = renderGroups(grpTree).join('');
   }
   syncGroupSelChecks();
   document.getElementById('outCount').textContent = filtered.length + " of " + allRows.length + " rows";
