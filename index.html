@@ -3114,6 +3114,9 @@ function openCategoryModal(kind, id) {
   catTarget = { kind: kind, id: id, name: row.name || "" };
   document.getElementById('catTitle').textContent = "Edit " + kind;
   document.getElementById('catSub').textContent = "The " + kind + " record itself — name, to do and its fields. Saving writes back to Notion.";
+  if (kind === "run") {
+    document.getElementById('catSub').innerHTML += '<br>Run ID: <code style="user-select:all;font-size:13px">' + esc(id) + '</code>';
+  }
   document.getElementById('catErr').textContent = "";
   document.getElementById('catFields').innerHTML = CAT_FIELD_SPECS[kind].map(function (f) {
     var v = esc(row[f.k] || "");
