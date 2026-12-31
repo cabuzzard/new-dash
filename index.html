@@ -2708,7 +2708,7 @@ function groupRowHtml(group) {
     }
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
-    + (groupToDoCount(group) ? '<span class="grp-td-count">' + groupToDoCount(group) + '</span>' : '');
+    + (!expanded && groupToDoCount(group) ? '<span class="grp-td-count">' + groupToDoCount(group) + '</span>' : '');
   if (isFinal) {
     return '<tr class="grp grp-final"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="openDrill(' + idx + ')" title="See these posts as rows">' + text + '<span class="grp-go">›</span></td></tr>';
   }
