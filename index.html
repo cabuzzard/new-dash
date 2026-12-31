@@ -2198,6 +2198,7 @@ function displayValue(row, col) {
   if (col.key === "niche") return (row.niche || []).map(function (id) { return nicheNames[id] || id; }).join(", ");
   if (col.key === "topic") return (row.topic || []).map(function (id) { return topicNames[id] || id; }).join(", ");
   if (col.key === "type") return (row.type || []).map(function (id) { return typeNames[id] || id; }).join(", ");
+  if (col.key === "hasToDo") return (row.run || []).some(function (id) { return ((runToDos[id] || "").trim() !== ""); }) ? "Yes" : "No";
   return row[col.key] || "";
 }
 
@@ -2264,6 +2265,13 @@ function currentFiltered() {
 }
 
 function columnByKey(key) {
+  // "Has To Do" is a virtual column (Evan, Dec 31 2026): it lives only in
+  // Filter and Sort, never as a visible table column, so COLUMNS — and
+  // the saved column order keyed to its length — stay untouched. A post
+  // "has To Do" when its run carries a non-empty To Do (the active-run
+  // rule); displayValue resolves it from runToDos like Theme resolves
+  // from the run.
+  if (key === "hasToDo") return { key: "hasToDo", label: "Has To Do", kind: "text" };
   for (var i = 0; i < COLUMNS.length; i++) if (COLUMNS[i].key === key) return COLUMNS[i];
   return COLUMNS[0];
 }
@@ -3923,7 +3931,8 @@ var ctTblSortUI = createSortDialog({
     { label: "Clear all", keys: [] }
   ],
   fields: function () {
-    return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; });
+    return COLUMNS.map(function (col) { return { key: col.key, label: col.label }; })
+      .concat([{ key: "hasToDo", label: "Has To Do" }]);
   },
   onChange: function () {
     sortLevels = ctTblSortUI.criteria.map(function (c) {
@@ -3979,7 +3988,7 @@ syncCtTblSortDialog();
 // filter is active, and the button reads Done while the list is
 // open. Same component shape as createSortDialog, so sort and
 // filter feel like one interface.
-var CT_FILTER_FIELDS = ["hub", "status", "readiness", "platform", "flag", "type", "run", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
+var CT_FILTER_FIELDS = ["hub", "status", "readiness", "platform", "flag", "type", "run", "hasToDo", "theme", "topic", "niche", "style", "assetType", "created", "deadline"];
 
 function ctFilterOps(key) {
   var col = columnByKey(key);
