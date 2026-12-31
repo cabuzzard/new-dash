@@ -1410,7 +1410,7 @@
 
   <div id="runSheetTab" style="display:none">
     <h1>run worksheet</h1>
-    <p class="lede">One row per active run — a run is active while its To Do is non-empty. Work the progression across the row: demographic, pain points, story arcs. Every cell is editable and auto-saves through your PIN session. ＋ Add column adds a field; drag a column's ⠿ handle to move the whole column; drag a column's right edge in the titles row to change its width (double-click the edge resets it). ＋ Add run row adds another active run; the ✕ in a row's gutter takes that row off the sheet (the run itself is untouched), and the ✕ in the titles row removes a column. This is a worksheet — planning space, not authority.</p>
+    <p class="lede">One row per active run — a run is active while its To Do is non-empty. Work the progression across the row: demographic, pain points, story arcs. Every cell is editable and auto-saves through your PIN session. ＋ Add column adds a field; drag a column's ⠿ handle to move the whole column; drag a column's right edge in the titles row to change its width (double-click the edge resets it). ＋ Add run row adds another active run; the ✕ in a row's gutter takes that row off the sheet (the run itself is untouched), and the ✕ in the titles row removes a column. This is a worksheet — planning space, not authority. The Demographic and Pain Points cells carry a ▾ Pick button: it opens the researched options for that run (search data and customer data, up to 10 each) as a multiselect — ticking writes the picks into the cell, one per line, and anything you type yourself stays.</p>
     <div class="filters">
       <button id="rsAddCol" type="button">＋ Add column</button>
       <button id="rsAddRow" type="button">＋ Add run row</button>
@@ -1418,6 +1418,7 @@
       <span id="rsStatus" class="live-note" style="margin:0" role="status"></span>
     </div>
     <div id="rsPicker" style="display:none"></div>
+    <div id="rsPickPanel" style="display:none"></div>
     <div id="rsGridWrap" style="overflow-x:auto"></div>
     <style>
       #runSheetTab table.rs-table { border-collapse:collapse; width:100%; font-size:13.5px; }
@@ -1441,6 +1442,13 @@
       #runSheetTab #rsPicker { border:1px solid #2a332d; border-radius:10px; background:#171e18; padding:10px 12px; margin:0 0 12px; }
       #runSheetTab #rsPicker .rs-pick { display:inline-block; margin:0 8px 8px 0; }
       #runSheetTab #rsPicker p { margin:0 0 8px; color:#aeb8b0; font-size:13.5px; }
+      #runSheetTab .rs-pickbtn { display:block; margin-top:4px; background:transparent; border:1px solid #2a332d; border-radius:6px; color:#7fb98a; font-size:11.5px; padding:3px 8px; cursor:pointer; }
+      #runSheetTab .rs-pickbtn:hover { border-color:#2fae5f; color:#e8ece9; }
+      #runSheetTab #rsPickPanel { border:1px solid #2a332d; border-radius:10px; background:#171e18; padding:10px 12px; margin:0 0 12px; }
+      #runSheetTab #rsPickPanel p { margin:0 0 8px; color:#aeb8b0; font-size:13.5px; }
+      #runSheetTab #rsPickPanel label.rs-opt { display:block; padding:5px 6px; font-size:14px; color:#e8ece9; cursor:pointer; border-radius:6px; }
+      #runSheetTab #rsPickPanel label.rs-opt:hover { background:#1a211c; }
+      #runSheetTab #rsPickPanel label.rs-opt input { margin-right:8px; }
     </style>
   </div>
   <div id="hubsTab" style="display:none">
@@ -6778,6 +6786,9 @@ function renderRunSheet() {
 }
 
 function renderRsGrid() {
+  var pp = document.getElementById('rsPickPanel');
+  if (pp) { pp.style.display = "none"; pp.innerHTML = ""; }
+  rsPickCtx = null;
   var wrap = document.getElementById('rsGridWrap');
   var cols = rsTable.columns;
   var widths = rsTable.widths || null;
@@ -6797,7 +6808,9 @@ function renderRsGrid() {
       if (ri === 0) {
         html += '<td data-rs-coltd="' + esc(cid) + '"><span class="rs-draghandle" draggable="true" data-rs-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><button type="button" class="rs-delcol" data-rs-delcol="' + esc(cid) + '" title="Remove this column and everything typed in it">✕</button><textarea class="rs-cell" data-rs-row="0" data-rs-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea><span class="rs-resizer" data-rs-resize="' + esc(cid) + '" title="Drag to change this column width — double-click resets it"></span></td>';
       } else {
-        html += '<td><textarea class="rs-cell" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea></td>';
+        html += '<td><textarea class="rs-cell" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea>'
+          + (rsOptionsFor(row.id, cid).length ? '<button type="button" class="rs-pickbtn" data-rs-pickbtn="' + ri + ':' + esc(cid) + '">▾ Pick from research</button>' : '')
+          + '</td>';
       }
     });
     if (ri === 0) html += '<td class="rs-addcol-th" data-rs-endth="1"><button type="button" class="ghost" data-rs-addcol="1" title="Add a column at the end">＋</button></td>';
@@ -6812,6 +6825,12 @@ function renderRsGrid() {
   });
   var ac = wrap.querySelector('[data-rs-addcol]');
   if (ac) ac.addEventListener('click', rsAddColumn);
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-pickbtn]'), function (b) {
+    b.addEventListener('click', function () {
+      var parts = b.getAttribute('data-rs-pickbtn').split(':');
+      rsOpenPicker(parseInt(parts[0], 10), parts[1]);
+    });
+  });
   Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-delcol]'), function (b) {
     b.addEventListener('click', function () { rsDeleteColumn(b.getAttribute('data-rs-delcol')); });
   });
@@ -7048,6 +7067,74 @@ function rsAddRunRow(run) {
   scheduleRunSheetSave();
   renderRunSheet();
   rsStatus("Run row added — saving…", false);
+}
+
+// --- demographic / pain pickers ----------------------------------------------
+// rsTable.options[rowId][demo|pain] holds the researched option lists
+// (up to 10 each, from search data and customer data). The ▾ Pick button
+// on a Demographic or Pain Points cell opens the list as checkboxes in
+// the panel above the grid; the cell's text IS the selection — one pick
+// per line — and lines that are not in the option list (typed by hand)
+// are preserved at the end whenever picks change.
+var rsPickCtx = null;    // {ri, cid} the open picker is editing
+
+function rsOptionsFor(rowId, cid) {
+  if (!rsTable || !rsTable.options) return [];
+  var per = rsTable.options[rowId];
+  if (!per || !Array.isArray(per[cid])) return [];
+  return per[cid];
+}
+
+function rsCellLines(ri, cid) {
+  var v = String((rsTable.rows[ri].cells || {})[cid] || "");
+  return v.split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
+}
+
+function rsOpenPicker(ri, cid) {
+  if (!rsTable || !rsTable.rows[ri]) return;
+  var row = rsTable.rows[ri];
+  var opts = rsOptionsFor(row.id, cid);
+  var panel = document.getElementById('rsPickPanel');
+  if (!panel || !opts.length) return;
+  if (rsPickCtx && rsPickCtx.ri === ri && rsPickCtx.cid === cid && panel.style.display !== "none") {
+    panel.style.display = "none"; panel.innerHTML = ""; rsPickCtx = null; return;
+  }
+  rsPickCtx = { ri: ri, cid: cid };
+  var picked = rsCellLines(ri, cid);
+  var runName = String((row.cells || {})[rsTable.columns[0]] || "").trim() || ("Row " + (ri + 1));
+  var html = '<p><strong>' + esc(runName) + ' — ' + esc(rsTitle(cid, rsTable.columns.indexOf(cid))) + '</strong> · tick to add or remove; picks land in the cell, one per line. <button type="button" class="ghost" data-rs-pickclose="1">Close</button></p>';
+  opts.forEach(function (o) {
+    html += '<label class="rs-opt"><input type="checkbox" data-rs-opt="' + esc(o) + '"' + (picked.indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>';
+  });
+  panel.innerHTML = html;
+  panel.style.display = "";
+  var cb = panel.querySelector('[data-rs-pickclose]');
+  if (cb) cb.addEventListener('click', function () { panel.style.display = "none"; panel.innerHTML = ""; rsPickCtx = null; });
+  Array.prototype.forEach.call(panel.querySelectorAll('[data-rs-opt]'), function (box) {
+    box.addEventListener('change', rsApplyPick);
+  });
+}
+
+function rsApplyPick() {
+  if (!rsPickCtx || !rsTable) return;
+  var ri = rsPickCtx.ri, cid = rsPickCtx.cid;
+  var row = rsTable.rows[ri];
+  if (!row) return;
+  var opts = rsOptionsFor(row.id, cid);
+  var panel = document.getElementById('rsPickPanel');
+  var checked = [];
+  if (panel) {
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-rs-opt]'), function (box) {
+      if (box.checked) checked.push(box.getAttribute('data-rs-opt'));
+    });
+  }
+  checked.sort(function (a, b) { return opts.indexOf(a) - opts.indexOf(b); });
+  var custom = rsCellLines(ri, cid).filter(function (line) { return opts.indexOf(line) < 0; });
+  var value = checked.concat(custom).join("\n");
+  rsSetCell(ri, cid, value);
+  var ta = document.querySelector('#rsGridWrap [data-rs-row="' + ri + '"][data-rs-col="' + cid + '"]');
+  if (ta && ta.value !== value) ta.value = value;
+  rsStatus(checked.length + " picked — saving…", false);
 }
 
 function scheduleRunSheetSave() {
