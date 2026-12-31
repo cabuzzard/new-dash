@@ -1779,6 +1779,7 @@
       <div id="todoErr" class="err"></div>
       <div class="actions">
         <button id="todoSave">Save</button>
+        <button id="todoDelete" class="ghost">Delete</button>
         <button id="todoCancel" class="ghost">Cancel</button>
       </div>
     </div>
@@ -1800,6 +1801,7 @@
       <div id="tdFlipErr" class="err"></div>
       <div class="actions">
         <button id="tdFlipSave">Save</button>
+        <button id="tdFlipDelete" class="ghost">Delete</button>
         <button id="tdFlipClose" class="ghost">Close</button>
       </div>
     </div>
@@ -2775,6 +2777,12 @@ function groupRowHtml(group) {
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
     + (!expanded && groupToDoCount(group) ? '<a href="#" class="grp-td-count" title="Flip through and edit these to dos" onclick="event.stopPropagation();openToDoFlipper(' + idx + ');return false;">' + groupToDoCount(group) + '</a>' : '');
+  // A heading for a single run with no To Do yet gets a direct add link,
+  // so a run To Do can be added from the table without leaving All Output.
+  var singleRunId = groupRunId(group);
+  if (singleRunId && !(runToDos[singleRunId] || "").trim()) {
+    text += ' <a href="#" class="todo-link todo-empty" title="Add a to do to this run" onclick="event.stopPropagation();openToDoModal(\'run\', \'' + singleRunId + '\');return false;">+ To Do</a>';
+  }
   if (isFinal) {
     return '<tr class="grp grp-final"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="openDrill(' + idx + ')" title="See these posts as rows">' + text + '<span class="grp-go">›</span></td></tr>';
   }
@@ -2954,9 +2962,18 @@ function openToDoModal(kind, id) {
     sub.textContent = row ? "For the row: " + (row.name || id) : "";
     text.value = row ? (row.toDo || "") : "";
   }
+  document.getElementById('todoDelete').style.display = text.value.trim() ? "" : "none";
   document.getElementById('todoModal').classList.add('open');
   text.focus();
 }
+
+// Delete = save an empty To Do through the same path as the modal's Save.
+async function deleteToDoModal() {
+  if (!todoTarget) return;
+  document.getElementById('todoText').value = "";
+  await saveToDoModal();
+}
+document.getElementById('todoDelete').addEventListener('click', deleteToDoModal);
 
 function closeToDoModal() {
   document.getElementById('todoModal').classList.remove('open');
@@ -3067,6 +3084,39 @@ async function saveTdFlip() {
   }
 }
 
+// Delete the card being viewed: clear its To Do through the usual save
+// path, drop the card from the flipper, and stay open on the next card
+// (or close when that was the last one).
+async function deleteTdFlip() {
+  if (!tdFlip) return;
+  var it = tdFlip.items[tdFlip.i];
+  var err = document.getElementById('tdFlipErr');
+  var pin = gatePin();
+  if (!pin) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var btn = document.getElementById('tdFlipDelete');
+  btn.disabled = true;
+  try {
+    if (it.kind === "run") {
+      await workerCall("updateRunToDo", { runId: it.id, todo: "" }, pin);
+      runToDos[it.id] = "";
+    } else {
+      var props = {}; props["To Do"] = "";
+      await workerCall("updateContent", { rowId: it.id, properties: props }, pin);
+      allRows.forEach(function (r) { if (r.id === it.id) r.toDo = ""; });
+    }
+    btn.disabled = false;
+    tdFlip.items.splice(tdFlip.i, 1);
+    render();
+    if (todoTabLoaded) renderToDoTab();
+    if (!tdFlip.items.length) { closeToDoFlipper(); return; }
+    if (tdFlip.i >= tdFlip.items.length) tdFlip.i = tdFlip.items.length - 1;
+    renderTdFlip();
+  } catch (e) {
+    btn.disabled = false;
+    err.textContent = "Could not delete — " + e.message;
+  }
+}
+document.getElementById('tdFlipDelete').addEventListener('click', deleteTdFlip);
 document.getElementById('tdFlipPrev').addEventListener('click', function () { tdFlipMove(-1); });
 document.getElementById('tdFlipNext').addEventListener('click', function () { tdFlipMove(1); });
 document.getElementById('tdFlipSave').addEventListener('click', saveTdFlip);
