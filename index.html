@@ -6781,8 +6781,15 @@ async function loadRunSheet() {
     rsDirty = false;
     if (!Object.keys(rsRunHub).length) {
       try {
+        var hd = await workerCall("getHubs", {});
+        var hubNames = {};
+        (hd.hubs || []).forEach(function (h) { hubNames[h.id] = h.name || h.id; });
         var rd = await workerCall("getRuns", {});
-        (rd.runs || []).forEach(function (r) { if (r.name) rsRunHub[r.name] = r.hub || ""; });
+        (rd.runs || []).forEach(function (r) {
+          if (!r.name) return;
+          var hid = Array.isArray(r.hub) ? r.hub[0] : r.hub;
+          rsRunHub[r.name] = (hid && hubNames[hid]) || "";
+        });
       } catch (e) { /* grouping falls back to one section */ }
     }
     renderRunSheet();
