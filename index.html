@@ -223,7 +223,10 @@
      float would park the count at the far end, off-screen. Sticky keeps
      it pinned to the right of what is on screen; the background matches
      the heading row so it slides over the heading text cleanly. */
-  .grp-td-count { display: inline-block; margin-left: 10px; color: #ffa94d; font-weight: 600; }
+  .grp-td-count { display: inline-block; margin-left: 10px; color: #ffa94d; font-weight: 600; text-decoration: none; cursor: pointer; }
+  a.grp-td-count:hover { text-decoration: underline; }
+  .tdflip-nav { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 2px; }
+  .tdflip-nav span { color: #b9c4bb; font-size: 13px; }
   table.out td a.todo-link:hover { text-decoration: underline; }
   table.out td a.todo-link.todo-empty { color: #8a978d; }
   table.out tr.grp td a.todo-link { color: #a8d5b0; }
@@ -1773,6 +1776,27 @@
       </div>
     </div>
   </div>
+  <div id="tdFlipModal" class="modal-overlay">
+    <div class="modal" role="dialog" aria-label="To dos under this heading">
+      <h2 id="tdFlipTitle">To dos</h2>
+      <div class="tdflip-nav">
+        <button id="tdFlipPrev" class="ghost">&lsaquo; Prev</button>
+        <span id="tdFlipPos"></span>
+        <button id="tdFlipNext" class="ghost">Next &rsaquo;</button>
+      </div>
+      <p class="sub" id="tdFlipWhere"></p>
+      <h3 id="tdFlipName" style="margin:4px 0 8px"></h3>
+      <div class="field">
+        <label for="tdFlipText">To Do</label>
+        <textarea id="tdFlipText" rows="5"></textarea>
+      </div>
+      <div id="tdFlipErr" class="err"></div>
+      <div class="actions">
+        <button id="tdFlipSave">Save</button>
+        <button id="tdFlipClose" class="ghost">Close</button>
+      </div>
+    </div>
+  </div>
 
   <div id="catModal" class="modal-overlay">
     <div class="modal" role="dialog" aria-label="Edit category record">
@@ -1923,6 +1947,7 @@ var expandedGroups = {}; // group path (JSON of the level values) -> true; group
 var groupPaths = []; // render-time index -> group path; rebuilt on every render
 var groupRowIds = []; // render-time index -> the group's row ids (for the header select box); rebuilt with groupPaths
 var groupDrill = []; // render-time index -> {label} for FINAL-level headings only (their children are post rows, not sub-headings); rebuilt with groupPaths
+var groupToDoLists = []; // render-time index -> {label, items} — the exact to dos the heading's count counts, for the count flipper; rebuilt with groupPaths
 var ctDrill = null; // {ids: [...], label: "..."} while the drill-in row view is open, else null
 var ctDrillScroll = 0; // window scroll position when the drill-in opened, restored on Back
 var selected = {}; // row id -> true; keyed by id so selection survives filter/sort
@@ -2677,10 +2702,33 @@ function groupCatId(group, key) {
   return keys.length === 1 ? keys[0] : null;
 }
 
+// The exact items a heading's TD count counts, in count order: walk to
+// the leaf headings; each leaf contributes its rows' To Dos, then the
+// To Do of each distinct run its rows belong to. Mirrors groupToDoCount
+// term for term, so the flipper's length always equals the number shown.
+function collectToDoItems(group, out) {
+  out = out || [];
+  if (group.children) {
+    group.children.forEach(function (c) { collectToDoItems(c, out); });
+    return out;
+  }
+  var where = group.col.label + ": " + (group.value === "" ? "— (empty)" : group.value);
+  var runIds = {};
+  group.rows.forEach(function (row) {
+    if ((row.toDo || "").trim()) out.push({ kind: "row", id: row.id, name: row.name || row.id, text: row.toDo, where: where });
+    (row.run || []).forEach(function (id) { runIds[id] = true; });
+  });
+  Object.keys(runIds).forEach(function (id) {
+    if ((runToDos[id] || "").trim()) out.push({ kind: "run", id: id, name: runNames[id] || id, text: runToDos[id], where: where });
+  });
+  return out;
+}
+
 function groupRowHtml(group) {
   var idx = groupPaths.length;
   groupPaths.push(JSON.stringify(group.path));
   groupRowIds.push(group.rows.map(function (r) { return r.id; }));
+  groupToDoLists.push({ label: group.col.label + ": " + (group.value === "" ? "— (empty)" : group.value), items: collectToDoItems(group) });
   // A FINAL-level heading (no sub-headings — its children are post
   // rows) drills in instead of toggling: clicking it opens the
   // drill-in row view of its posts (see openDrill). Headings with
@@ -2713,7 +2761,7 @@ function groupRowHtml(group) {
     }
   }
   var text = selBox + arrow + " " + esc(group.col.label) + ": " + labelHtml + " — " + n + " row" + (n === 1 ? "" : "s")
-    + (!expanded && groupToDoCount(group) ? '<span class="grp-td-count">' + groupToDoCount(group) + '</span>' : '');
+    + (!expanded && groupToDoCount(group) ? '<a href="#" class="grp-td-count" title="Flip through and edit these to dos" onclick="event.stopPropagation();openToDoFlipper(' + idx + ');return false;">' + groupToDoCount(group) + '</a>' : '');
   if (isFinal) {
     return '<tr class="grp grp-final"><td colspan="' + (currentSlots().length + 1) + '" style="padding-left:' + indent + 'px" onclick="openDrill(' + idx + ')" title="See these posts as rows">' + text + '<span class="grp-go">›</span></td></tr>';
   }
@@ -2931,6 +2979,86 @@ async function saveToDoModal() {
     err.textContent = "Could not save — " + e.message;
   }
 }
+
+// --- to do flipper -------------------------------------------------------------
+// Clicking a group heading's To Do count opens this flipper: one card per
+// to do the count counts (the heading's own list, gathered by
+// collectToDoItems), Prev/Next to flip through them, and each card's text
+// is editable — saves go through the same two paths as the to do modal
+// (updateContent for a row's To Do, updateRunToDo for a run's).
+var tdFlip = null; // {label, items, i}
+
+function openToDoFlipper(idx) {
+  var entry = groupToDoLists[idx];
+  if (!entry || !entry.items.length) return;
+  tdFlip = { label: entry.label, items: entry.items, i: 0 };
+  document.getElementById('tdFlipTitle').textContent = "To dos — " + entry.label;
+  document.getElementById('tdFlipModal').classList.add('open');
+  renderTdFlip();
+}
+
+function closeToDoFlipper() {
+  document.getElementById('tdFlipModal').classList.remove('open');
+  tdFlip = null;
+}
+
+function renderTdFlip() {
+  if (!tdFlip) return;
+  var it = tdFlip.items[tdFlip.i];
+  document.getElementById('tdFlipPos').textContent = (tdFlip.i + 1) + " of " + tdFlip.items.length;
+  document.getElementById('tdFlipWhere').textContent = (it.kind === "run" ? "Run to do" : "Post to do") + " · under " + it.where;
+  document.getElementById('tdFlipName').textContent = it.name;
+  document.getElementById('tdFlipText').value = it.text;
+  document.getElementById('tdFlipErr').textContent = "";
+  document.getElementById('tdFlipPrev').disabled = tdFlip.i === 0;
+  document.getElementById('tdFlipNext').disabled = tdFlip.i === tdFlip.items.length - 1;
+}
+
+function tdFlipMove(d) {
+  if (!tdFlip) return;
+  var n = tdFlip.i + d;
+  if (n < 0 || n >= tdFlip.items.length) return;
+  tdFlip.i = n;
+  renderTdFlip();
+}
+
+async function saveTdFlip() {
+  if (!tdFlip) return;
+  var it = tdFlip.items[tdFlip.i];
+  var err = document.getElementById('tdFlipErr');
+  var pin = gatePin();
+  if (!pin) { err.textContent = "No PIN on file — reload the page and enter your PIN at the gate."; return; }
+  var value = document.getElementById('tdFlipText').value;
+  var btn = document.getElementById('tdFlipSave');
+  btn.disabled = true;
+  try {
+    if (it.kind === "run") {
+      var rres = await workerCall("updateRunToDo", { runId: it.id, todo: value }, pin);
+      runToDos[it.id] = rres.todo != null ? rres.todo : value;
+      it.text = runToDos[it.id];
+    } else {
+      var props = {}; props["To Do"] = value;
+      var cres = await workerCall("updateContent", { rowId: it.id, properties: props }, pin);
+      var saved = (cres.written && cres.written["To Do"] != null) ? cres.written["To Do"] : value;
+      allRows.forEach(function (r) { if (r.id === it.id) r.toDo = saved; });
+      it.text = saved;
+    }
+    btn.disabled = false;
+    btn.textContent = "Saved ✓";
+    setTimeout(function () { btn.textContent = "Save"; }, 1200);
+    render(); // headings and counts behind the flipper show the saved text
+    if (todoTabLoaded) renderToDoTab();
+  } catch (e) {
+    btn.disabled = false;
+    err.textContent = "Could not save — " + e.message;
+  }
+}
+
+document.getElementById('tdFlipPrev').addEventListener('click', function () { tdFlipMove(-1); });
+document.getElementById('tdFlipNext').addEventListener('click', function () { tdFlipMove(1); });
+document.getElementById('tdFlipSave').addEventListener('click', saveTdFlip);
+document.getElementById('tdFlipClose').addEventListener('click', closeToDoFlipper);
+document.getElementById('tdFlipModal').addEventListener('click', function (e) { if (e.target === this) closeToDoFlipper(); });
 
 // --- category record editor -------------------------------------------------
 // Clicking a run / niche / topic name (a group header, or a run on the To
@@ -3392,6 +3520,7 @@ function render() {
   groupPaths = [];
   groupRowIds = [];
   groupDrill = [];
+  groupToDoLists = [];
   var body = document.getElementById('outBody');
   var deckOn = (typeof ctView !== "undefined" && ctView === "cards");
   var qb = document.getElementById('ctQueueBar');
