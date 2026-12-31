@@ -648,6 +648,7 @@
     <button id="tabBtnLogins" class="page-tab" type="button">Logins</button>
     <button id="tabBtnResearch" class="page-tab" type="button">Research Flow</button>
     <button id="tabBtnWriting" class="page-tab" type="button">Writing Ideas</button>
+    <button id="tabBtnRunSheet" class="page-tab" type="button">Run Worksheet</button>
     <button id="tabBtnGraph" class="page-tab" type="button">Graph</button>
   </div>
   <div id="contentTab">
@@ -1407,6 +1408,41 @@
   </div>
 
 
+  <div id="runSheetTab" style="display:none">
+    <h1>run worksheet</h1>
+    <p class="lede">One row per active run — a run is active while its To Do is non-empty. Work the progression across the row: demographic, pain points, story arcs. Every cell is editable and auto-saves through your PIN session. ＋ Add column adds a field; drag a column's ⠿ handle to move the whole column; drag a column's right edge in the titles row to change its width (double-click the edge resets it). ＋ Add run row adds another active run; the ✕ in a row's gutter takes that row off the sheet (the run itself is untouched), and the ✕ in the titles row removes a column. This is a worksheet — planning space, not authority.</p>
+    <div class="filters">
+      <button id="rsAddCol" type="button">＋ Add column</button>
+      <button id="rsAddRow" type="button">＋ Add run row</button>
+      <button id="rsRefresh" class="ghost" type="button">↺ Refresh</button>
+      <span id="rsStatus" class="live-note" style="margin:0" role="status"></span>
+    </div>
+    <div id="rsPicker" style="display:none"></div>
+    <div id="rsGridWrap" style="overflow-x:auto"></div>
+    <style>
+      #runSheetTab table.rs-table { border-collapse:collapse; width:100%; font-size:13.5px; }
+      #runSheetTab table.rs-table th, #runSheetTab table.rs-table td { border:1px solid #2a332d; padding:4px; vertical-align:top; }
+      #runSheetTab .rs-gutter { width:44px; text-align:center; color:#8a978d; font-size:11.5px; padding-top:10px !important; background:#171e18; white-space:nowrap; }
+      #runSheetTab .rs-cell { width:100%; box-sizing:border-box; font-family:inherit; font-size:14px; line-height:1.45; padding:7px 8px; background:#1a211c; color:#e8ece9; border:1px solid transparent; border-radius:6px; resize:vertical; min-height:38px; }
+      #runSheetTab .rs-cell:focus { outline:none; border-color:#2fae5f; }
+      #runSheetTab tr.rs-titles td { background:#222b23; }
+      #runSheetTab tr.rs-titles .rs-cell { font-weight:700; font-size:14.5px; background:#232d24; }
+      #runSheetTab .rs-addcol-th { width:44px; text-align:center; background:#171e18; }
+      #runSheetTab .rs-draghandle { display:block; text-align:center; cursor:grab; color:#8a978d; font-size:13px; line-height:1; padding:3px 0 5px; user-select:none; -webkit-user-select:none; }
+      #runSheetTab .rs-draghandle:active { cursor:grabbing; }
+      #runSheetTab td.rs-drop-target, #runSheetTab .rs-addcol-th.rs-drop-target { box-shadow:inset 0 0 0 2px #2fae5f; }
+      #runSheetTab table.rs-table.rs-fixed { table-layout:fixed; }
+      #runSheetTab tr.rs-titles td[data-rs-coltd] { position:relative; }
+      #runSheetTab .rs-resizer { position:absolute; top:0; right:-6px; width:12px; height:100%; cursor:col-resize; z-index:3; touch-action:none; }
+      #runSheetTab .rs-resizer:hover, #runSheetTab .rs-resizer.rs-resizing { background:rgba(47,174,95,.35); border-radius:3px; }
+      #runSheetTab .rs-delrow, #runSheetTab .rs-delcol { display:block; margin:4px auto 0; background:transparent; border:1px solid #2a332d; border-radius:6px; color:#8a978d; font-size:11px; line-height:1; padding:3px 6px; cursor:pointer; }
+      #runSheetTab .rs-delcol { margin:2px auto 4px; }
+      #runSheetTab .rs-delrow:hover, #runSheetTab .rs-delcol:hover { color:#e8ece9; border-color:#b0413e; }
+      #runSheetTab #rsPicker { border:1px solid #2a332d; border-radius:10px; background:#171e18; padding:10px 12px; margin:0 0 12px; }
+      #runSheetTab #rsPicker .rs-pick { display:inline-block; margin:0 8px 8px 0; }
+      #runSheetTab #rsPicker p { margin:0 0 8px; color:#aeb8b0; font-size:13.5px; }
+    </style>
+  </div>
   <div id="hubsTab" style="display:none">
     <h1>hubs</h1>
     <p style="margin:0 0 10px">
@@ -6684,6 +6720,385 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushResearchSave(); });
 }
 
+
+// --- run worksheet tab -------------------------------------------------------
+// One extensible table (worker KV via getRunSheet / saveRunSheet), seeded
+// by the worker with one row per ACTIVE run (non-empty To Do) and the
+// columns Run / Demographic / Pain Points / Story Arcs. Same model as
+// Research Flow: ROW 1 IS THE TITLES ROW, editable like any other row;
+// every edit auto-saves through the PIN session. Grid only. The ⠿ handle
+// on a titles cell drags the whole column; the strip on a titles cell's
+// right edge resizes it (widths ride inside the saved table); the ✕ in
+// the titles row removes a column and the ✕ in a row's gutter takes that
+// row off the sheet — the run itself is never touched. ＋ Add run row
+// offers the active runs not yet on the sheet. After seeding, the sheet
+// is Evan's worksheet: it never re-syncs itself from the runs.
+var rsTable = null;      // {columns: [id], rows: [{id, cells: {id: text}}], widths?: {colId: px}}
+var rsTimer = null;      // pending auto-save debounce
+var rsDirty = false;     // in-memory table holds edits not yet confirmed saved
+var rsSaving = false;    // a saveRunSheet call is in flight
+var rsSeq = 0;           // id counter for new rows/columns
+var rsDragCol = null;    // column id being dragged by its titles-row handle
+
+function rsStatus(msg, isErr) {
+  var el = document.getElementById('rsStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = isErr ? "live-note err" : "live-note";
+  el.style.margin = "0";
+}
+function rsNewId(prefix) {
+  rsSeq += 1;
+  return prefix + "-" + Date.now().toString(36) + "-" + rsSeq;
+}
+function rsTitle(colId, idx) {
+  if (!rsTable || !rsTable.rows.length) return "Column " + (idx + 1);
+  var t = String((rsTable.rows[0].cells || {})[colId] || "").trim();
+  return t || ("Column " + (idx + 1));
+}
+
+async function loadRunSheet() {
+  if (rsDirty && rsTable) { renderRunSheet(); return; }
+  if (rsSaving && rsTable) { renderRunSheet(); return; }
+  rsStatus("Loading…", false);
+  try {
+    var data = await workerCall("getRunSheet", {});
+    rsTable = data.table;
+    rsDirty = false;
+    renderRunSheet();
+    rsStatus("Loaded — auto-save on as you type", false);
+  } catch (e) {
+    rsStatus("Could not load the worksheet — " + e.message, true);
+  }
+}
+
+function renderRunSheet() {
+  if (!rsTable) return;
+  renderRsGrid();
+}
+
+function renderRsGrid() {
+  var wrap = document.getElementById('rsGridWrap');
+  var cols = rsTable.columns;
+  var widths = rsTable.widths || null;
+  var anyW = !!(widths && cols.some(function (c) { return widths[c]; }));
+  var html = '<table class="rs-table' + (anyW ? ' rs-fixed' : '') + '"' + (anyW ? ' style="width:' + rsTableWidthPx() + 'px"' : '') + '>';
+  html += '<colgroup><col' + (anyW ? ' style="width:44px"' : '') + '>';
+  cols.forEach(function (cid) { html += '<col' + (anyW ? ' style="width:' + rsColW(cid) + 'px"' : '') + '>'; });
+  html += '<col' + (anyW ? ' style="width:52px"' : '') + '></colgroup><tbody>';
+  rsTable.rows.forEach(function (row, ri) {
+    html += '<tr' + (ri === 0 ? ' class="rs-titles"' : '') + '>';
+    if (ri === 0) {
+      html += '<td class="rs-gutter">Titles</td>';
+    } else {
+      html += '<td class="rs-gutter">' + (ri + 1) + '<button type="button" class="rs-delrow" data-rs-delrow="' + ri + '" title="Take this row off the sheet — the run itself is untouched">✕</button></td>';
+    }
+    cols.forEach(function (cid) {
+      if (ri === 0) {
+        html += '<td data-rs-coltd="' + esc(cid) + '"><span class="rs-draghandle" draggable="true" data-rs-dragcol="' + esc(cid) + '" title="Drag to move this whole column">⠿</span><button type="button" class="rs-delcol" data-rs-delcol="' + esc(cid) + '" title="Remove this column and everything typed in it">✕</button><textarea class="rs-cell" data-rs-row="0" data-rs-col="' + esc(cid) + '" rows="1" placeholder="Column title">' + esc(row.cells[cid] || "") + '</textarea><span class="rs-resizer" data-rs-resize="' + esc(cid) + '" title="Drag to change this column width — double-click resets it"></span></td>';
+      } else {
+        html += '<td><textarea class="rs-cell" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea></td>';
+      }
+    });
+    if (ri === 0) html += '<td class="rs-addcol-th" data-rs-endth="1"><button type="button" class="ghost" data-rs-addcol="1" title="Add a column at the end">＋</button></td>';
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  Array.prototype.forEach.call(wrap.querySelectorAll('.rs-cell'), function (ta) {
+    ta.addEventListener('input', function () {
+      rsSetCell(parseInt(ta.getAttribute('data-rs-row'), 10), ta.getAttribute('data-rs-col'), ta.value);
+    });
+  });
+  var ac = wrap.querySelector('[data-rs-addcol]');
+  if (ac) ac.addEventListener('click', rsAddColumn);
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-delcol]'), function (b) {
+    b.addEventListener('click', function () { rsDeleteColumn(b.getAttribute('data-rs-delcol')); });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-delrow]'), function (b) {
+    b.addEventListener('click', function () { rsDeleteRow(parseInt(b.getAttribute('data-rs-delrow'), 10)); });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-dragcol]'), function (h) {
+    h.addEventListener('dragstart', function (e) {
+      rsDragCol = h.getAttribute('data-rs-dragcol');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', rsDragCol); } catch (err) {}
+      }
+    });
+    h.addEventListener('dragend', function () { rsDragCol = null; rsClearDropMarks(wrap); });
+  });
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-coltd]'), function (td) {
+    td.addEventListener('dragover', function (e) {
+      if (!rsDragCol) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      rsClearDropMarks(wrap);
+      if (td.getAttribute('data-rs-coltd') !== rsDragCol) td.classList.add('rs-drop-target');
+    });
+    td.addEventListener('drop', function (e) {
+      if (!rsDragCol) return;
+      e.preventDefault();
+      var from = rsDragCol; rsDragCol = null;
+      rsMoveColumn(from, td.getAttribute('data-rs-coltd'), false);
+    });
+  });
+  var endTh = wrap.querySelector('[data-rs-endth]');
+  if (endTh) {
+    endTh.addEventListener('dragover', function (e) {
+      if (!rsDragCol) return;
+      e.preventDefault();
+      rsClearDropMarks(wrap);
+      endTh.classList.add('rs-drop-target');
+    });
+    endTh.addEventListener('drop', function (e) {
+      if (!rsDragCol) return;
+      e.preventDefault();
+      var from = rsDragCol; rsDragCol = null;
+      rsMoveColumn(from, null, true);
+    });
+  }
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-resize]'), function (rz) {
+    rz.addEventListener('pointerdown', function (e) { rsStartColResize(e, rz, wrap); });
+    rz.addEventListener('click', function (e) { e.stopPropagation(); });
+    rz.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      rsResetColWidth(rz.getAttribute('data-rs-resize'));
+    });
+  });
+}
+
+function rsClearDropMarks(wrap) {
+  Array.prototype.forEach.call(wrap.querySelectorAll('.rs-drop-target'), function (el) { el.classList.remove('rs-drop-target'); });
+}
+
+function rsMoveColumn(fromCid, toCid, toEnd) {
+  if (!rsTable) return;
+  if (fromCid === toCid) { renderRunSheet(); return; }
+  var cols = rsTable.columns;
+  var from = cols.indexOf(fromCid);
+  if (from < 0) return;
+  cols.splice(from, 1);
+  if (toEnd) {
+    cols.push(fromCid);
+  } else {
+    var at = cols.indexOf(toCid);
+    if (at < 0) cols.push(fromCid); else cols.splice(at, 0, fromCid);
+  }
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Column moved — saving…", false);
+}
+
+var RS_COL_MIN_W = 90;
+var RS_COL_DEFAULT_W = 240;
+
+function rsColW(cid) {
+  var w = (rsTable && rsTable.widths) ? rsTable.widths[cid] : 0;
+  return (typeof w === "number" && w > 0) ? w : RS_COL_DEFAULT_W;
+}
+function rsTableWidthPx() {
+  var total = 44 + 52;
+  rsTable.columns.forEach(function (cid) { total += rsColW(cid); });
+  return total;
+}
+function rsSeedWidthsFromDom(wrap) {
+  if (!rsTable.widths) rsTable.widths = {};
+  Array.prototype.forEach.call(wrap.querySelectorAll('[data-rs-coltd]'), function (td) {
+    var cid = td.getAttribute('data-rs-coltd');
+    if (!rsTable.widths[cid]) rsTable.widths[cid] = td.offsetWidth || RS_COL_DEFAULT_W;
+  });
+}
+function rsApplyWidthsLive(wrap) {
+  var table = wrap.querySelector('.rs-table');
+  if (!table) return;
+  table.classList.add('rs-fixed');
+  table.style.width = rsTableWidthPx() + 'px';
+  var colEls = table.querySelectorAll('colgroup col');
+  if (colEls[0]) colEls[0].style.width = '44px';
+  if (colEls[rsTable.columns.length + 1]) colEls[rsTable.columns.length + 1].style.width = '52px';
+  rsTable.columns.forEach(function (cid, i) {
+    if (colEls[i + 1]) colEls[i + 1].style.width = rsColW(cid) + 'px';
+  });
+}
+function rsStartColResize(e, rz, wrap) {
+  if (!rsTable) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var cid = rz.getAttribute('data-rs-resize');
+  rsSeedWidthsFromDom(wrap);
+  var startX = e.clientX;
+  var startW = rsColW(cid);
+  rz.classList.add('rs-resizing');
+  var move = function (ev) {
+    rsTable.widths[cid] = Math.max(RS_COL_MIN_W, Math.round(startW + (ev.clientX - startX)));
+    rsApplyWidthsLive(wrap);
+  };
+  var up = function () {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    rz.classList.remove('rs-resizing');
+    rsDirty = true;
+    scheduleRunSheetSave();
+    rsStatus("Column width set — saving…", false);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+function rsResetColWidth(cid) {
+  if (!rsTable || !rsTable.widths || !rsTable.widths[cid]) return;
+  delete rsTable.widths[cid];
+  if (!Object.keys(rsTable.widths).length) delete rsTable.widths;
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Column width reset to default — saving…", false);
+}
+
+function rsSetCell(ri, cid, value) {
+  if (!rsTable || !rsTable.rows[ri]) return;
+  rsTable.rows[ri].cells[cid] = value;
+  rsDirty = true;
+  scheduleRunSheetSave();
+}
+
+function rsAddColumn() {
+  if (!rsTable) return;
+  var cid = rsNewId("col");
+  rsTable.columns.push(cid);
+  rsTable.rows.forEach(function (row) { row.cells[cid] = ""; });
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Column added at the end — saving…", false);
+}
+
+function rsDeleteColumn(cid) {
+  if (!rsTable) return;
+  if (rsTable.columns.length <= 1) { rsStatus("The sheet needs at least one column.", true); return; }
+  var ci = rsTable.columns.indexOf(cid);
+  if (ci < 0) return;
+  if (!window.confirm("Remove the column “" + rsTitle(cid, ci) + "” and everything typed in it?")) return;
+  rsTable.columns.splice(ci, 1);
+  rsTable.rows.forEach(function (row) { delete row.cells[cid]; });
+  if (rsTable.widths) { delete rsTable.widths[cid]; if (!Object.keys(rsTable.widths).length) delete rsTable.widths; }
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Column removed — saving…", false);
+}
+
+function rsDeleteRow(ri) {
+  if (!rsTable || ri <= 0 || !rsTable.rows[ri]) return;
+  var name = String((rsTable.rows[ri].cells || {})[rsTable.columns[0]] || "").trim() || ("Row " + (ri + 1));
+  if (!window.confirm("Take the row “" + name + "” off the sheet? The run itself is untouched.")) return;
+  rsTable.rows.splice(ri, 1);
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Row removed — saving…", false);
+}
+
+// ＋ Add run row: the picker lists the active runs (non-empty To Do)
+// that are not on the sheet yet; tapping one appends its row.
+async function rsTogglePicker() {
+  var pk = document.getElementById('rsPicker');
+  if (!pk) return;
+  if (pk.style.display !== "none") { pk.style.display = "none"; pk.innerHTML = ""; return; }
+  if (!rsTable) return;
+  pk.style.display = "";
+  pk.innerHTML = "<p>Loading the active runs…</p>";
+  try {
+    var data = await workerCall("getRuns", {});
+    var onSheet = {};
+    rsTable.rows.forEach(function (r) { onSheet[r.id] = true; });
+    var missing = (data.runs || []).filter(function (r) {
+      return (r.todo || "").trim() !== "" && !onSheet["run-" + r.id];
+    });
+    if (!missing.length) {
+      pk.innerHTML = "<p>Every active run is already on the sheet.</p>";
+      return;
+    }
+    pk.innerHTML = "<p>Active runs not on the sheet yet — tap one to add it as a row:</p>" + missing.map(function (r) {
+      return '<button type="button" class="rs-pick" data-rs-pick="' + esc(r.id) + '">' + esc(r.name || r.id) + '</button>';
+    }).join("");
+    Array.prototype.forEach.call(pk.querySelectorAll('[data-rs-pick]'), function (b) {
+      b.addEventListener('click', function () {
+        var rid = b.getAttribute('data-rs-pick');
+        var run = missing.filter(function (r) { return r.id === rid; })[0];
+        if (run) rsAddRunRow(run);
+        rsTogglePicker();
+      });
+    });
+  } catch (e) {
+    pk.innerHTML = "<p>Could not load the runs — " + esc(e.message) + "</p>";
+  }
+}
+
+function rsAddRunRow(run) {
+  if (!rsTable) return;
+  var cells = {};
+  rsTable.columns.forEach(function (cid) { cells[cid] = ""; });
+  var runCol = rsTable.columns.indexOf("run") >= 0 ? "run" : rsTable.columns[0];
+  if (runCol) cells[runCol] = run.name || "";
+  rsTable.rows.push({ id: "run-" + run.id, cells: cells });
+  rsDirty = true;
+  scheduleRunSheetSave();
+  renderRunSheet();
+  rsStatus("Run row added — saving…", false);
+}
+
+function scheduleRunSheetSave() {
+  if (rsTimer) clearTimeout(rsTimer);
+  rsTimer = setTimeout(function () { rsTimer = null; saveRunSheetNow(); }, 900);
+}
+
+async function saveRunSheetNow() {
+  if (rsSaving || !rsDirty || !rsTable) return;
+  var pin = gatePin();
+  if (!pin) {
+    rsStatus("Not saved — no PIN session. Reload the page and enter your PIN at the gate; your edits are kept here and save on the next change.", true);
+    return;
+  }
+  rsSaving = true;
+  rsStatus("Saving…", false);
+  var snapshot = JSON.stringify(rsTable);
+  try {
+    await workerCall("saveRunSheet", { table: rsTable }, pin);
+    rsSaving = false;
+    if (JSON.stringify(rsTable) === snapshot) {
+      rsDirty = false;
+      rsStatus("Saved ✓", false);
+    } else {
+      scheduleRunSheetSave();
+    }
+  } catch (e) {
+    rsSaving = false;
+    rsStatus((e.status === 403)
+      ? "Not saved — wrong PIN session. Reload the page and enter your PIN at the gate; your edits are kept here."
+      : "Not saved — " + e.message + " Your edits are kept here and save on the next change.", true);
+  }
+}
+
+function flushRunSheetSave() {
+  if (rsTimer) { clearTimeout(rsTimer); rsTimer = null; }
+  if (rsDirty) saveRunSheetNow();
+}
+
+document.getElementById('rsAddCol').addEventListener('click', rsAddColumn);
+document.getElementById('rsAddRow').addEventListener('click', function () { rsTogglePicker(); });
+document.getElementById('rsRefresh').addEventListener('click', function () {
+  if (rsDirty && !window.confirm("You have edits that have not saved yet. Refreshing reloads the stored table and drops them. Refresh anyway?")) return;
+  rsDirty = false;
+  loadRunSheet();
+});
+if (typeof window !== 'undefined' && window.addEventListener) {
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushRunSheetSave(); });
+}
+
+
 // --- writing ideas tab --------------------------------------------------------
 // The Writing Ideas database: post ideas, writing styles, and hooks in one
 // extensible table (worker KV via getWritingIdeas / saveWritingIdeas) — the
@@ -7079,6 +7494,7 @@ function showDashTab(name) {
   document.getElementById('loginsTab').style.display = name === "logins" ? "" : "none";
   document.getElementById('researchTab').style.display = name === "research" ? "" : "none";
   document.getElementById('writingTab').style.display = name === "writing" ? "" : "none";
+  document.getElementById('runSheetTab').style.display = name === "runsheet" ? "" : "none";
   document.getElementById('designerTab').style.display = name === "hubs" && hubSubCurrent === "designer" ? "" : "none";
   document.getElementById('tabBtnContent').classList.toggle('active', name === "content");
   document.getElementById('tabBtnLinks').classList.toggle('active', name === "links");
@@ -7089,11 +7505,13 @@ function showDashTab(name) {
   document.getElementById('tabBtnLogins').classList.toggle('active', name === "logins");
   document.getElementById('tabBtnResearch').classList.toggle('active', name === "research");
   document.getElementById('tabBtnWriting').classList.toggle('active', name === "writing");
+  document.getElementById('tabBtnRunSheet').classList.toggle('active', name === "runsheet");
   if (name === "content") placeBulkBar("content");
   if (name === "hubs" && hubSubCurrent === "kw") placeBulkBar("kw");
   if (name === "links" && !linksLoaded) loadLinksTab();
   if (name === "research") { flushResearchSave(); loadResearchFlow(); }
   if (name === "writing") { flushWritingSave(); loadWritingIdeas(); }
+  if (name === "runsheet") { flushRunSheetSave(); loadRunSheet(); }
   if (name === "checklist") loadChecklist();
   if (name === "graph") renderGraph();
   if (name === "logins") loadLoginsTab();
@@ -12310,6 +12728,7 @@ document.getElementById('tabBtnHubs').addEventListener('click', function () { sh
 document.getElementById('tabBtnLogins').addEventListener('click', function () { showDashTab("logins"); });
 document.getElementById('tabBtnResearch').addEventListener('click', function () { showDashTab("research"); });
 document.getElementById('tabBtnWriting').addEventListener('click', function () { showDashTab("writing"); });
+document.getElementById('tabBtnRunSheet').addEventListener('click', function () { showDashTab("runsheet"); });
 document.getElementById('tabBtnGraph').addEventListener('click', function () { showDashTab("graph"); });
 document.getElementById('rfWritingLink').addEventListener('click', function (e) { e.preventDefault(); showDashTab("writing"); });
 document.getElementById('loginsRefresh').addEventListener('click', function () { loadLoginsTab(); });
