@@ -2638,11 +2638,16 @@ function buildGroups(rows, depth, pathValues) {
   return groups;
 }
 
-// The heading's TD count: every item under the heading that carries a
-// To Do counts 1 — the group's rows with a To Do, plus the To Do of each
-// distinct run those rows belong to (a run's own To Do counts once per
-// heading it appears under).
+// The heading's TD count (Evan's rule, Dec 30 2026: a heading's total is
+// exactly what it unfolds into — the sum of its sub-headings' counts, so
+// counts follow their headers and never change on expand). A leaf heading
+// counts its rows with a To Do, plus the To Do of each distinct run its
+// rows belong to (a run's own To Do counts once per leaf heading it
+// appears under, and therefore once per appearance in every total above).
 function groupToDoCount(group) {
+  if (group.children) {
+    return group.children.reduce(function (sum, child) { return sum + groupToDoCount(child); }, 0);
+  }
   var n = 0;
   var runIds = {};
   group.rows.forEach(function (row) {
