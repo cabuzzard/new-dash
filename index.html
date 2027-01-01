@@ -1410,10 +1410,11 @@
 
   <div id="runSheetTab" style="display:none">
     <h1>run worksheet</h1>
-    <p class="lede">One row per active run — a run is active while its To Do is non-empty. Work the progression across the row: demographic, pain points, story arcs. Every cell is editable and auto-saves through your PIN session. ＋ Add column adds a field; drag a column's ⠿ handle to move the whole column; drag a column's right edge in the titles row to change its width (double-click the edge resets it). ＋ Add run row adds another active run; the ✕ in a row's gutter takes that row off the sheet (the run itself is untouched), and the ✕ in the titles row removes a column. This is a worksheet — planning space, not authority. The Demographic and Pain Points cells carry a ▾ Pick button: it opens the researched options for that run (search data and customer data, up to 10 each) as a multiselect — ticking writes the picks into the cell, one per line, and anything you type yourself stays.</p>
+    <p class="lede">One line per researched demographic, grouped hub → run and collapsed — expand a hub, then a run, to drill in. Lines are ranked by Priority inside each run (total of Volume · Money · Urgency, each 1–5); the Priority cell is coded — 12 and up green, 9–11 plain, 8 and under dimmed — and ★ Top priorities flattens the whole sheet into one ranked list, highest first. Work the progression across the row: demographic, pain points, story arcs. Every cell is editable and auto-saves through your PIN session. ＋ Add column adds a field; drag a column's ⠿ handle to move the whole column; drag a column's right edge in the titles row to change its width (double-click the edge resets it). ＋ Add run row adds another active run; the ✕ in a row's gutter takes that row off the sheet (the run itself is untouched), and the ✕ in the titles row removes a column. This is a worksheet — planning space, not authority. The Demographic and Pain Points cells carry a ▾ Pick button: it opens the researched options for that run (search data and customer data, up to 10 each) as a multiselect — ticking writes the picks into the cell, one per line, and anything you type yourself stays.</p>
     <div class="filters">
       <button id="rsAddCol" type="button">＋ Add column</button>
       <button id="rsAddRow" type="button">＋ Add run row</button>
+      <button id="rsTopBtn" type="button" title="Flatten the whole sheet into one list ranked by Priority, highest first. Priority cells are coded: 12 and up green, 9-11 plain, 8 and under dimmed.">★ Top priorities</button>
       <button id="rsRefresh" class="ghost" type="button">↺ Refresh</button>
       <span id="rsStatus" class="live-note" style="margin:0" role="status"></span>
     </div>
@@ -1451,6 +1452,8 @@
       #runSheetTab #rsPickPanel label.rs-opt input { margin-right:8px; }
       #runSheetTab tr.rs-hubhead td { background:#1d2620; padding:8px 10px; }
       #runSheetTab tr.rs-runhead td { background:#141a15; padding:6px 10px 6px 26px; }
+      #runSheetTab .rs-cell.rs-pri-hi { background:#14532d; color:#dcfce7; font-weight:700; }
+      #runSheetTab .rs-cell.rs-pri-lo { opacity:.5; }
       #runSheetTab .rs-sectoggle { background:transparent; border:none; color:#e8ece9; font:inherit; font-weight:600; cursor:pointer; padding:0; text-align:left; }
       #runSheetTab tr.rs-runhead .rs-sectoggle { font-weight:500; }
       #runSheetTab .rs-sectoggle:hover { color:#7fb98a; }
@@ -6804,6 +6807,16 @@ function renderRunSheet() {
   renderRsGrid();
 }
 
+function rsPriParts(v) {
+  var m = String(v || "").match(/(\d+)\s*·\s*V(\d+)\s*·\s*\$(\d+)\s*·\s*U(\d+)/);
+  return m ? [+m[1], +m[2], +m[3], +m[4]] : [0, 0, 0, 0];
+}
+function rsPriClass(v) {
+  var m = String(v || "").match(/^\s*(\d+)/);
+  if (!m) return "";
+  var t = +m[1];
+  return t >= 12 ? " rs-pri-hi" : (t <= 8 ? " rs-pri-lo" : "");
+}
 function renderRsGrid() {
   var pp = document.getElementById('rsPickPanel');
   if (pp) { pp.style.display = "none"; pp.innerHTML = ""; }
@@ -6848,6 +6861,27 @@ function renderRsGrid() {
       runLines[r] = (runLines[r] || 0) + 1;
     });
     var span = cols.length + 2;
+    if (rsTopMode) {
+      disp.sort(function (a, b) {
+        var pa = rsPriParts(a.row.cells["priority"]), pb = rsPriParts(b.row.cells["priority"]);
+        for (var i = 0; i < 4; i++) { if (pa[i] !== pb[i]) return pb[i] - pa[i]; }
+        return a.ri - b.ri;
+      });
+      html += '<tr class="rs-hubhead"><td colspan="' + span + '"><span class="rs-sectoggle" style="cursor:default">★ Top priorities — highest first</span><span class="rs-count">' + disp.length + ' lines</span></td></tr>';
+      var tpos = 0;
+      disp.forEach(function (d) {
+        var row = d.row, ri = d.ri;
+        tpos += 1;
+        html += '<tr>';
+        html += '<td class="rs-gutter">' + tpos + '<button type="button" class="rs-delrow" data-rs-delrow="' + ri + '" title="Take this line off the sheet — the run itself is untouched">✕</button></td>';
+        cols.forEach(function (cid) {
+          html += '<td><textarea class="rs-cell' + (cid === "priority" ? rsPriClass(row.cells[cid]) : "") + '" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea>'
+            + (rsOptionsFor(row.id, cid).length ? '<button type="button" class="rs-pickbtn" data-rs-pickbtn="' + ri + ':' + esc(cid) + '">▾ Pick from research</button>' : '')
+            + '</td>';
+        });
+        html += '</tr>';
+      });
+    } else {
     var curHub = null, curRun = null, runPos = 0;
     disp.forEach(function (d) {
       var row = d.row, ri = d.ri;
@@ -6866,12 +6900,13 @@ function renderRsGrid() {
       html += '<tr>';
       html += '<td class="rs-gutter">' + runPos + '<button type="button" class="rs-delrow" data-rs-delrow="' + ri + '" title="Take this line off the sheet — the run itself is untouched">✕</button></td>';
       cols.forEach(function (cid) {
-        html += '<td><textarea class="rs-cell" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea>'
+        html += '<td><textarea class="rs-cell' + (cid === "priority" ? rsPriClass(row.cells[cid]) : "") + '" data-rs-row="' + ri + '" data-rs-col="' + esc(cid) + '" rows="2">' + esc(row.cells[cid] || "") + '</textarea>'
           + (rsOptionsFor(row.id, cid).length ? '<button type="button" class="rs-pickbtn" data-rs-pickbtn="' + ri + ':' + esc(cid) + '">▾ Pick from research</button>' : '')
           + '</td>';
       });
       html += '</tr>';
     });
+    }
   })();
   html += '</tbody></table>';
   wrap.innerHTML = html;
@@ -7158,6 +7193,7 @@ function rsAddRunRow(run) {
 // are preserved at the end whenever picks change.
 var rsPickCtx = null;    // {ri, cid} the open picker is editing
 var rsOpen = {};         // expanded worksheet sections: "hub:<name>" / "run:<name>" -> true (default: all collapsed)
+var rsTopMode = false;   // true: flat list of every line ranked by Priority, highest first
 var rsRunHub = {};       // run name -> hub name, from getRuns, for the section grouping
 
 function rsOptionsFor(rowId, cid) {
@@ -7258,6 +7294,12 @@ function flushRunSheetSave() {
 
 document.getElementById('rsAddCol').addEventListener('click', rsAddColumn);
 document.getElementById('rsAddRow').addEventListener('click', function () { rsTogglePicker(); });
+document.getElementById('rsTopBtn').addEventListener('click', function () {
+  rsTopMode = !rsTopMode;
+  this.textContent = rsTopMode ? "▸ Sections view" : "★ Top priorities";
+  rsStatus(rsTopMode ? "Top priorities: every line ranked highest first. 12+ green · 9–11 plain · 8 and under dimmed." : "");
+  renderRsGrid();
+});
 document.getElementById('rsRefresh').addEventListener('click', function () {
   if (rsDirty && !window.confirm("You have edits that have not saved yet. Refreshing reloads the stored table and drops them. Refresh anyway?")) return;
   rsDirty = false;
