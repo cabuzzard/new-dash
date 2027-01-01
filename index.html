@@ -1445,6 +1445,8 @@
       #runSheetTab #rsPicker p { margin:0 0 8px; color:#aeb8b0; font-size:13.5px; }
       #runSheetTab .rs-pickbtn { display:block; margin-top:4px; background:transparent; border:1px solid #2a332d; border-radius:6px; color:#7fb98a; font-size:11.5px; padding:3px 8px; cursor:pointer; }
       #runSheetTab .rs-pickbtn:hover { border-color:#2fae5f; color:#e8ece9; }
+      #runSheetTab .rs-openlink { display:block; margin-top:4px; background:transparent; border:1px solid #2a332d; border-radius:6px; color:#7fb98a; font-size:11.5px; padding:3px 8px; text-decoration:none; text-align:center; }
+      #runSheetTab .rs-openlink:hover { border-color:#2fae5f; color:#e8ece9; }
       #runSheetTab #rsPickPanel { border:1px solid #2a332d; border-radius:10px; background:#171e18; padding:10px 12px; margin:0 0 12px; }
       #runSheetTab #rsPickPanel p { margin:0 0 8px; color:#aeb8b0; font-size:13.5px; }
       #runSheetTab #rsPickPanel label.rs-opt { display:block; padding:5px 6px; font-size:14px; color:#e8ece9; cursor:pointer; border-radius:6px; }
@@ -6910,6 +6912,17 @@ function renderRsGrid() {
   })();
   html += '</tbody></table>';
   wrap.innerHTML = html;
+  // Clickable links: a cell holding one bare URL (the Landing Page column)
+  // gets an Open link under its editor — tap it to visit the page.
+  Array.prototype.forEach.call(wrap.querySelectorAll('.rs-cell'), function (ta) {
+    var v = (ta.value || "").trim();
+    if (/^https?:\/\/\S+$/.test(v)) {
+      var a = document.createElement('a');
+      a.className = 'rs-openlink'; a.href = v; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = 'Open the page ↗'; a.title = v;
+      ta.parentNode.appendChild(a);
+    }
+  });
   Array.prototype.forEach.call(wrap.querySelectorAll('.rs-cell'), function (ta) {
     ta.addEventListener('input', function () {
       rsSetCell(parseInt(ta.getAttribute('data-rs-row'), 10), ta.getAttribute('data-rs-col'), ta.value);
